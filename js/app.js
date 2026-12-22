@@ -232,6 +232,13 @@ function bindMap(pos) {
     cam.innerHTML = drawTree(L, { face: id => face(person(id), pos), words: id => words(id, pos).map(esc), name: id => esc(nameOf(person(id), pos)), tint: id => tint(person(id)), isNew: m => fresh(m.at), dead: id => person(id).dead <= pos });
     const gen = r => { if (book.tree.names) return book.tree.names[book.tree.rows.findIndex(l => l.includes(r.ids[0]))]; const kid = r.ids.find(id => L.blood.some(b => b.id === id && !b.adopted)) || book.tree.root; return book.groups.find(g => g.id === person(kid).group)?.name || ""; };
     pins.innerHTML = L.rows.map(r => `<text>${esc(gen(r))}</text>`).join("");
+    // подписи едут вместе с древом: у левого края ряда, а если там линия, то левее неё; совсем мелко: сбоку от портретов
+    const tags = [...pins.children], wide = tags.map(t => t.getComputedTextLength() / 13), fs = k => Math.min(17, Math.max(12, 24 * k)), side = k => 52 * k < fs(k) + 5, edge = (i, k) => side(k) ? L.rows[i].left - (8 + wide[i] * fs(k)) / k : Math.min(L.rows[i].left, L.rows[i].stop - (8 + wide[i] * fs(k)) / k);
+    const bounds = () => { // место под подписи входит в размер древа, чтобы «показать всё» показывало и их
+      const s = svgEl.getBoundingClientRect(), i = inset(), b = L.bounds, h = Math.max(120, s.height - i.top - i.bottom); let x = b.x;
+      for (let n = 0; n < 4; n++) { const k = Math.min(1.2, s.width / (b.x + b.w - x), h / b.h); x = Math.min(b.x, ...L.rows.map((_, i) => edge(i, k) - 10 / k)); }
+      return { ...b, x, w: b.x + b.w - x };
+    };
     select = (keep) => {
       if (sel.length) el.querySelector(".legend").open = false;
       let lit = []; if (!sel.length) paint(null); else {
@@ -249,8 +256,8 @@ function bindMap(pos) {
       const m = L.by.get(sel.at(-1)); if (m && !keep) sel.length === 2 ? map.frame([m, ...lit].filter(Boolean), .28) : map.reveal(m.x, m.y);
     };
     const lately = L.nodes.toSorted((a, b) => b.at - a.at)[0];
-    opts = { bounds: () => L.bounds, focus: L.by.get(sel.at(-1)) || lately, onTap(x) { if (!x && !sel.length) return; sel = !x ? [] : sel.includes(x) ? sel.filter(y => y !== x) : [...sel, x].slice(-2); select(); },
-      onView(v) { cam.style.setProperty("--fs", Math.min(16.5, Math.max(13.5, 10.5 / v.k))); [...pins.children].forEach((t, i) => { const r = L.rows[i]; t.setAttribute("transform", `translate(12 ${v.y + r.top * v.k + 17})`); t.style.opacity = (r.low - r.top) * v.k < 40 ? 0 : 1; }); } };
+    opts = { bounds, focus: L.by.get(sel.at(-1)) || lately, onTap(x) { if (!x && !sel.length) return; sel = !x ? [] : sel.includes(x) ? sel.filter(y => y !== x) : [...sel, x].slice(-2); select(); },
+      onView(v) { cam.style.setProperty("--fs", Math.min(16.5, Math.max(13.5, 10.5 / v.k))); const f = fs(v.k); tags.forEach((t, i) => { t.style.fontSize = f + "px"; t.setAttribute("transform", `translate(${v.x + edge(i, v.k) * v.k} ${side(v.k) ? v.y + L.rows[i].y * v.k + f * .35 : v.y + L.rows[i].top * v.k + f + 2})`); }); } };
     opts.key = L.nodes.map(n => n.id).join();
   } else {
     const G = netOf(pos), f0 = svgEl.getBoundingClientRect(), net = network(G.ids, G.links, spots, Math.min(1.5, Math.max(.7, Math.sqrt(f0.height / f0.width)))); if (!G.ids.includes(focus)) focus = null;

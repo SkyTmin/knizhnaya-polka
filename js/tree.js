@@ -58,9 +58,12 @@ export function layout(t, pos, lines) { // lines(id): сколько строк 
     const best = perms(g).map(p => [cost(p), p]).sort((a, b) => a[0] - b[0])[0][1], top = rows[i].low + 24;
     best.forEach((f, k) => { const y = top + k * 17; for (const c of f.kids) { const n = N.get(c.id), dx = n.x - f.p[0], q = Math.min(13, Math.abs(dx) / 2), s = Math.sign(dx), end = n.y - R; blood.push({ id: c.id, a: f.a, b: f.b, adopted: c.adopted, d: q < 1 ? `M${f.p}V${end}` : Math.abs(dx) < 30 ? `M${f.p}V${y - 18}C${f.p[0]} ${y + 6} ${n.x} ${y - 6} ${n.x} ${y + 18}V${end}` : `M${f.p}V${y - q}Q${f.p[0]} ${y} ${f.p[0] + s * q} ${y}H${n.x - s * q}Q${n.x} ${y} ${n.x} ${y + q}V${end}` }); } });
   });
+  // подпись ряда стоит у его левого края. stop: где в промежутке над рядом начинаются линии, туда подписи нельзя
+  rows.forEach((r, i) => { r.left = Math.min(...r.map(q => q.x)) - R; r.stop = Math.min(Infinity, ...(gaps[i - 1] || []).map(f => f.lo)); });
+  for (const b of bonds) { let [a, c] = [N.get(b.a), N.get(b.b)]; if (a.lv > c.lv) [a, c] = [c, a]; const x = Math.min(a.x, c.x); if (a.lv === c.lv) { if (links.find(l => l.key === [b.a, b.b].sort().join())?.d.includes("C")) rows[a.lv].stop = Math.min(rows[a.lv].stop, x + 14); } else for (let i = a.lv + 1; i <= c.lv; i++) rows[i].stop = Math.min(rows[i].stop, x - 50); }
   const nodes = [...N.values()], xs = nodes.map(n => n.x), arc = links.some(l => l.d.includes("C") && !["love", "crush", "plan"].includes(l.kind)) ? 30 : 0;
   const x = Math.min(...xs) - R - 26, y = -R - 40 - arc, far = links.some(l => l.d.includes("V") && (l.kind === "crush" || l.kind === "plan")) ? 24 : 0;
-  return { nodes, by: N, links, hearts, blood, rows: rows.map((r, i) => ({ y: r.y, top: i ? rows[i - 1].low + 6 : y, low: r.low + 6, id: r[0].l[0].id, ids: r.flatMap(q => q.l.map(n => n.id)) })), bounds: { x, y, w: Math.max(...xs) + R + 26 + far - x, h: rows.at(-1).low + 20 - y } };
+  return { nodes, by: N, links, hearts, blood, rows: rows.map((r, i) => ({ y: r.y, top: i ? rows[i - 1].low + 6 : y, low: r.low + 6, left: r.left, stop: r.stop, id: r[0].l[0].id, ids: r.flatMap(q => q.l.map(n => n.id)) })), bounds: { x, y, w: Math.max(...xs) + R + 26 + far - x, h: rows.at(-1).low + 20 - y } };
 }
 export const flower = `<g class="gone">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse class="petal" rx="4" ry="6.4" cy="-6" transform="rotate(${a})"/>`).join("")}<circle r="3.6" fill="#c4562f"/></g>`;
 export const heart = full => `<path class="hrt${full ? "" : " thin"}" d="M0 7.6C-6.6 3 -8.6 -.4 -8.6 -3.6A4.4 4.4 0 0 1 0 -4.9A4.4 4.4 0 0 1 8.6 -3.6C8.6 -.4 6.6 3 0 7.6Z"/>`;

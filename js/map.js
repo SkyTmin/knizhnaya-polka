@@ -79,24 +79,3 @@ export function mount(svg, o) { // o: bounds() размеры рисунка, in
     destroy() { still(); watch.disconnect(); stop.abort(); },
   };
 }
-/* ---------- Живая сеть связей: герои отталкиваются, связи стягивают ---------- */
-export function network(ids, links, prev, tall) {
-  const deg = id => links.filter(l => l.a === id || l.b === id).length;
-  const nodes = ids.map(id => ({ id, n: deg(id) })).sort((a, b) => b.n - a.n).map((m, i) => { const p = prev?.get(m.id), a = i * 2.39996, q = 70 * Math.sqrt(i + .3); return { ...m, r: 27 + Math.min(17, m.n * 1.5), x: p?.x ?? Math.cos(a) * q, y: p?.y ?? Math.sin(a) * q * tall, vx: 0, vy: 0 }; });
-  const by = new Map(nodes.map(n => [n.id, n])), pinned = new Set(), pull = [.011 * tall, .011 / tall];
-  const step = (alpha, held) => {
-    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
-      const a = nodes[i], b = nodes[j], dx = a.x - b.x || .1, dy = a.y - b.y || .1, d = Math.hypot(dx, dy), f = 470 / Math.max(40, d) * alpha, x = dx / d * f, y = dy / d * f;
-      a.vx += x; a.vy += y; b.vx -= x; b.vy -= y;
-    }
-    for (const l of links) { const a = by.get(l.a), b = by.get(l.b), dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - 135) * .028 * alpha; a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f; }
-    const fixed = n => n.id === held || pinned.has(n.id);
-    for (const n of nodes) { if (fixed(n)) { n.vx = n.vy = 0; continue; } n.vx = clamp((n.vx - n.x * pull[0] * alpha) * .82, -26, 26); n.vy = clamp((n.vy - n.y * pull[1] * alpha) * .82, -26, 26); n.x += n.vx; n.y += n.vy; }
-    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) { // не налезать друг на друга, под портретом место для имени
-      const a = nodes[i], b = nodes[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy * .82) || 1, min = a.r + b.r + 30; if (d >= min) continue;
-      const p = (min - d) / 2, x = dx / d * p, y = dy / d * p; if (!fixed(a)) { a.x -= x; a.y -= y; } if (!fixed(b)) { b.x += x; b.y += y; }
-    }
-  };
-  for (let i = 0, a = prev?.size ? .35 : 1, n = prev?.size ? 120 : 420; i < n; i++, a *= .991) step(a);
-  return { nodes, by, step, pinned, bounds: () => { const p = 70, xs = nodes.map(n => n.x), ys = nodes.map(n => n.y), x = Math.min(...xs) - p, y = Math.min(...ys) - p; return { x, y, w: Math.max(...xs) + p - x, h: Math.max(...ys) + p + 20 - y }; } };
-}

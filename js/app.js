@@ -16,7 +16,7 @@ const TABS = [["now", "Сейчас"], ["people", "Герои"], ["ties", "Св�
 const FAMILY = [["now", "Сейчас"], ["tree", "Древо"], ["people", "Герои"], ["past", "История"], ["chest", "Сундук"]];
 const TINT = { family: "#ffd97a", house: "#f7b3c6", guests: "#a9d8f2", servants: "#b9e08a", past: "#d5cbe6" };
 
-let catalog = [], book = null, looks = {}, text = null, tab = "now", pending = null, sel = [], focus = null, web = false, full = false, map = null, kind = null, wish = null, spots = null, cams = {};
+let catalog = [], book = null, looks = {}, text = null, tab = "now", pending = null, sel = [], focus = null, web = false, full = false, map = null, kind = null, wish = null, spots = null, cams = {}, steps = [], step = -1, stepsOf = "", back = null;
 const groupOf = p => (p.moves || []).filter(m => m.at <= place()).at(-1)?.group ?? p.group; // ряд героя на этой странице
 const tint = p => book.groups.find(g => g.id === groupOf(p))?.tint || TINT[groupOf(p)];
 const person = id => book.people.find(p => p.id === id);
@@ -149,10 +149,10 @@ const views = {
   },
   ties(pos) {
     const all = pairs(pos), has = k => all.some(l => l.type === k), cell = (k, art, word) => `<button data-kind="${k}" aria-pressed="${k === (kind || "")}" style="--k:${k ? `var(--${k})` : "var(--ink)"}"><svg viewBox="-12 -12 24 24" aria-hidden="true">${art}</svg>${word}</button>`;
-    if (!all.length) return `${book.tree ? `<div style="padding:0 16px">${seg()}</div>` : ""}<section><p class="empty">Пока рано: героев почти нет. Загляни через пару страниц.</p></section>`;
+    if (!all.length) return `<div style="padding:0 16px">${webTabs()}</div><section><p class="empty">Пока рано: героев почти нет. Загляни через пару страниц.</p></section>`;
     if (kind && !has(kind)) kind = null;
     const bar = `<div class="kinds">${cell("", '<path d="M0 -1A4.6 4.6 0 1 1 0 -10.2A4.6 4.6 0 0 1 0 -1ZM-8.6 10Q-8.6 1.2 0 1.2T8.6 10Z"/>', "герой")}${Object.keys(KINDS).filter(has).map(k => cell(k, icon(k), KINDS[k][0])).join("")}</div>`;
-    return kind ? `<div class="theme" style="--k:var(--${kind})"><div class="tops">${book.tree ? seg() : ""}${bar}</div>${stories([...all, ...(kind === "kin" ? bloodNow : [])].filter(l => l.type === kind), pos)}</div>` : board("Кто с кем связан", bar, '<button class="whose" id="whose">Другой герой</button>');
+    return kind ? `<div class="theme" style="--k:var(--${kind})"><div class="tops">${seg()}${bar}</div>${stories([...all, ...(kind === "kin" ? bloodNow : [])].filter(l => l.type === kind), pos)}</div>` : board("Кто с кем связан", bar, '<button class="whose" id="whose">Другой герой</button>');
   },
   past(pos) {
     const ch = book.chapters.filter(c => c.at <= pos), end = i => book.chapters[i + 1]?.at ?? 1;
@@ -188,7 +188,9 @@ const views = {
 const BOX = '<svg viewBox="0 0 120 112" aria-hidden="true"><path d="M18 52H102V100H18Z" fill="#8a4b2c"/><path d="M18 52Q18 22 46 22H74Q102 22 102 52Z" fill="#b3653a"/><path d="M34 24V100M86 24V100" stroke="#ffd23f" stroke-width="8"/><path d="M18 52H102" stroke="#5d3218" stroke-width="5"/><rect x="49" y="44" width="22" height="26" rx="4" fill="#ffd23f"/><circle cx="60" cy="55" r="4" fill="#5d3218"/><path d="M58 56h4v9h-4z" fill="#5d3218"/></svg>';
 const gender = id => id === "s17" ? 2 : person(id).female ? 1 : 0;
 const two = n => { const w = n.replaceAll("\u00ad", "").split(" "); return w.length < 2 ? n : w.length === 2 ? w.join("|") : w[0] + " " + w[1] + "|" + w.slice(2).join(" "); };
-const seg = () => `<div class="seg"><button data-web="0" aria-pressed="${!web}">Древо</button><button data-web="1" aria-pressed="${web}">Все связи</button></div>`;
+const seg = () => web || tab === "ties" ? `<div class="turns">${webTabs()}${turn(-1, "Назад", "M9 5L4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3")}${turn(1, "Вперёд", "M15 5l5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3")}</div>` : webTabs();
+const turn = (d, name, path) => `<button class="turn" data-turn="${d}" aria-label="${name}" title="${name}" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
+const webTabs = () => !book.tree ? "" : `<div class="seg"><button data-web="0" aria-pressed="${!web}">Древо</button><button data-web="1" aria-pressed="${web}">Все связи</button></div>`;
 const gift = pos => { if (!book.finds) return ""; const got = new Set(cur().got || []), n = book.finds.filter(f => f.at <= pos && !got.has(f.pic)).length; return n ? `<button class="news" data-go="chest">${BOX}<span><b>В сундуке ${n} ${plural(n, "новая находка", "новые находки", "новых находок")}</b>Открыть</span></button>` : ""; };
 const heart = full => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.4A4.9 4.9 0 0 1 12 6.6A4.9 4.9 0 0 1 21.5 8.4C21.5 12 19 15.5 12 20.5Z" fill="${full ? "#e2264f" : "none"}" stroke="${full ? "#e2264f" : "currentColor"}" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
 const row = (p, pos, note) => `<button data-who="${p.id}" style="--k:${tint(p)}"><span class="ava">${pic(p, pos)}</span><span><b>${esc(nameOf(p, pos))}</b><br>${esc(note)}</span></button>`;
@@ -237,9 +239,25 @@ function hubOf(pos, all) { // чей круг показать первым: с�
 const ICON = { full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", small: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5", plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z" };
 const btn = (k, icon, name) => `<button data-cam="${k}" aria-label="${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[icon]}"/></svg></button>`;
 const board = (name, top, legend) => `<div class="map${full ? " full" : ""}" id="map"><svg class="board" role="group" aria-label="${name}"><g class="cam"></g><g class="pins"></g></svg>
-  <div class="mtop">${book.tree ? seg() : ""}${top}</div><div class="mbot"><div class="mrow">${legend}<div class="mbtn">${btn("full", full ? "small" : "full", full ? "Свернуть карту" : "Карта на весь экран")}${btn("plus", "plus", "Крупнее")}${btn("minus", "minus", "Мельче")}${btn("fit", "fit", "Показать всё")}</div></div><div id="panel"></div></div></div>`;
+  <div class="mtop">${seg()}${top}</div><div class="mbot"><div class="mrow">${legend}<div class="mbtn">${btn("full", full ? "small" : "full", full ? "Свернуть карту" : "Карта на весь экран")}${btn("plus", "plus", "Крупнее")}${btn("minus", "minus", "Мельче")}${btn("fit", "fit", "Показать всё")}</div></div><div id="panel"></div></div></div>`;
+/* ---------- Назад и вперёд в связях ---------- */
+// Шаг это всё, что видно: какой вид связей открыт, кто в центре и какие ветки раскрыты. Другая страница книги начинает запись заново.
+const paintTurns = () => { for (const b of document.querySelectorAll("[data-turn]")) b.disabled = !steps[step + +b.dataset.turn]; };
+function note(hub, path = []) { // запомнить то, что сейчас на экране; одинаковые подряд не пишем
+  const key = book.id + "," + place(); if (stepsOf !== key) { steps = []; step = -1; stepsOf = key; }
+  const now = { kind, hub, path: [...path] }, was = steps[step];
+  if (!was || was.kind !== now.kind || (!kind && (was.hub !== hub || was.path.join() !== path.join()))) { steps = [...steps.slice(0, step + 1), now].slice(-60); step = steps.length - 1; }
+  paintTurns();
+}
+function turnTo(d) {
+  const s = steps[step + d]; if (!s) return; const el = $("map"); leave(); step += d;
+  if (!s.kind && !kind && el?.show) return el.show(s.hub, s.path);
+  kind = s.kind; if (kind) full = false; else { focus = s.hub; back = s.path; }
+  const y = s.y || 0; draw(true); if (kind) scrollTo(0, s.y = y);
+}
+const leave = () => { if (steps[step]?.kind && document.querySelector(".theme")) steps[step].y = scrollY; }; // список длинный: вернёмся на то же место
 function bindMap(pos) {
-  map?.destroy(); map = null; const el = $("map"); document.body.classList.toggle("locked", !!el && full); if (!el) return;
+  map?.destroy(); map = null; const el = $("map"); document.body.classList.toggle("locked", !!el && full); if (!el) { if (web && tab === "tree" || tab === "ties") document.querySelector(".theme") && note(null); return; }
   const size = () => el.style.setProperty("--top", `${Math.round(el.getBoundingClientRect().top + scrollY)}px`); size();
   const svgEl = el.querySelector(".board"), cam = el.querySelector(".cam"), pins = el.querySelector(".pins"), isTree = tab === "tree" && !web, id = isTree ? "tree" : "ties", fresh = at => at > since() && since() >= 0;
   const inset = () => ({ top: el.querySelector(".mtop").offsetHeight + 6, bottom: isTree ? $("panel").offsetHeight + 62 : el.querySelector(".mbot").offsetHeight });
@@ -298,8 +316,8 @@ function bindMap(pos) {
       path = []; el.classList.remove("picked"); hub = hubOf(pos, all); $("panel").innerHTML = hint; const [w, h] = size(), t = S.hero(hub, hung(hub, ring(hub)), w, h, prefer), small = t < 11 && !full; S.light(null); // людный круг мельчит: подсказываем про весь экран
       if (small) $("panel").innerHTML = tight; el.classList.toggle("crowd", small);
     };
-    select = key => { // раскрыть ветку от этого героя; если он сам из раскрытой ветки, путь становится длиннее
-      const i = path.indexOf(key), up = key && S.fans.findIndex(f => f.fan.some(m => m.key === key)); path = !key ? [] : i >= 0 ? path.slice(0, i + 1) : up >= 0 ? [...path.slice(0, up + 1), key] : [key];
+    select = (key, way) => { // раскрыть ветку от этого героя; если он сам из раскрытой ветки, путь становится длиннее; way: готовый путь целиком
+      const i = path.indexOf(key), up = key && S.fans.findIndex(f => f.fan.some(m => m.key === key)); path = way ? [...way] : !key ? [] : i >= 0 ? path.slice(0, i + 1) : up >= 0 ? [...path.slice(0, up + 1), key] : [key];
       const who = k => k.split(">").at(-1), steps = path.map((k, i) => ({ key: k, sats: ring(who(k)).filter(m => m.id !== (i ? who(path[i - 1]) : hub)) })); // нет только того, от кого пришли: он на толстой линии. Остальных показываем всех, даже если уже проходили через них
       el.classList.toggle("picked", !!key); if (!key) { S.open([]); S.light(null); $("panel").innerHTML = el.classList.contains("crowd") ? tight : hint; return map.whole(); }
       const from = path.length > 1 ? path.at(-2) : hub, id = key.split(">").at(-1); $("panel").innerHTML = pairPanel(from.split(">").at(-1), id, pos, path.length > 1 ? [hub, ...path.map(k => k.split(">").at(-1))] : null);
@@ -307,10 +325,11 @@ function bindMap(pos) {
       const l = [at, S.node.get(at.up), ...fan], span = k => Math.max(...l.map(m => m[k])) - Math.min(...l.map(m => m[k])), [w, h] = size();
       (span("x") + 120) * .72 <= w && (span("y") + 146) * .72 <= h ? map.frame(l, .72) : map.frame([at, ...fan], .6, 46); // откуда пришли, показываем, если это не мельчит остальных
     };
-    el.centre = (id, prefer) => { focus = id; lay(prefer); map.whole(); };
-    lay(); opts = { bounds: () => S.box, onTap(x) { if (!x) return path.length && select(null); if (x === path.at(-1)) return el.centre(S.node.get(x).id, x); if (x === hub) return path.length ? select(null) : openCard(x); select(x); },
+    el.centre = (id, prefer) => { focus = id; lay(prefer); map.whole(); note(hub, path); };
+    el.show = (id, way) => { if (id !== hub) { focus = id; lay(); map.whole(); } select(way.at(-1) ?? null, way); note(hub, path); };
+    lay(); opts = { bounds: () => S.box, onTap(x) { if (x ? x === path.at(-1) : !path.length) return x && el.centre(S.node.get(x).id, x); if (x === hub && !path.length) return openCard(x); select(x === hub ? null : x); note(hub, path); },
       onDrag: (x, px, py) => S.drag(x, px, py), onDrop: () => S.drop(), onView(v) { cam.style.setProperty("--fs", 13); } };
-    map = mount(svgEl, { ...opts, inset, view: null }); map.tap = opts.onTap; const stop = map.destroy; map.destroy = () => { const v = map.view; spots = new Map([...S.all].filter(([, m]) => m.to?.o).map(([i, m]) => [i, { x: m.x * v.k + v.x, y: m.y * v.k + v.y, r: m.r * v.k }])); S.stop(); stop(); }; if (S.all.has(wish) && wish !== hub) select(wish); wish = null; return;
+    map = mount(svgEl, { ...opts, inset, view: null }); map.tap = opts.onTap; const stop = map.destroy; map.destroy = () => { const v = map.view; spots = new Map([...S.all].filter(([, m]) => m.to?.o).map(([i, m]) => [i, { x: m.x * v.k + v.x, y: m.y * v.k + v.y, r: m.r * v.k }])); S.stop(); stop(); }; if (S.all.has(wish) && wish !== hub) select(wish); else if (back?.length) select(back.at(-1), back); wish = back = null; note(hub, path); return;
   }
   map = mount(svgEl, { ...opts, inset, view: cams[id]?.key === opts.key ? cams[id].v : null, onView(v) { opts.onView(v); cams[id] = { v, key: opts.key }; } });
   map.tap = opts.onTap; select(!!cams[id]);
@@ -459,7 +478,7 @@ function draw(top) {
     bindMap(pos); $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».</p><p style="margin-top:12px">Сайт покажет героев и события только до начала твоей страницы.</p></section>`;
     return;
   }
-  $("view").innerHTML = views[tab](pos);
+  leave(); $("view").innerHTML = views[tab](pos);
   if (top) window.scrollTo(0, 0);
   bindMap(pos);
   if (tab === "now") air();
@@ -511,7 +530,7 @@ async function route() {
   if (book?.id !== id) {
     $("shelf").hidden = true; $("wait").hidden = false; $("wait").textContent = "Открываю книгу…";
     try { [book, looks] = await Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]); } catch { book = null; $("wait").textContent = "Книга не загрузилась. Проверь интернет и обнови страницу."; return; }
-    text = null; tab = "now"; sel = []; focus = null; web = full = false; kind = null; spots = null; cams = {}; twin = null; $("book").dataset.book = id;
+    text = null; tab = "now"; sel = []; focus = null; web = full = false; kind = null; spots = null; cams = {}; steps = []; step = -1; back = null; twin = null; $("book").dataset.book = id;
   }
   $("wait").hidden = true; $("shelf").hidden = true; $("book").hidden = false; $("title").textContent = book.short; $("msg").textContent = ""; draw(true); maybeRecall();
 }
@@ -532,6 +551,7 @@ $("view").addEventListener("click", e => {
   if (box) { open([box.dataset.find]); const y = scrollY; draw(); scrollTo(0, y); return; }
   if (near("#openall")) { open(book.finds.filter(f => f.at <= place()).map(f => f.pic)); return draw(); }
   if (near("[data-go]")) { tab = near("[data-go]").dataset.go; return draw(true); }
+  if (near("[data-turn]")) return turnTo(+near("[data-turn]").dataset.turn);
   if (near("[data-web]")) { web = near("[data-web]").dataset.web === "1"; return draw(true); }
   const cam = near("[data-cam]")?.dataset.cam, sort = near("[data-kind]")?.dataset.kind, hub = near("[data-hub]")?.dataset.hub;
   if (cam === "plus") return map.zoom(1.45); if (cam === "minus") return map.zoom(1 / 1.45); if (cam === "fit") return map.whole();
@@ -567,6 +587,6 @@ addEventListener("hashchange", route);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && book && !$("book").hidden) maybeRecall(); });
 const keep = () => { $("keep").innerHTML = phone.strip(); };
 $("keep").addEventListener("click", e => { if (e.target.closest("#install")) phone.install($("card"), store.all, reader()); });
-let wide = innerWidth < 640, across = innerWidth; addEventListener("resize", () => { if (across !== innerWidth) { across = innerWidth; if ($("map")?.centre && !$("book").hidden) draw(); } if (wide !== innerWidth < 640) { wide = !wide; if (!$("shelf").hidden) drawShelf(); } });
+let wide = innerWidth < 640, across = innerWidth; addEventListener("resize", () => { if (across !== innerWidth) { across = innerWidth; if ($("map")?.centre && !$("book").hidden) { back = steps[step]?.path; draw(); } } if (wide !== innerWidth < 640) { wide = !wide; if (!$("shelf").hidden) drawShelf(); } });
 
 try { catalog = await load("books/index.json"); store.boot(); await route(); keep(); phone.boot(keep); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }

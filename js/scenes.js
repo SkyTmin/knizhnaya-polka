@@ -38,6 +38,7 @@ const study = (glass, dim, inside) => room(dim ? "#5b4a78" : "#9a6fc0", dim ? "#
   + frame(530, 60, 120, 150, dim ? "#b9a98a" : "#ffe9b8") + P("M556 201C556 170 566 164 590 160C614 164 624 170 624 201Z", "#7b3f98") + C(590, 138, 22, "#efc8ad");
 const road = (s) => sky("#8fd3f0", sun(620, 90) + cloud(180, 90, 1) + cloud(420, 60, .7)) + hills("#a9d65c", "#f3cf4a") + many(22, i => L(`M${i * 38} ${346 + i % 3 * 8}v-22`, "#d9a92e", 4)) + P("M350 300Q380 340 200 600H620Q470 400 392 300Z", "#d9a878") + birch(150, 190, .9) + birch(690, 200, .8) + s;
 
+export const kit = { R, C, P, L, many, at, cloud, linden, hills, lamp, candle, window_, frame, room, sky, sun, stars, moon, rain, bolt, wheel };
 export const SCENES = {
   manor: () => sky("#7fcdeb", sun(640, 84) + cloud(130, 90, 1.1) + cloud(400, 54, .7)) + hills("#7cc35a", "#4ea651") + linden(180, 190, 1.05) + linden(640, 196, 1) + house(400, 210, .95) + P("M370 340H430L560 600H240Z", "#f0d9a0"),
   bull: () => SCENES.manor() + bull(400, 440, 1.3),
@@ -56,6 +57,8 @@ export const SCENES = {
   village: () => sky("#c5e2e6", cloud(170, 80, 1) + cloud(560, 100, .9)) + hills("#a9b95c", "#b99a62") + izba(210, 200, 1, "#8f5a34") + izba(400, 220, .8, "#a56b3d") + izba(610, 196, 1.05, "#7d4a26") + many(9, i => R(290 + i * 24, 316 + i % 2 * 6, 14, 40, "#8f6a42")),
   study: () => study("#b7e6ef", false, C(34, 40, 20, "#ffd23f") + C(110, 160, 50, "#45a85e")), studystorm: () => study("#3f5478", true, bolt + rain("#b9d4ea")),
 };
+// Другие книги добавляют сюда свои декорации
+export const addScenes = o => Object.assign(SCENES, o);
 export const backdrop = (name, cls = "bg", y = "YMin") => `<svg class="${cls}" viewBox="0 0 800 600" preserveAspectRatio="xMid${y} slice" aria-hidden="true">${(SCENES[name] || SCENES.manor)()}</svg>`;
 
 // Вещи на полках, чтобы свободное место не пустовало

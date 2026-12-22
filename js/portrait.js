@@ -27,6 +27,8 @@ const hairFront = {
   crop: (w, h, c) => P(`M${100 - w - 2} 96C${100 - w - 6} ${90 - h} ${100 + w + 6} ${90 - h} ${100 + w + 2} 96L${100 + w - 5} 84Q${100} ${108 - h} ${100 - w + 5} 84Z`, c),
   messy: (w, h, c) => P(`M${100 - w - 5} 104L${100 - w - 12} 84L${100 - w - 3} 82L${100 - w - 4} ${98 - h}L${100 - 22} ${98 - h}L${100 - 14} ${84 - h}L${100 + 2} ${94 - h}L${100 + 20} ${83 - h}L${100 + 22} ${97 - h}L${100 + w + 6} ${100 - h}L${100 + w + 2} 82L${100 + w + 11} 88L${100 + w + 4} 104L${100 + w - 6} 80L${100 + 18} ${116 - h}L${100 + 4} ${108 - h}L${100 - 12} ${118 - h}L${100 - w + 8} 82Z`, c),
   curl2: (w, h, c) => hairFront.part(w, h, c) + [92, 106, 119].map(y => C(100 - w - 4, y, 8, c) + C(100 + w + 4, y, 8, c)).join(""),
+  afro: (w, h, c) => P(`M${100 - w - 8} 106C${100 - w - 30} ${60 - h / 2} ${100 - 24} ${66 - h} 100 ${68 - h}C${100 + 24} ${66 - h} ${100 + w + 30} ${60 - h / 2} ${100 + w + 8} 106C${100 + w} 84 ${100 + 24} ${112 - h} 100 ${110 - h}C${100 - 24} ${112 - h} ${100 - w} 84 ${100 - w - 8} 106Z`, c),
+  tuft: (w, h, c) => hairFront.part(w, h, c) + P(`M${100 - 26} ${96 - h}Q${100 - 22} ${66 - h} ${100 + 4} ${70 - h}Q${100 - 6} ${76 - h} ${100 + 2} ${80 - h}Q${100 + 20} ${72 - h} ${100 + 26} ${84 - h}Q${100 + 12} ${84 - h} ${100 + 14} ${98 - h}Z`, c),
   bob: (w, h, c) => P(`M${100 - w - 6} 122C${100 - w - 14} ${84 - h} ${100 + w + 14} ${84 - h} ${100 + w + 6} 122L${100 + w - 5} 116L${100 + w - 6} 82H${100 - w + 6}L${100 - w + 5} 116Z`, c),
 };
 const eyes = {
@@ -57,6 +59,7 @@ const mouths = {
 const beards = {
   mustache: (w, h, c) => P("M100 117C90 112 76 118 70 131C82 130 92 128 100 122C108 128 118 130 130 131C124 118 110 112 100 117Z", c),
   thinstache: (w, h, c) => L("M98 119Q86 118 76 125M102 119Q114 118 124 125", 2.6, c),
+  waxed: (w, h, c) => P("M100 118C90 114 80 119 72 124Q64 127 60 117Q59 131 72 132C84 132 94 129 100 124C106 129 116 132 128 132Q141 131 140 117Q136 127 128 124C120 119 110 114 100 118Z", c),
   goatee: (w, h, c) => beards.thinstache(w, h, c) + P(`M91 139L96 ${106 + h}L100 141L104 ${108 + h}L110 139Q100 135 91 139Z`, c),
   whiskers: (w, h, c) => [-1, 1].map(s => P(`M${100 + s * (w + 2)} 90L${100 + s * (w - 7)} 100L${100 + s * (w - 12)} 126L${100 + s * (w - 2)} 142Q${100 + s * (w + 15)} 122 ${100 + s * (w + 2)} 90Z`, c)).join(""),
   full: (w, h, c) => P(`M${100 - w - 1} 100C${100 - w + 6} 116 86 114 100 117C114 114 ${100 + w - 6} 116 ${100 + w + 1} 100C${100 + w + 6} 150 122 178 100 184C78 178 ${100 - w - 6} 150 ${100 - w - 1} 100Z`, c),
@@ -92,22 +95,43 @@ const extra = {
   star: () => P("M140 194l4 9 10 1-8 7 3 10-9-6-9 6 3-10-8-7 10-1z", "#f2c230", `stroke="${INK}" stroke-width="1.2"`),
   sweat: () => P("M136 72q8 12 0 15q-8-3 0-15z", "#8fd0ea"),
   ringlets: (c, w) => [-1, 1].map(s => [94, 108, 121, 133].map((y, i) => C(100 + s * (w + 5), y, 8 - i * .8, c, `stroke="${shade(c, -.3)}" stroke-width="1.4"`)).join("")).join(""),
+  hat: (c, w, h) => `<ellipse cx="100" cy="${110 - h}" rx="${w + 40}" ry="13" fill="${c}"/>` + P(`M${100 - w + 2} ${110 - h}C${100 - w + 2} ${72 - h} ${100 + w - 2} ${72 - h} ${100 + w - 2} ${110 - h}Z`, shade(c, .12)) + P(`M${100 - w + 2} ${110 - h}Q100 ${118 - h} ${100 + w - 2} ${110 - h}V${101 - h}Q100 ${109 - h} ${100 - w + 2} ${101 - h}Z`, "#b3263d"),
+  boater: (c, w, h) => `<ellipse cx="100" cy="${106 - h}" rx="${w + 17}" ry="8" fill="#e8c86a"/>` + P(`M${100 - w + 5} ${105 - h}V${82 - h}H${100 + w - 5}V${105 - h}Q100 ${111 - h} ${100 - w + 5} ${105 - h}Z`, "#f7dc8a") + P(`M${100 - w + 5} ${105 - h}V${96 - h}H${100 + w - 5}V${105 - h}Q100 ${111 - h} ${100 - w + 5} ${105 - h}Z`, "#1f6f73"),
+  helmet: (c, w, h) => P(`M${100 - w - 3} ${110 - h}C${100 - w} ${70 - h} ${100 + w} ${70 - h} ${100 + w + 3} ${110 - h}Z`, "#f3ead0") + P(`M${100 - w - 15} ${114 - h}Q100 ${96 - h} ${100 + w + 15} ${114 - h}Q100 ${108 - h} ${100 - w - 15} ${114 - h}Z`, "#d9c993"),
+  crown: (c, w, h) => P(`M${100 - 25} ${98 - h}L${100 - 29} ${76 - h}L${100 - 13} ${87 - h}L100 ${70 - h}L${100 + 13} ${87 - h}L${100 + 29} ${76 - h}L${100 + 25} ${98 - h}Q100 ${92 - h} ${100 - 25} ${98 - h}Z`, "#f2c230", `stroke="${INK}" stroke-width="1.6"`) + C(100, 86 - h, 3.4, "#cf2a63"),
+  hoops: (c, w) => [-1, 1].map(s => C(100 + s * (w + 3), 118, 8, "none", 'stroke="#f2c230" stroke-width="3.4"')).join(""),
+  ash: (c, w, h) => L(`M100 ${106 - h}V${124 - h}M92 ${113 - h}H108`, 4.4, "#4a4547"),
+  halo: () => [[34, 60], [166, 52], [28, 118], [172, 112]].map(([x, y]) => P(`M${x} ${y - 9}l2.6 6.4 6.4 2.6-6.4 2.6-2.6 6.4-2.6-6.4-6.4-2.6 6.4-2.6z`, "#fff", `stroke="${INK}" stroke-width=".9"`)).join(""),
+  butterflies: () => [[38, 62, 1, -14], [164, 48, .8, 18], [170, 122, 1.05, 10], [30, 142, .75, -24]].map(([x, y, k, r]) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${P("M0 0C-5 -16 -21 -15 -17 -3C-14 3 -5 2 0 0C-9 4 -13 13 -6 14C-1 14 0 5 0 0C0 5 1 14 6 14C13 13 9 4 0 0C5 2 14 3 17 -3C21 -15 5 -16 0 0Z", "#ffd23f", `stroke="${INK}" stroke-width="1.6"`)}${L("M0 -5V8", 2.4)}</g>`).join(""),
+  tattoo: () => L("M52 214q10 -16 20 0t20 0M66 232q8 -10 16 0M150 206l-10 12l10 12M132 196v18M124 205h16", 3, "#2f5f8a") + P("M46 200l5 9 10 1-7 7 2 10-10-5-9 5 2-10-7-7 10-1z", "#b3263d"),
+  medallion: () => L("M80 172Q98 214 100 214Q102 214 120 172", 2, "#d8a628") + C(100, 217, 8, "#f2c230", `stroke="${INK}" stroke-width="1.4"`),
+  epaulets: () => [-1, 1].map(s => P(`M${100 + s * 44} 182h${s * 32}v12h${s * -32}z`, "#ffd23f") + L(`M${100 + s * 50} 194v9M${100 + s * 57} 194v9M${100 + s * 64} 194v9M${100 + s * 71} 194v9`, 3, "#d9a51f")).join(""),
+  bandage: () => P("M76 158Q100 174 124 158V176Q100 190 76 176Z", "#e9e4d2") + C(112, 172, 6, "#b3263d", 'opacity=".8"'),
+  blanket: () => P("M20 244C20 200 44 184 66 178L78 244ZM180 244C180 200 156 184 134 178L122 244Z", "#8a6d4a") + L("M34 206L70 222M166 206L130 222", 4, "#c9a05a"),
+  accordion: () => `<g transform="rotate(-6 100 222)">${P("M56 204h16v40H56zM128 204h16v40h-16z", "#b3263d")}${P("M72 206h56v36H72z", "#fff2d0")}${L("M80 206v36M90 206v36M100 206v36M110 206v36M120 206v36", 2.4, "#7a4a28")}${[212, 222, 232].map(y => C(64, y, 2.6, "#fff") + C(136, y, 2.6, "#fff")).join("")}</g>`,
+  leash: () => L("M84 172Q100 184 116 172M112 176Q140 200 184 188", 5, "#cf2a63"),
+  cross: () => L("M100 184V216M90 195H110", 4.6, "#d8a628"),
+  tuft: (c, w, h) => L(`M100 ${98 - h}q-10 -14 2 -20q10 4 4 12`, 4, "#2a1c16"),
+  crowd: () => "", four: () => "",
   beads: () => Array.from({ length: 9 }, (_, i) => C(76 + i * 6, 180 + Math.sin(i / 8 * Math.PI) * 14, 3.6, "#e8b62e", `stroke="${INK}" stroke-width=".8"`)).join(""),
 };
+const mini = (x, y, k, skin, hair, coat, ash) => `<g transform="translate(${x} ${y}) scale(${k})">${P("M-62 110C-62 62 -34 52 0 50C34 52 62 62 62 110V240H-62Z", coat)}${P("M-14 30h28v28h-28z", shade(skin, -.16))}<ellipse rx="34" ry="44" fill="${skin}"/>${P("M-36 -4C-40 -58 40 -58 36 -4C30 -26 14 -32 0 -32S-30 -26 -36 -4Z", hair)}${C(-13, -2, 4.4, INK)}${C(13, -2, 4.4, INK)}${L("M-11 20Q0 28 11 20", 4)}${ash ? L("M0 -29v16M-7 -22h14", 4.4, "#4a4547") : ""}</g>`;
 export function portrait(o) {
   const id = "p" + (++uid), w = o.w || 37, h = o.h || 48, s = o.skin || "#f3c9ae", hc = o.hair?.[1] || "#4a2f22", d = shade(s, -.16), my = 124 + (o.my || 0), gap = o.gap || 16;
   const face = `M${100 - w} 94C${100 - w} ${98 - h * 1.12} ${100 + w} ${98 - h * 1.12} ${100 + w} 94C${100 + w} ${100 + h * .62} ${100 + w * (o.jaw || .5)} ${102 + h} 100 ${102 + h}C${100 - w * (o.jaw || .5)} ${102 + h} ${100 - w} ${100 + h * .62} ${100 - w} 94Z`;
   const [ct, cc, ca, cv] = o.cloth, body = torso(o.fat), x = o.extra || [], nm = e => e.split(":");
   const put = names => x.map(nm).filter(e => names.includes(e[0])).map(([k, c]) => extra[k](c, w, h)).join("");
   return `<g><clipPath id="${id}f"><path d="${face}"/></clipPath><clipPath id="${id}b"><path d="${body}"/></clipPath>`
+    + (x.includes("crowd") ? [[30, 128, .5], [170, 126, .5], [56, 100, .42], [146, 98, .42]].map(([a, b, k], i) => mini(a, b, k, ["#7a4a2c", "#d6a27a", "#c08358", "#8f5a38"][i], "#1b1210", ["#3d9c8f", "#cf2a63", "#4a7ab0", "#d9632b"][i], true)).join("") : "")
+    + (x.includes("four") ? [[26, 136, .56], [174, 134, .56], [150, 92, .44]].map(([a, b, k], i) => mini(a, b, k, ["#e3b48c", "#b57a50", "#efcba6"][i], ["#5a3421", "#1b1210", "#8a4a22"][i], ["#ffb03a", "#3d9c8f", "#4a7ab0"][i])).join("") : "")
     + (x.some(e => e.startsWith("scarf")) ? put(["scarf"]) : "") + (o.back ? hairBack[o.back](w, h, shade(hc, -.18)) : "")
     + P(`M84 ${o.neck || 132}V172Q100 188 116 172V${o.neck || 132}Z`, d) + P(body, cc) + `<g clip-path="url(#${id}b)">${P("M116 160H240V250H128Q136 200 116 160Z", INK, 'opacity=".13"')}${cloth[ct](cc, ca, cv)}</g>`
     + [-1, 1].map(k => `<ellipse cx="${100 + k * w}" cy="101" rx="6" ry="9" fill="${k > 0 ? d : s}"/>`).join("")
-    + P(face, s) + `<g clip-path="url(#${id}f)">${P(`M112 30C126 80 124 130 104 160H170V30Z`, d, 'opacity=".55"')}${put(["blush", "pock", "wrinkles"])}${o.beard && o.beard[0] === "stubble" ? beards.stubble(w, h, o.beard[1]) : ""}</g>`
+    + P(face, s) + `<g clip-path="url(#${id}f)">${P(`M112 30C126 80 124 130 104 160H170V30Z`, d, 'opacity=".55"')}${put(["blush", "pock", "wrinkles", "ash"])}${o.beard && o.beard[0] === "stubble" ? beards.stubble(w, h, o.beard[1]) : ""}</g>`
     + [-1, 1].map(k => (eyes[o.eyes?.[0] || "open"])(100 + k * gap, 97, o.eyes?.[1] || "#5b3b22", k) + L(brows[o.brow || "flat"](100 + k * gap, k), o.browW || 3.2, o.browC || shade(hc, -.2))).join("")
     + noses[o.nose || "small"](d) + mouths[o.mouth || "flat"](my) + put(["wart"])
     + (o.beard && o.beard[0] !== "stubble" ? beards[o.beard[0]](w, h, o.beard[1]) + (o.beard[0] === "full" ? mouths[o.mouth || "flat"](my + 2) : "") : "")
-    + hairFront[o.hair?.[0] || "none"](w, h, hc) + put(["ringlets", "cap", "bonnet", "roses", "glasses", "lorgnette", "bow", "medal", "star", "sweat", "beads"]) + "</g>";
+    + hairFront[o.hair?.[0] || "none"](w, h, hc) + put(["blanket", "bandage", "tattoo", "medallion", "epaulets", "cross", "accordion", "leash", "hoops", "tuft", "ringlets", "cap", "bonnet", "hat", "boater", "helmet", "crown", "roses", "halo", "butterflies", "glasses", "lorgnette", "bow", "medal", "star", "sweat", "beads"]) + "</g>";
 }
 // Пока внешность не описана, показываем тень со знаком вопроса
 export const shadow = female => `<g fill="currentColor" opacity=".42">${female ? '<circle cx="100" cy="44" r="17"/>' : ""}<ellipse cx="100" cy="98" rx="38" ry="48"/><path d="M84 132V168C52 176 20 194 20 244H180C180 194 148 176 116 168V132Z"/></g><text x="100" y="118" text-anchor="middle" font-size="56" font-weight="700" fill="#fff">?</text>`;

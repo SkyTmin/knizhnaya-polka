@@ -5,6 +5,7 @@ import "./village.js";
 import { layout, draw as drawTree, kinship, flower, coin, heart as mark } from "./tree.js";
 import { mount } from "./map.js";
 import * as phone from "./phone.js";
+import * as motion from "./motion.js";
 import { stage, icon, label, KINDS } from "./links.js";
 
 const $ = id => document.getElementById(id);
@@ -90,6 +91,7 @@ function move(page, total, sure) {
   next.from = !s ? -1 : now > before ? before : Math.min(s.from ?? -1, now);
   store.set(book.id, next);
   $("msg").textContent = ""; pending = null; draw(true);
+  if (s) motion.roll($("page"), s.page, page);
 }
 const num = id => { const v = $(id).value.trim(); return /^\d+$/.test(v) ? +v : NaN; };
 function submit() {
@@ -388,7 +390,7 @@ const seen = { // когда уже напоминали; отдельно от 
   set() { try { localStorage.setItem("shelf-seen", JSON.stringify({ ...JSON.parse(localStorage.getItem("shelf-seen") || "{}"), [book.id]: Date.now() })); } catch { /* напомнит ещё раз, не страшно */ } },
 };
 function maybeRecall() {
-  const s = cur(); if (!s || s.done || $("card").open || !(s.read || s.saved)) return;
+  const s = !$("book").hidden && cur(); if (!s || s.done || $("card").open || !(s.read || s.saved)) return;
   if (Date.now() - Math.max(s.read || s.saved, seen.get()) > PAUSE && book.events.filter(e => e.at <= place()).length > 1) recall();
 }
 function recall() {
@@ -471,9 +473,9 @@ async function peek() {
 
 /* ---------- Отрисовка ---------- */
 function draw(top) {
-  const pos = place(); fillForm();
+  const pos = place(), was = motion.spot($("tabs")); fillForm();
   $("tabs").hidden = pos < 0;
-  $("tabs").innerHTML = (book.tree ? FAMILY : TABS).map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}</button>`).join("");
+  $("tabs").innerHTML = (book.tree ? FAMILY : TABS).map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}<i></i></button>`).join("");
   if (pos < 0) {
     bindMap(pos); $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».</p><p style="margin-top:12px">Сайт покажет героев и события только до начала твоей страницы.</p></section>`;
     return;
@@ -482,6 +484,7 @@ function draw(top) {
   if (top) window.scrollTo(0, 0);
   bindMap(pos);
   if (tab === "now") air();
+  motion.slide($("tabs"), $("view"), was, !!$("map"));
 }
 /* ---------- Живой воздух над сценой: бабочки, дождь, цветы ---------- */
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
@@ -534,13 +537,13 @@ async function route() {
   }
   $("wait").hidden = true; $("shelf").hidden = true; $("book").hidden = false; $("title").textContent = book.short; $("msg").textContent = ""; let was = null; try { was = JSON.parse(sessionStorage.getItem("place")); sessionStorage.removeItem("place"); } catch { /* места нет */ }
   if (was?.id === id && Date.now() - was.at < 6e4 && views[was.tab]) ({ tab, web, kind, focus } = was); else was = null;
-  draw(true); if (was) scrollTo(0, was.y); maybeRecall();
+  draw(true); if (was) scrollTo(0, was.y); motion.settled().then(maybeRecall);
 }
 
 /* ---------- События ---------- */
 $("pageform").addEventListener("submit", e => { e.preventDefault(); document.activeElement?.blur?.(); submit(); });
 for (const id of ["page", "total"]) {
-  $(id).addEventListener("focus", e => { e.target.select(); $("show").hidden = false; $("minus").hidden = $("plus").hidden = true; });
+  $(id).addEventListener("focus", e => { motion.still($("page")); e.target.select(); $("show").hidden = false; $("minus").hidden = $("plus").hidden = true; });
   $(id).addEventListener("blur", () => setTimeout(() => { const s = cur(); if (s && !$("page").matches(":focus") && !$("total").matches(":focus") && num("page") === s.page && num("total") === s.total) fillForm(); }, 150));
 }
 $("minus").onclick = () => { const s = cur(); if (s.page > 1) move(s.page - 1, s.total); };
@@ -584,7 +587,9 @@ $("card").addEventListener("click", e => {
   const f = e.target.closest("[data-fav]");
   if (f) { const s = cur(), id = f.dataset.fav; store.set(book.id, { ...s, fav: loved(id) ? s.fav.filter(x => x !== id) : [...(s.fav || []), id] }); f.setAttribute("aria-pressed", loved(id)); f.innerHTML = `${heart(loved(id))}<span>${loved(id) ? "В любимых" : "В любимые"}</span>`; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
   const h = e.target.closest("[data-hub]"); if (h) return showHub(h.dataset.hub);
-  const w = e.target.closest("[data-who]"); if (w) openCard(w.dataset.who); else if (e.target === $("card") || e.target.closest(".x, [data-shut]")) $("card").close(); });
+  const w = e.target.closest("[data-who]"); if (w) openCard(w.dataset.who); else if (e.target === $("card") ? !motion.fresh() : e.target.closest(".x, [data-shut]")) $("card").close(); });
+motion.pull($("card"));
+$("rows").addEventListener("click", e => { const v = e.target.closest(".vol"); if (v && !e.metaKey && !e.ctrlKey && !e.shiftKey) motion.openBook(v); });
 addEventListener("hashchange", route);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && book && !$("book").hidden) maybeRecall(); });
 const keep = () => { $("keep").innerHTML = phone.strip(); };

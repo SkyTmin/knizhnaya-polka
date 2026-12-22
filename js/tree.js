@@ -1,44 +1,75 @@
-// Семейное древо: раскладка, рисунок и подсчёт родства. Всё только по тому, что известно на позиции pos.
-const W = 96, H = 158, RAD = 33;
+// Семейное древо: раскладка по поколениям, рисунок и подсчёт родства. Всё только по тому, что известно на позиции pos.
+const R = 46, DISC = 37, WED = 83, LOVE = 126, FREE = 134;
 const on = (l, pos) => l.filter(x => x.at <= pos);
-export function layout(t, pos) {
-  const un = on(t.unions, pos), kids = on(t.children, pos), nodes = [], links = [], pairs = []; let deep = 0;
-  if (!un.some(u => u.a === t.root)) return null;
-  const block = (id, lv) => {
-    deep = Math.max(deep, lv);
-    const p = un.filter(u => u.a === id), left = p.length > 1 ? p[0] : null, right = p.length > 1 ? p.slice(1) : p;
-    // приёмная дочь, вышедшая замуж внутри семьи, стоит рядом с мужем, а не отдельной веткой
-    const own = kids.filter(k => k.a === id && !(k.adopted && un.some(u => u.b === k.id)));
-    const order = [left?.b, null, ...right.map(u => u.b)], sub = own.sort((x, y) => order.indexOf(x.b) - order.indexOf(y.b)).map(k => ({ k, b: block(k.id, lv + 1) }));
-    const row = [...(left ? [left] : []), { me: true, b: id }, ...right], kw = sub.reduce((n, s) => n + s.b.w, 0), w = Math.max(row.length * W, kw);
-    return { w, put(x0) {
-      let x = x0 + (w - kw) / 2; const cs = sub.map(s => { const c = s.b.put(x); x += s.b.w; return { ...s, c }; });
-      const mid = cs.length ? (cs[0].c + cs.at(-1).c) / 2 : x0 + w / 2, rw = row.length * W, start = Math.min(x0 + w - rw, Math.max(x0, mid - rw / 2)) + W / 2, xs = {};
-      row.forEach((u, i) => { const cx = start + i * W; xs[u.b] = cx; nodes.push({ id: u.b, x: cx, lv, at: u.me ? kids.find(k => k.id === id)?.at ?? 0 : u.at, guest: !u.me, owner: id }); });
-      row.forEach(u => u.me || pairs.push({ a: id, b: u.b, x1: xs[id], x2: xs[u.b], lv, wed: u.wed }));
-      cs.forEach(s => links.push({ from: id, to: s.k.id, x1: s.k.b && xs[s.k.b] != null ? (xs[id] + xs[s.k.b]) / 2 : xs[id], solo: !s.k.b || xs[s.k.b] == null, x2: xs2(s), lv, adopted: s.k.adopted, at: s.k.at }));
-      return xs[id];
-      function xs2(s) { return nodes.findLast(n => n.id === s.k.id && !n.guest).x; }
-    } };
+export function layout(t, pos, lines) { // lines(id): сколько строк в подписи
+  const kids = on(t.children, pos), pair = new Map(); for (const b of on(t.bonds, pos)) pair.set([b.a, b.b].sort().join(), { ...b, since: pair.get([b.a, b.b].sort().join())?.since ?? b.at });
+  const bonds = [...pair.values()], bond = (a, b) => a && b && pair.get([a, b].sort().join());
+  if (!bonds.some(b => b.a === t.root)) return null;
+  const at = new Map(), add = (id, x) => at.set(id, Math.min(at.get(id) ?? 9, x)); add(t.root, 0);
+  for (const k of kids) add(k.id, k.at); for (const b of bonds) { add(b.a, b.since); add(b.b, b.since); }
+  // цепочка: герои, которых держит рядом брак или любовь. Внутри расстояния жёсткие, целиком она ездит по своему ряду
+  const N = new Map(), rows = t.rows.map(r => r.filter(id => at.has(id))).filter(r => r.length).map((r, lv) => {
+    const runs = [];
+    r.forEach((id, i) => { const b = bond(r[i - 1], id), n = { id, lv, at: at.get(id), wed: 0 }; N.set(id, n); if (b) { const q = runs.at(-1), step = b.kind === "wed" ? WED : LOVE; n.off = q.w + step; q.w += step; q.l.push(n); if (b.kind === "wed") { n.wed = 1; N.get(r[i - 1]).wed = -1; } } else { n.off = 0; runs.push({ x: 0, w: 0, l: [n] }); } });
+    return runs;
+  });
+  const fam = new Map(); for (const k of kids) { const two = N.has(k.b) && bond(k.a, k.b), key = k.a + (two ? "+" + k.b : ""); if (!fam.has(key)) fam.set(key, { a: k.a, b: two ? k.b : null, kids: [] }); fam.get(key).kids.push(k); }
+  const set = () => { for (const r of rows) for (const q of r) for (const n of q.l) n.x = q.x + n.off; }, mid = f => f.b ? (N.get(f.a).x + N.get(f.b).x) / 2 : N.get(f.a).x;
+  const pack = r => { // ряд не меняет порядок и не слипается, при этом сдвигается как можно меньше
+    let acc = 0; const bl = []; for (const q of r) { q.s = acc; acc += q.w + FREE; let b = { v: q.x - q.s, n: 1 }; while (bl.length && bl.at(-1).v > b.v) { const p = bl.pop(); b = { v: (p.v * p.n + b.v * b.n) / (p.n + b.n), n: p.n + b.n }; } bl.push(b); }
+    let i = 0; for (const b of bl) for (let k = 0; k < b.n; k++, i++) r[i].x = b.v + r[i].s;
   };
-  const b = block(t.root, 0); b.put(0);
-  const seen = new Set(nodes.filter(n => !n.guest).map(n => n.id));
-  for (const n of nodes) if (n.guest) { n.twin = seen.has(n.id); seen.add(n.id); }
-  return { nodes, links, pairs, w: b.w, deep };
+  rows.forEach(r => { let x = 0; r.forEach(q => { q.x = x; x += q.w + FREE; }); r.forEach(q => { q.x -= x / 2; }); }); set();
+  const run = id => rows[N.get(id).lv].find(q => q.l.includes(N.get(id)));
+  for (let i = 0; i < 260; i++) {
+    const push = new Map(), pull = (id, d) => { const q = run(id), p = push.get(q) || [0, 0]; push.set(q, [p[0] + d, p[1] + 1]); };
+    for (const f of fam.values()) { const xs = f.kids.map(k => N.get(k.id).x), d = mid(f) - (Math.min(...xs) + Math.max(...xs)) / 2; for (const k of f.kids) pull(k.id, d); pull(f.a, -d); }
+    for (const [q, [d, n]] of push) q.x += d / n * .45;
+    rows.forEach(pack); set();
+  }
+  const m0 = N.get(t.root).x; for (const r of rows) for (const q of r) q.x -= m0; set();
+  // высота ряда зависит от подписей и от того, сколько семей делят промежуток под ним
+  const label = id => 20 + lines(id) * 17, gaps = rows.map(() => []); for (const f of fam.values()) gaps[Math.max(N.get(f.a).lv, f.b ? N.get(f.b).lv : 0)].push(f);
+  const ys = [0]; rows.forEach((r, i) => { r.y = ys[i]; r.low = r.y + R + Math.max(...r.flatMap(q => q.l.map(n => label(n.id)))); ys.push(r.low + 58 + Math.max(0, gaps[i].length - 1) * 17 + R); for (const q of r) for (const n of q.l) n.y = r.y; });
+  const side = Math.max(...[...N.values()].map(n => n.x)) + R + 34, links = [], hearts = [];
+  for (const b of bonds) {
+    let [a, c] = [N.get(b.a), N.get(b.b)]; const f = [...fam.values()].find(f => f.b && [f.a, f.b].includes(b.a) && [f.a, f.b].includes(b.b)); let d = "", h;
+    if (a.lv === c.lv) {
+      if (a.x > c.x) [a, c] = [c, a]; h = [(a.x + c.x) / 2, a.y];
+      const near = run(a.id) === run(c.id) && !run(a.id).l.some(n => n.x > a.x && n.x < c.x);
+      if (b.kind === "wed") { if (f) f.p = [h[0], a.y + 20]; continue; }
+      if (near) d = `M${a.x + R} ${a.y}H${c.x - R}`; else { d = `M${a.x + 22} ${a.y - 40}C${a.x + 60} ${a.y - 96} ${c.x - 60} ${a.y - 96} ${c.x - 22} ${c.y - 40}`; h[1] -= 82; }
+    } else {
+      if (a.lv > c.lv) [a, c] = [c, a]; const s = Math.sign(a.x - c.x) || 1, low = a.y + R + label(a.id) - 6;
+      if (f) { h = [c.x + s * Math.max(108, Math.abs(a.x - c.x) / 2), c.y]; d = `M${c.x + s * R} ${c.y}H${h[0]}${Math.abs(a.x - h[0]) > 20 ? `C${a.x} ${c.y} ${a.x} ${c.y - 30} ${a.x} ${c.y - 90}` : ""}V${low}`; }
+      else if (c.lv - a.lv === 1) { const p = [[c.x + s * 34, c.y - 32], [c.x + s * 74, c.y - 84], [a.x, low + 84], [a.x, low]]; d = `M${p[0]}C${p[1]} ${p[2]} ${p[3]}`; h = [0, 1].map(i => (p[0][i] + 3 * p[1][i] + 3 * p[2][i] + p[3][i]) / 8); }
+      else { d = `M${a.x + 34} ${a.y + 32}C${a.x + 80} ${a.y + 100} ${side} ${a.y + 60} ${side} ${a.y + 190}V${c.y - 90}Q${side} ${c.y} ${c.x + R} ${c.y}`; h = [side, (a.y + c.y) / 2 + 40]; }
+    }
+    if (f) f.p = [h[0], h[1] + 12];
+    links.push({ key: [b.a, b.b].sort().join(), kind: b.kind, d }); if (b.kind === "love" || b.kind === "crush") hearts.push({ key: links.at(-1).key, kind: b.kind, x: h[0], y: h[1] });
+  }
+  const blood = [];
+  gaps.forEach((g, i) => {
+    if (!g.length) return;
+    for (const f of g) { f.p ||= [mid(f), N.get(f.a).y + R + label(f.a) - 4]; f.xs = f.kids.map(k => N.get(k.id).x); f.lo = Math.min(f.p[0], ...f.xs); f.hi = Math.max(f.p[0], ...f.xs); }
+    const perms = l => l.length < 2 ? [l] : l.flatMap((x, k) => perms(l.toSpliced(k, 1)).map(p => [x, ...p]));
+    const cost = p => { let n = 0; p.forEach((f, a) => p.forEach((g, b) => { if (a === b) return; const hit = x => x > g.lo - 1 && x < g.hi + 1; if (b < a && hit(f.p[0])) n++; if (b > a) n += f.xs.filter(hit).length; })); return n; };
+    const best = perms(g).map(p => [cost(p), p]).sort((a, b) => a[0] - b[0])[0][1], top = rows[i].low + 24;
+    best.forEach((f, k) => { const y = top + k * 17; for (const c of f.kids) { const n = N.get(c.id), dx = n.x - f.p[0], q = Math.min(13, Math.abs(dx) / 2), s = Math.sign(dx), end = n.y - R; blood.push({ id: c.id, a: f.a, b: f.b, adopted: c.adopted, d: q < 1 ? `M${f.p}V${end}` : Math.abs(dx) < 30 ? `M${f.p}V${y - 18}C${f.p[0]} ${y + 6} ${n.x} ${y - 6} ${n.x} ${y + 18}V${end}` : `M${f.p}V${y - q}Q${f.p[0]} ${y} ${f.p[0] + s * q} ${y}H${n.x - s * q}Q${n.x} ${y} ${n.x} ${y + q}V${end}` }); } });
+  });
+  const nodes = [...N.values()], xs = nodes.map(n => n.x), arc = links.some(l => l.d.includes("C") && l.kind !== "love" && l.kind !== "crush") ? 30 : 0;
+  const x = Math.min(...xs) - R - 26, y = -R - 40 - arc, far = links.some(l => l.d.includes("V") && l.kind === "crush") ? 24 : 0;
+  return { nodes, by: N, links, hearts, blood, rows: rows.map((r, i) => ({ y: r.y, top: i ? rows[i - 1].low + 6 : y, low: r.low + 6, id: r[0].l[0].id, ids: r.flatMap(q => q.l.map(n => n.id)) })), bounds: { x, y, w: Math.max(...xs) + R + 26 + far - x, h: rows.at(-1).low + 20 - y } };
 }
-const rnd = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
-export function draw(L, o) { // o: face, label, tint, isNew, dead, name, lit (кто подсвечен), sel
-  const pad = 30, w = Math.max(L.w + pad * 2, o.min || 0), dx = pad + (w - pad * 2 - L.w) / 2, h = (L.deep + 1) * H + 92, y = lv => h - 92 - lv * H - 78; // y: центр портрета
-  const X = x => x + dx, leaf = (x, yy, i) => `<ellipse class="leaf${i % 3 ? "" : " b"}" cx="${x}" cy="${yy}" rx="10" ry="5" transform="rotate(${Math.round(rnd(i) * 360)} ${x} ${yy})"/>`;
-  const curve = l => { const x1 = X(l.x1), y1 = y(l.lv) - (l.solo ? RAD : 0), x2 = X(l.x2), y2 = y(l.lv + 1) + RAD + 34, m = y1 - 44; return { d: `M${x1} ${y1}V${m + 12}C${x1} ${m - 14} ${x2} ${m + 14} ${x2} ${y2 - 4}`, x1, y1, x2, y2 }; };
-  let n = 1; const leaves = [];
-  const branches = L.links.map(l => { const c = curve(l), hot = o.lit?.has(l.from + ">" + l.to); for (let k = 0; k < 4; k++) leaves.push(leaf(c.x1 + (c.x2 - c.x1) * (.15 + k * .25) + rnd(++n) * 24 - 12, c.y1 + (c.y2 - c.y1) * (.35 + k * .18) + rnd(++n) * 14 - 7, ++n)); return `<path class="branch${hot ? " hot" : ""}${l.adopted ? " adopted" : ""}" d="${c.d}" stroke-width="${Math.max(6, 15 - l.lv * 2)}"/>`; }).join("");
-  const pairs = L.pairs.map(p => `<path class="pair${p.wed ? " wed" : ""}" d="M${X(p.x1)} ${y(p.lv)}H${X(p.x2)}"/>`).join("");
-  const root = X((L.pairs.find(p => p.lv === 0).x1 + L.pairs.find(p => p.lv === 0).x2) / 2), ry = y(0), trunk = `<path class="soil" d="M0 ${h}V${h - 34}Q${root} ${h - 74} ${w} ${h - 34}V${h}Z"/><path class="trunk" d="M${root - 13} ${ry}L${root - 20} ${h - 50}Q${root - 34} ${h - 34} ${root - 74} ${h - 26}Q${root - 30} ${h - 24} ${root - 12} ${h - 34}Q${root - 8} ${h - 14} ${root} ${h - 10}Q${root + 8} ${h - 14} ${root + 12} ${h - 34}Q${root + 30} ${h - 24} ${root + 74} ${h - 26}Q${root + 34} ${h - 34} ${root + 20} ${h - 50}L${root + 13} ${ry}Z"/>`;
-  const flower = (x, yy) => `<g transform="translate(${x} ${yy})">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse class="petal" rx="4" ry="6.4" cy="-6" transform="rotate(${a})"/>`).join("")}<circle r="3.6" fill="#c4562f"/></g>`;
-  const node = (m, i) => { const x = X(m.x), yy = y(m.lv), lines = o.label(m.id).split("|"), s = o.sel.includes(m.id);
-    return `<g class="tn${s ? " sel" : ""}${o.lit && !o.lit.has(m.id) ? " off" : ""}" tabindex="0" role="button" data-tree="${m.id}" aria-label="${o.name(m.id)}"><clipPath id="t${i}"><circle cx="${x}" cy="${yy}" r="${RAD}"/></clipPath><circle class="ring${o.isNew(m) ? " new" : ""}" cx="${x}" cy="${yy}" r="${RAD + 2}" fill="${o.tint(m.id)}"/><g clip-path="url(#t${i})" color="#17261e"><g transform="translate(${x - 38} ${yy - 42}) scale(.38)">${o.face(m.id)}</g></g>${o.dead(m.id) ? flower(x + 25, yy + 23) : ""}<text text-anchor="middle" x="${x}" y="${yy + RAD + 16}">${lines.map((t, k) => `<tspan x="${x}" dy="${k ? 13.5 : 0}">${t}</tspan>`).join("")}</text>${m.twin ? `<text class="same" text-anchor="middle" x="${x}" y="${yy - RAD - 8}">${o.again(m.id)}</text>` : ""}</g>`; };
-  return { w, h, x: id => { const m = L.nodes.find(q => q.id === id); return m ? X(m.x) : w / 2; }, svg: `<svg class="tree" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${trunk}${branches}${leaves.join("")}${pairs}${L.nodes.map(node).join("")}</svg>` };
+export const flower = `<g class="gone">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse class="petal" rx="4" ry="6.4" cy="-6" transform="rotate(${a})"/>`).join("")}<circle r="3.6" fill="#c4562f"/></g>`;
+export const heart = full => `<path class="hrt${full ? "" : " thin"}" d="M0 7.6C-6.6 3 -8.6 -.4 -8.6 -3.6A4.4 4.4 0 0 1 0 -4.9A4.4 4.4 0 0 1 8.6 -3.6C8.6 -.4 6.6 3 0 7.6Z"/>`;
+export function draw(L, o) { // o: face, words, name, tint, isNew, dead
+  const bands = L.rows.map((r, i) => i % 2 ? "" : `<rect class="band" x="-4000" width="8000" y="${r.top}" height="${r.low - r.top}"/>`).join("");
+  const blood = L.blood.map(l => `<path class="blood${l.adopted ? " adopted" : ""}" data-edge="f:${l.id}" d="${l.d}"/>`).join(""), links = L.links.map(l => `<path class="bond ${l.kind}" data-edge="b:${l.key}" d="${l.d}"/>`).join("");
+  const hearts = L.hearts.map(h => `<g class="badge" data-edge="b:${h.key}" transform="translate(${h.x} ${h.y})"><circle r="14"/>${heart(h.kind === "love")}</g>`).join("");
+  const node = m => { const w = o.words(m.id), ax = m.wed ? m.wed * (WED / 2 - 7) * -1 : 0; // у супругов подписи расходятся в стороны
+    return `<g class="mn${m.wed ? " wed" : ""}" tabindex="0" role="button" data-id="${m.id}" aria-label="${o.name(m.id)}" transform="translate(${m.x} ${m.y})"><circle class="hit" r="${R + 4}"/><circle r="${DISC}" fill="${o.tint(m.id)}"/><g clip-path="url(#disc)" color="#17261e"><g transform="translate(-43.5 -48) scale(.435)">${o.face(m.id)}</g></g><circle class="ring" r="${R}"/>${o.dead(m.id) ? `<g transform="translate(30 29)">${flower}</g>` : ""}${o.isNew(m) ? '<circle class="fresh" cx="-31" cy="-32" r="8"/>' : ""}<text x="${ax}" y="${R + 5}" text-anchor="${m.wed ? m.wed < 0 ? "end" : "start" : "middle"}">${w.map(t => `<tspan x="${ax}" dy="1.06em">${t}</tspan>`).join("")}</text></g>`; };
+  return `<clipPath id="disc"><circle r="${DISC}"/></clipPath>${bands}${blood}${links}${L.nodes.map(node).join("")}${hearts}`;
 }
 
 /* ---------- Кто кому кем приходится ---------- */

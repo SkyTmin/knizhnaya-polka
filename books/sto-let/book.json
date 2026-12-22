@@ -3564,6 +3564,13 @@
   },
   {
    "a": "jas",
+   "b": "ama",
+   "at": 0.885793,
+   "type": "love",
+   "text": "вырос у неё на руках и всю жизнь не может её забыть"
+  },
+  {
+   "a": "jas",
    "b": "aub",
    "at": 0.896113,
    "type": "friend",
@@ -5935,6 +5942,184 @@
     "b": "aub",
     "at": 0.954251,
     "wed": false
+   }
+  ],
+  "rows": [
+   [
+    "mel",
+    "jab",
+    "urs",
+    "pru"
+   ],
+   [
+    "rem",
+    "aur",
+    "pil",
+    "ja",
+    "reb",
+    "pie",
+    "ama",
+    "ger"
+   ],
+   [
+    "s17",
+    "ajo",
+    "ark",
+    "sof"
+   ],
+   [
+    "fer",
+    "as2",
+    "pet",
+    "js2",
+    "remp"
+   ],
+   [
+    "mem",
+    "mau",
+    "amu",
+    "gas",
+    "jas"
+   ],
+   [
+    "aub"
+   ],
+   [
+    "last"
+   ]
+  ],
+  "bonds": [
+   {
+    "a": "jab",
+    "b": "urs",
+    "at": 0.00352,
+    "kind": "wed"
+   },
+   {
+    "a": "jab",
+    "b": "mel",
+    "at": 0.016128,
+    "kind": "friend"
+   },
+   {
+    "a": "jab",
+    "b": "pru",
+    "at": 0.048852,
+    "kind": "foe"
+   },
+   {
+    "a": "jab",
+    "b": "pru",
+    "at": 0.336815,
+    "kind": "friend"
+   },
+   {
+    "a": "ja",
+    "b": "pil",
+    "at": 0.065921,
+    "kind": "love"
+   },
+   {
+    "a": "aur",
+    "b": "rem",
+    "at": 0.151739,
+    "kind": "crush"
+   },
+   {
+    "a": "aur",
+    "b": "rem",
+    "at": 0.1938,
+    "kind": "wed"
+   },
+   {
+    "a": "reb",
+    "b": "pie",
+    "at": 0.151739,
+    "kind": "love"
+   },
+   {
+    "a": "ama",
+    "b": "pie",
+    "at": 0.164294,
+    "kind": "crush"
+   },
+   {
+    "a": "ama",
+    "b": "pie",
+    "at": 0.226781,
+    "kind": "love"
+   },
+   {
+    "a": "aur",
+    "b": "pil",
+    "at": 0.210953,
+    "kind": "love"
+   },
+   {
+    "a": "ja",
+    "b": "reb",
+    "at": 0.223076,
+    "kind": "wed"
+   },
+   {
+    "a": "ark",
+    "b": "sof",
+    "at": 0.271459,
+    "kind": "love"
+   },
+   {
+    "a": "ama",
+    "b": "ger",
+    "at": 0.32888,
+    "kind": "crush"
+   },
+   {
+    "a": "ama",
+    "b": "ajo",
+    "at": 0.354277,
+    "kind": "crush"
+   },
+   {
+    "a": "as2",
+    "b": "fer",
+    "at": 0.436347,
+    "kind": "wed"
+   },
+   {
+    "a": "as2",
+    "b": "pet",
+    "at": 0.45136,
+    "kind": "love"
+   },
+   {
+    "a": "js2",
+    "b": "pet",
+    "at": 0.45136,
+    "kind": "love"
+   },
+   {
+    "a": "mem",
+    "b": "mau",
+    "at": 0.694485,
+    "kind": "love"
+   },
+   {
+    "a": "ama",
+    "b": "jas",
+    "at": 0.885793,
+    "kind": "crush"
+   },
+   {
+    "a": "amu",
+    "b": "gas",
+    "at": 0.909629,
+    "kind": "wed"
+   },
+   {
+    "a": "amu",
+    "b": "aub",
+    "at": 0.954251,
+    "kind": "love"
    }
   ],
   "children": [

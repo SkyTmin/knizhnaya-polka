@@ -1,7 +1,8 @@
 import { portrait, shadow, svg } from "./portrait.js";
 import { backdrop, THINGS } from "./scenes.js";
 import { find, flying } from "./macondo.js";
-import { layout, draw as drawTree, kinship } from "./tree.js";
+import { layout, draw as drawTree, kinship, flower, heart as mark } from "./tree.js";
+import { mount, network } from "./map.js";
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -13,7 +14,7 @@ const FAMILY = [["now", "Сейчас"], ["tree", "Древо"], ["people", "Г�
 const TIES = { kin: "родня", love: "любовь", friend: "дружба, забота", foe: "вражда", power: "кто кем командует", plan: "расчёт" };
 const TINT = { family: "#ffd97a", house: "#f7b3c6", guests: "#a9d8f2", servants: "#b9e08a", past: "#d5cbe6" };
 
-let catalog = [], book = null, looks = {}, text = null, tab = "now", center = null, pending = null, sel = [], whole = false, web = false;
+let catalog = [], book = null, looks = {}, text = null, tab = "now", pending = null, sel = [], focus = null, web = false, full = false, map = null, off = new Set(), spots = null, cams = {};
 const tint = p => book.groups.find(g => g.id === p.group)?.tint || TINT[p.group];
 const person = id => book.people.find(p => p.id === id);
 
@@ -144,18 +145,9 @@ const views = {
       <p id="nobody" class="empty" hidden>Такого имени до твоей страницы не было.</p></section>`;
   },
   ties(pos) {
-    const all = known(pos).filter(p => tiesOf(p.id, pos).length);
-    if (!all.length) return `${book.tree ? seg() : ""}<section><p class="empty">Пока рано: героев почти нет. Загляни через пару страниц.</p></section>`;
-    const me = all.find(p => p.id === center) || all.toSorted((a, b) => tiesOf(b.id, pos).length - tiesOf(a.id, pos).length)[0], list = tiesOf(me.id, pos).map(([id, t]) => [book.people.find(p => p.id === id), t]);
-    list.sort((a, b) => Object.keys(TIES).indexOf(a[1].type) - Object.keys(TIES).indexOf(b[1].type));
-    const big = list.length > 8, W = 360, H = big ? 560 : 400, cx = W / 2, cy = H / 2;
-    const node = (p, x, y, r, c, i) => `<g class="node" tabindex="0" role="button" aria-label="${esc(nameOf(p, pos))}" data-mid="${p.id}"><clipPath id="n${i}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><circle class="rim" cx="${x}" cy="${y}" r="${r + 1}" fill="${tint(p)}" stroke="${c}" stroke-width="4"/><g clip-path="url(#n${i})" color="#17261e"><g transform="translate(${x - r * 1.12} ${y - r * 1.2}) scale(${r / 89})">${face(p, pos)}</g></g>${label(shortOf(p, pos).replaceAll("\u00ad", ""), x, y + r + 14)}</g>`;
-    const label = (n, x, y) => { const w = n.split(" ").slice(0, 2); return `<text class="nm" text-anchor="middle" x="${x}" y="${y}">${w.map((s, i) => `<tspan x="${x}" dy="${i ? 13 : 0}">${esc(s)}</tspan>`).join("")}</text>`; };
-    const spots = ring(list.length, big, cx, cy);
-    return `${book.tree ? seg() : ""}<section><h2>Кто кому кто</h2><p class="dim" style="margin-top:6px">В середине ${esc(nameOf(me, pos))}. Нажми на другого, и в середину встанет он.</p>
-      <div class="key">${Object.entries(TIES).filter(([k]) => list.some(l => l[1].type === k)).map(([k, v]) => `<span style="--k:var(--${k})">${v}</span>`).join("")}</div>
-      <div class="web"><svg class="net" viewBox="0 0 ${W} ${H}">${list.map(([, t], i) => `<path d="M${cx} ${cy}L${spots[i][0]} ${spots[i][1]}" stroke="var(--${t.type})" stroke-width="4" ${t.type === "foe" ? 'stroke-dasharray="9 7"' : ""}/>`).join("")}${list.map(([p, t], i) => node(p, ...spots[i], big ? 22 : 29, `var(--${t.type})`, i)).join("")}${node(me, cx, cy, big ? 34 : 44, "var(--ink)", "me")}</svg></div>
-      <div class="rel">${rel(list, pos, "mid")}</div></section>`;
+    const G = netOf(pos);
+    if (!G.all.length) return `${book.tree ? `<div style="padding:0 16px">${seg()}</div>` : ""}<section><p class="empty">Пока рано: героев почти нет. Загляни через пару страниц.</p></section>`;
+    return board("Кто с кем связан", `<div class="kinds">${Object.entries(TIES).filter(([k]) => G.all.some(l => l.type === k)).map(([k, v]) => `<button data-kind="${k}" aria-pressed="${!off.has(k)}" style="--k:var(--${k})">${v}</button>`).join("")}</div>`, "");
   },
   past(pos) {
     const ch = book.chapters.filter(c => c.at <= pos), end = i => book.chapters[i + 1]?.at ?? 1;
@@ -173,15 +165,13 @@ const views = {
   },
   tree(pos) {
     if (web) return views.ties(pos);
-    const L = layout(book.tree, pos);
-    if (!L) return `<section><p class="empty">Древо ещё не проросло. Загляни через пару страниц.</p></section>`;
-    const K = kinship(book.tree, pos, gender), lit = sel.length ? new Set(sel.flatMap(id => [...K.line(id)])) : null, dead = id => person(id).dead <= pos;
-    const t = drawTree(L, { face: id => face(person(id), pos), label: id => esc(two(shortOf(person(id), pos))), name: id => esc(nameOf(person(id), pos)), tint: id => tint(person(id)), isNew: m => m.at > since() && since() >= 0, dead, lit, sel, min: document.documentElement.clientWidth, again: id => ["он же", "она же", "они же"][gender(id)] });
-    const gens = book.groups.filter(g => L.nodes.some(m => person(m.id).group === g.id));
-    treeX = t.x(sel.at(-1) || L.nodes.toSorted((a, b) => b.at - a.at)[0].id);
-    return `${seg()}<section><h2>Семейное древо</h2><p class="dim" style="margin-top:6px">Растёт снизу вверх, вместе с книгой. Нажми на двух героев и узнаешь, кем они друг другу приходятся.</p></section>
-      <div class="woods${whole ? " whole" : ""}" id="woods">${t.svg}</div>${kinPanel(K, pos)}<section style="padding-top:12px"><div class="key">${gens.map(g => `<span style="--k:${g.tint}">${esc(g.name)}</span>`).join("")}</div>
-      <p class="dim signs"><span><i></i>женаты</span><span><i class="lovel"></i>без брака</span>${L.nodes.some(m => dead(m.id)) ? `<span><svg viewBox="-13 -13 26 26" aria-hidden="true">${[0, 60, 120, 180, 240, 300].map(a => `<ellipse class="petal" rx="4" ry="6.4" cy="-6" transform="rotate(${a})"/>`).join("")}<circle r="3.6" fill="#c4562f"/></svg>героя больше нет</span>` : ""}</p><button class="ghost" id="whole">${whole ? "Показать крупно" : "Показать целиком"}</button></section>`;
+    const L = treeOf(pos);
+    if (!L) return `<div style="padding:0 16px">${seg()}</div><section><p class="empty">Древо ещё не проросло. Загляни через пару страниц.</p></section>`;
+    const has = k => L.links.some(l => l.kind === k), line = (c, h = "") => `<svg viewBox="0 0 46 24" aria-hidden="true"><path class="${c}" d="M2 12H44"/>${h && `<g transform="translate(23 12)"><circle class="under" r="11"/>${h}</g>`}</svg>`;
+    return board("Семейное древо", "", `<details class="legend"><summary>Линии</summary><div>${[
+      L.nodes.some(m => m.wed) && ['<svg viewBox="0 0 46 24" aria-hidden="true"><g class="gold"><circle cx="16" cy="12" r="10"/><circle cx="30" cy="12" r="10"/></g></svg>', "женаты"], has("love") && [line("bond love", mark(true)), "любовь"], has("crush") && [line("bond crush", mark(false)), "влюблённость без ответа"],
+      [line("blood"), "родители и дети"], L.blood.some(l => l.adopted) && [line("blood adopted"), "приёмный ребёнок"], has("friend") && [line("bond friend"), "дружба"], has("foe") && [line("bond foe"), "вражда"], L.nodes.some(m => person(m.id).dead <= pos) && [`<svg viewBox="-23 -13 46 26" aria-hidden="true">${flower}</svg>`, "героя больше нет"],
+    ].filter(Boolean).map(([a, b]) => `<p>${a}${b}</p>`).join("")}</div></details>`);
   },
   chest(pos) {
     const l = book.finds.filter(f => f.at <= pos).toReversed(), got = new Set(cur().got || []), shut = l.filter(f => !got.has(f.pic)).length;
@@ -190,7 +180,6 @@ const views = {
       ${l.length ? `<div class="finds">${l.map(f => got.has(f.pic) ? `<div class="find">${find(f.pic, esc(f.name))}<b>${esc(f.name)}</b><span>${esc(f.text)}</span></div>` : `<button class="find shut" data-find="${f.pic}">${BOX}<b>Новая находка</b><span>Нажми, чтобы открыть</span></button>`).join("")}</div>` : '<p class="empty">Сундук пока пуст. Первая находка уже близко.</p>'}</section>${views.words(pos)}`;
   },
 };
-let treeX = 0;
 const BOX = '<svg viewBox="0 0 120 112" aria-hidden="true"><path d="M18 52H102V100H18Z" fill="#8a4b2c"/><path d="M18 52Q18 22 46 22H74Q102 22 102 52Z" fill="#b3653a"/><path d="M34 24V100M86 24V100" stroke="#ffd23f" stroke-width="8"/><path d="M18 52H102" stroke="#5d3218" stroke-width="5"/><rect x="49" y="44" width="22" height="26" rx="4" fill="#ffd23f"/><circle cx="60" cy="55" r="4" fill="#5d3218"/><path d="M58 56h4v9h-4z" fill="#5d3218"/></svg>';
 const gender = id => id === "s17" ? 2 : person(id).female ? 1 : 0;
 const two = n => { const w = n.replaceAll("\u00ad", "").split(" "); return w.length < 2 ? n : w.length === 2 ? w.join("|") : w[0] + " " + w[1] + "|" + w.slice(2).join(" "); };
@@ -209,22 +198,83 @@ const places = pos => { const l = (book.places || []).filter(p => p.at <= pos); 
 function kinPanel(K, pos) {
   if (!sel.length) return "";
   const nm = id => esc(nameOf(person(id), pos)), ava = id => `<button class="kf" data-who="${id}" style="--k:${tint(person(id))}"><span class="ava">${pic(person(id), pos)}</span></button>`, x = '<button class="x" id="unsel" aria-label="Закрыть">×</button>';
-  if (sel.length === 1) return `<div class="kin">${ava(sel[0])}<div><b>${nm(sel[0])}</b><p>${esc(last(person(sel[0]).names, pos).role)}</p><button class="ghost" data-who="${sel[0]}">Открыть карточку</button><p class="dim">Теперь нажми на второго героя.</p></div>${x}</div>`;
-  const [a, b] = sel, r = K.between(a, b), t = book.ties.findLast(t => t.at <= pos && ((t.a === a && t.b === b) || (t.a === b && t.b === a)));
-  const body = !r ? "<p>Как именно они связаны, пока не сказано.</p>" : r.ids.length === 2 ? `<p><b>${nm(a)}</b><br><mark>${r.steps[0]}</mark></p><p><b>${nm(b)}</b><br><mark>${r.back}</mark></p>`
+  if (sel.length === 1) return `<div class="kin">${ava(sel[0])}<div><b>${nm(sel[0])}</b><p>${esc(last(person(sel[0]).names, pos).role)}</p><p class="next"><button class="ghost" data-who="${sel[0]}">Карточка</button>или нажми на второго</p></div>${x}</div>`;
+  const [a, b] = sel, r = K.between(a, b), t = bothOf(a, b, pos);
+  const body = !r ? `<p><b>${nm(a)}</b> и <b>${nm(b)}</b></p>${t ? "" : "<p>Напрямую они не связаны.</p>"}` : r.ids.length === 2 ? `<div class="duo">${[[a, r.steps[0]], [b, r.back]].map(([id, t]) => `<div>${ava(id)}<b>${esc(shortOf(person(id), pos))}</b><mark>${t}</mark></div>`).join("")}</div>`
     : `<p>По крови не родня, но связаны так:</p><p>${r.ids.map((id, i) => `<b>${nm(id)}</b>${i < r.steps.length ? ` <mark>${r.steps[i]}</mark> → ` : ""}`).join("")}</p>`;
-  return `<div class="kin">${ava(a)}${ava(b)}<div>${body}${t ? `<p class="dim">${esc(t.text[0].toUpperCase() + t.text.slice(1))}.</p>` : ""}</div>${x}</div>`;
+  return `<div class="kin">${r?.ids.length === 2 ? "" : ava(a) + ava(b)}<div>${body}${t ? `<p class="dim">${esc(t.text[0].toUpperCase() + t.text.slice(1))}.</p>` : ""}</div>${x}</div>`;
 }
-// Точки вокруг центра. Если людей много, раскладываем на два кольца со сдвигом
-function ring(n, big, cx, cy) {
-  const inner = big ? Math.min(6, Math.floor(n * .34)) : 0, outer = n - inner, el = (k, i, rx, ry, turn) => { const a = -Math.PI / 2 + turn + i / k * 2 * Math.PI; return [cx + Math.cos(a) * rx, cy - 8 + Math.sin(a) * ry]; };
-  const out = even(outer, big ? 146 : 134, big ? 234 : 146, cx, cy - 8), inn = Array.from({ length: inner }, (_, i) => el(inner, i, 84, 118, Math.PI / inner));
-  return [...out, ...inn];
+/* ---------- Карты: древо и связи ---------- */
+const words = (id, pos) => shortOf(person(id), pos).replaceAll("\u00ad", "").split(" ").slice(0, 3);
+const treeOf = pos => layout(book.tree, pos, id => words(id, pos).length);
+const bothOf = (a, b, pos) => book.ties.findLast(t => t.at <= pos && ((t.a === a && t.b === b) || (t.a === b && t.b === a)));
+function netOf(pos) { // последняя известная связь каждой пары
+  const m = new Map(), ok = new Set(known(pos).map(p => p.id)); for (const t of book.ties) if (t.at <= pos && ok.has(t.a) && ok.has(t.b)) m.set([t.a, t.b].sort().join(), t);
+  const all = [...m.values()], links = all.filter(t => !off.has(t.type)); return { all, links, ids: known(pos).map(p => p.id).filter(id => links.some(l => l.a === id || l.b === id)) };
 }
-function even(n, rx, ry, cx, cy) { // равные промежутки вдоль овала
-  const pts = Array.from({ length: 721 }, (_, i) => { const a = -Math.PI / 2 + i / 720 * 2 * Math.PI; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; }), len = [0];
-  for (let i = 1; i < 721; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  return Array.from({ length: n }, (_, k) => pts[len.findIndex(l => l >= len[720] * k / n)]);
+const ICON = { full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", small: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5", plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z" };
+const btn = (k, icon, name) => `<button data-cam="${k}" aria-label="${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[icon]}"/></svg></button>`;
+const board = (name, top, legend) => `<div class="map${full ? " full" : ""}" id="map"><svg class="board" role="group" aria-label="${name}"><g class="cam"></g><g class="pins"></g></svg>
+  <div class="mtop">${book.tree ? seg() : ""}${top}</div><div class="mbot"><div class="mrow">${legend}<div class="mbtn">${btn("full", full ? "small" : "full", full ? "Свернуть карту" : "Карта на весь экран")}${btn("plus", "plus", "Крупнее")}${btn("minus", "minus", "Мельче")}${btn("fit", "fit", "Показать всё")}</div></div><div id="panel"></div></div></div>`;
+function bindMap(pos) {
+  map?.destroy(); map = null; const el = $("map"); document.body.classList.toggle("locked", !!el && full); if (!el) return;
+  const size = () => el.style.setProperty("--top", `${Math.round(el.getBoundingClientRect().top + scrollY)}px`); size();
+  const svgEl = el.querySelector(".board"), cam = el.querySelector(".cam"), pins = el.querySelector(".pins"), isTree = tab === "tree" && !web, id = isTree ? "tree" : "ties", fresh = at => at > since() && since() >= 0;
+  const inset = () => ({ top: el.querySelector(".mtop").offsetHeight + 6, bottom: $("panel").offsetHeight + 62 });
+  const paint = (ids, edges) => { // подсветить нужных, остальных приглушить
+    for (const n of cam.querySelectorAll(".mn")) { n.classList.toggle("off", !!ids && !ids.has(n.dataset.id)); n.classList.toggle("sel", (isTree ? sel : [focus]).includes(n.dataset.id)); }
+    for (const e of cam.querySelectorAll("[data-edge]")) { e.classList.toggle("off", !!ids && !edges.has(e.dataset.edge)); e.classList.toggle("hot", !!ids && edges.has(e.dataset.edge)); }
+  };
+  let opts, select;
+  if (isTree) {
+    const L = treeOf(pos), K = kinship(book.tree, pos, gender); sel = sel.filter(id => L.by.has(id));
+    cam.innerHTML = drawTree(L, { face: id => face(person(id), pos), words: id => words(id, pos).map(esc), name: id => esc(nameOf(person(id), pos)), tint: id => tint(person(id)), isNew: m => fresh(m.at), dead: id => person(id).dead <= pos });
+    const gen = r => { const kid = r.ids.find(id => L.blood.some(b => b.id === id && !b.adopted)) || book.tree.root; return book.groups.find(g => g.id === person(kid).group)?.name || ""; };
+    pins.innerHTML = L.rows.map(r => `<text>${esc(gen(r))}</text>`).join("");
+    select = (keep) => {
+      if (sel.length) el.querySelector(".legend").open = false;
+      let lit = []; if (!sel.length) paint(null); else {
+        const ids = new Set(), edges = new Set();
+        for (const id of sel) {
+          const line = K.line(id); for (const x of line) if (!x.includes(">")) ids.add(x);
+          for (const b of L.blood) if (line.has(b.a + ">" + b.id) || (sel.length === 1 && [b.a, b.b, b.id].includes(id))) { edges.add("f:" + b.id); [b.id, b.a, b.b].forEach(x => x && ids.add(x)); if (b.b) edges.add("b:" + [b.a, b.b].sort().join()); }
+          if (sel.length === 1) for (const l of L.links) { const e = l.key.split(","); if (e.includes(id)) { edges.add("b:" + l.key); e.forEach(x => ids.add(x)); } }
+          if (sel.length === 1) for (const b of book.tree.bonds) if (b.at <= pos && [b.a, b.b].includes(id)) { ids.add(b.a); ids.add(b.b); }
+        }
+        if (sel.length === 2) { const c = K.between(...sel); c?.ids.forEach((x, i) => { ids.add(x); if (i) edges.add("b:" + [x, c.ids[i - 1]].sort().join()); }); edges.add("b:" + [...sel].sort().join()); }
+        paint(ids, edges); lit = [L.by.get(sel[0]), ...[...ids].map(x => L.by.get(x))];
+      }
+      $("panel").innerHTML = kinPanel(K, pos) || '<p class="tip">Нажми на двух героев, и сайт скажет, кем они друг другу приходятся</p>';
+      const m = L.by.get(sel.at(-1)); if (m && !keep) sel.length === 2 ? map.frame([m, ...lit].filter(Boolean), .28) : map.reveal(m.x, m.y);
+    };
+    const lately = L.nodes.toSorted((a, b) => b.at - a.at)[0];
+    opts = { bounds: () => L.bounds, focus: L.by.get(sel.at(-1)) || lately, onTap(x) { if (!x && !sel.length) return; sel = !x ? [] : sel.includes(x) ? sel.filter(y => y !== x) : [...sel, x].slice(-2); select(); },
+      onView(v) { cam.style.setProperty("--fs", Math.min(16.5, Math.max(13.5, 10.5 / v.k))); [...pins.children].forEach((t, i) => { const r = L.rows[i]; t.setAttribute("transform", `translate(12 ${v.y + r.top * v.k + 17})`); t.style.opacity = (r.low - r.top) * v.k < 40 ? 0 : 1; }); } };
+    opts.key = L.nodes.map(n => n.id).join();
+  } else {
+    const G = netOf(pos), f0 = svgEl.getBoundingClientRect(), net = network(G.ids, G.links, spots, Math.min(1.5, Math.max(.7, Math.sqrt(f0.height / f0.width)))); if (!G.ids.includes(focus)) focus = null;
+    const best = new Set(net.nodes.slice(0, 9).map(n => n.id));
+    cam.innerHTML = `<clipPath id="disc"><circle r="37"/></clipPath>${G.links.map(l => `<line class="tie ${l.type}" data-edge="${[l.a, l.b].sort().join()}"/>`).join("")}${net.nodes.toReversed().map(n => { const k = n.r / 40, p = person(n.id), w = words(n.id, pos); return `<g class="mn${best.has(n.id) ? " main" : ""}" tabindex="0" role="button" data-id="${n.id}" aria-label="${esc(nameOf(p, pos))}"><g transform="scale(${k})"><circle class="hit" r="46"/><circle r="37" fill="${tint(p)}"/><g clip-path="url(#disc)" color="#17261e"><g transform="translate(-43.5 -48) scale(.435)">${face(p, pos)}</g></g><circle class="ring" r="40"/>${fresh(p.names[0].at) ? '<circle class="fresh" cx="-28" cy="-29" r="8"/>' : ""}</g><text y="${n.r + 3}" text-anchor="middle">${w.map(t => `<tspan x="0" dy="1.06em">${esc(t)}</tspan>`).join("")}</text></g>`; }).join("")}`;
+    const G2 = new Map([...cam.querySelectorAll(".mn")].map(g => [g.dataset.id, g])), lines = [...cam.querySelectorAll(".tie")]; let alpha = 0, held = null, timer = 0;
+    const place = () => { for (const n of net.nodes) G2.get(n.id).setAttribute("transform", `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`); lines.forEach((l, i) => { const a = net.by.get(G.links[i].a), b = net.by.get(G.links[i].b); l.setAttribute("x1", a.x); l.setAttribute("y1", a.y); l.setAttribute("x2", b.x); l.setAttribute("y2", b.y); }); };
+    const run = () => { if (!el.isConnected) return; net.step(alpha, held); place(); alpha *= held ? 1 : .96; timer = alpha > .01 ? requestAnimationFrame(run) : 0; }, warm = a => { alpha = Math.max(alpha, a); timer ||= requestAnimationFrame(run); };
+    place(); spots = new Map(net.nodes.map(n => [n.id, n]));
+    select = keep => {
+      if (!focus) paint(null); else { const near = G.links.filter(l => l.a === focus || l.b === focus); paint(new Set([focus, ...near.flatMap(l => [l.a, l.b])]), new Set(near.map(l => [l.a, l.b].sort().join()))); }
+      el.classList.toggle("focused", !!focus); $("panel").innerHTML = focus ? tiePanel(focus, G.links, pos) : '<p class="tip">Нажми на героя, и останутся только его связи. Героев можно перетаскивать</p>';
+      const m = net.by.get(focus); if (m && !keep) map.frame([m, ...G.links.filter(l => l.a === focus || l.b === focus).map(l => net.by.get(l.a === focus ? l.b : l.a))]);
+    };
+    opts = { k: .56, bounds: net.bounds, focus: net.by.get(focus) || net.nodes[0], onTap(x) { if (!x && !focus) return; focus = x === focus ? null : x; select(); },
+      onDrag(x, px, py) { const n = net.by.get(x); held = x; n.x = px; n.y = py; if (calm.matches) place(); else warm(.3); }, onDrop(x) { net.pinned.add(x); held = null; if (!calm.matches) warm(.2); },
+      onView(v) { cam.style.setProperty("--fs", Math.min(20, Math.max(13, 11 / v.k))); cam.classList.toggle("tiny", v.k < .46); } };
+    opts.key = G.ids.join();
+  }
+  map = mount(svgEl, { ...opts, inset, view: cams[id]?.key === opts.key ? cams[id].v : null, onView(v) { opts.onView(v); cams[id] = { v, key: opts.key }; } });
+  map.tap = opts.onTap; select(!!cams[id]);
+}
+function tiePanel(id, links, pos) {
+  const p = person(id), l = links.filter(t => t.a === id || t.b === id).map(t => [person(t.a === id ? t.b : t.a), t]).sort((a, b) => Object.keys(TIES).indexOf(a[1].type) - Object.keys(TIES).indexOf(b[1].type));
+  return `<div class="kin tall"><button class="kf" data-who="${id}" style="--k:${tint(p)}"><span class="ava">${pic(p, pos)}</span></button><div><b>${esc(nameOf(p, pos))}</b><p>${esc(last(p.names, pos).role)}</p></div><button class="x" id="unsel" aria-label="Закрыть">×</button><div class="rel">${rel(l, pos, "mid")}</div></div>`;
 }
 const rel = (list, pos, kind) => list.map(([p, t]) => `<button data-${kind}="${p.id}" style="--k:var(--${t.type})"><span class="ava">${pic(p, pos)}</span><span><b>${esc(nameOf(p, pos))}</b><br>${esc(t.text)}</span></button>`).join("");
 
@@ -308,12 +358,12 @@ function draw(top) {
   $("tabs").hidden = pos < 0;
   $("tabs").innerHTML = (book.tree ? FAMILY : TABS).map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}</button>`).join("");
   if (pos < 0) {
-    $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».</p><p style="margin-top:12px">Сайт покажет героев и события только до начала твоей страницы.</p></section>`;
+    bindMap(pos); $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».</p><p style="margin-top:12px">Сайт покажет героев и события только до начала твоей страницы.</p></section>`;
     return;
   }
   $("view").innerHTML = views[tab](pos);
   if (top) window.scrollTo(0, 0);
-  if (tab === "tree" && !web && $("woods")) $("woods").scrollLeft = treeX - $("woods").clientWidth / 2;
+  bindMap(pos);
   if (tab === "now") air();
 }
 /* ---------- Живой воздух над сценой: бабочки, дождь, цветы ---------- */
@@ -356,7 +406,7 @@ async function route() {
   if (book?.id !== id) {
     $("shelf").hidden = true; $("wait").hidden = false; $("wait").textContent = "Открываю книгу…";
     try { [book, looks] = await Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]); } catch { book = null; $("wait").textContent = "Книга не загрузилась. Проверь интернет и обнови страницу."; return; }
-    text = null; tab = "now"; center = null; sel = []; whole = web = false; twin = null; $("book").dataset.book = id;
+    text = null; tab = "now"; sel = []; focus = null; web = full = false; off = new Set(); spots = null; cams = {}; twin = null; $("book").dataset.book = id;
   }
   $("wait").hidden = true; $("shelf").hidden = true; $("book").hidden = false; $("title").textContent = book.short; $("msg").textContent = ""; draw(true);
 }
@@ -369,31 +419,28 @@ for (const id of ["page", "total"]) {
 }
 $("minus").onclick = () => { const s = cur(); if (s.page > 1) move(s.page - 1, s.total); };
 $("plus").onclick = () => { const s = cur(); if (s.page < s.total) move(s.page + 1, s.total); };
-$("tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) { tab = t.dataset.tab; draw(true); } });
+$("tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) { tab = t.dataset.tab; full = false; draw(true); } });
 const open = pics => { const s = cur(); store.set(book.id, { ...s, got: [...new Set([...(s.got || []), ...pics])] }); };
-function pick(id) { sel = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id].slice(-2); const x = $("woods").scrollLeft, y = scrollY; draw(); $("woods").scrollLeft = x; scrollTo(0, y);
-  const n = document.querySelector(`[data-tree="${id}"]`)?.getBoundingClientRect(), k = document.querySelector(".kin"); // панель не должна закрывать выбранного
-  if (n && k && n.bottom > innerHeight - k.offsetHeight - 8) scrollBy({ top: n.bottom - innerHeight + k.offsetHeight + 24, behavior: calm.matches ? "auto" : "smooth" }); }
 $("view").addEventListener("click", e => {
-  const near = s => e.target.closest(s), w = near("[data-who]"), m = near("[data-mid]"), node = near("[data-tree]"), box = near("[data-find].shut"), stage = near(".stage");
+  const near = s => e.target.closest(s), w = near("[data-who]"), m = near("[data-mid]"), box = near("[data-find].shut"), stage = near(".stage");
   if (stage && !w && book.air && !calm.matches) { const r = stage.getBoundingClientRect(); for (let i = 0; i < 5; i++) butterfly(stage.querySelector(".air") || stage, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100, true); return; }
-  if (node) return pick(node.dataset.tree);
   if (box) { open([box.dataset.find]); const y = scrollY; draw(); scrollTo(0, y); return; }
   if (near("#openall")) { open(book.finds.filter(f => f.at <= place()).map(f => f.pic)); return draw(); }
   if (near("[data-go]")) { tab = near("[data-go]").dataset.go; return draw(true); }
   if (near("[data-web]")) { web = near("[data-web]").dataset.web === "1"; return draw(true); }
-  if (near("#whole")) { whole = !whole; const y = scrollY; draw(); return scrollTo(0, y); }
-  if (near("#unsel")) { sel = []; const x = $("woods").scrollLeft, y = scrollY; draw(); $("woods").scrollLeft = x; return scrollTo(0, y); }
+  const cam = near("[data-cam]")?.dataset.cam, kind = near("[data-kind]")?.dataset.kind;
+  if (cam === "plus") return map.zoom(1.45); if (cam === "minus") return map.zoom(1 / 1.45); if (cam === "fit") return map.whole();
+  if (cam === "full") { full = !full; return draw(true); }
+  if (kind) { off.has(kind) ? off.delete(kind) : off.add(kind); return draw(); }
+  if (near("#unsel")) return map.tap(null);
   if (near("#jump")) return seek(true);
   if (w) openCard(w.dataset.who);
-  else if (m) { if (m.dataset.mid === center) openCard(center); else { center = m.dataset.mid; draw(true); } }
+  else if (m) map.tap(m.dataset.mid);
   else if (e.target.id === "seek") seek();
   else if (e.target.id === "fin") { const s = cur(); store.set(book.id, { ...s, from: place(), done: true }); draw(true); }
 });
 $("view").addEventListener("keydown", e => {
   if (e.target.id === "phrase" && e.key === "Enter") seek();
-  const n = e.target.closest?.("g[data-tree]"); if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(n.dataset.tree); return; }
-  const m = e.target.closest?.("g[data-mid]"); if (m && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); center = m.dataset.mid; draw(true); }
 });
 $("view").addEventListener("toggle", e => { if (e.target.id === "fit" && e.target.open && !book.search) peek(); if (e.target.dataset?.twin) { if (e.target.open) twin = e.target.dataset.twin; else if (twin === e.target.dataset.twin) twin = null; } }, true);
 $("view").addEventListener("input", e => {

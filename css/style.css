@@ -95,11 +95,6 @@ summary::before{content:"+";font-size:22px;color:var(--pink);width:16px;flex:non
 .pc .tx{padding:9px 12px 12px;display:block;font-size:14.5px;line-height:1.35}
 .pc b{display:block;font:400 18px/1.12 "Yeseva One",Georgia,serif;margin-bottom:4px}
 
-.web{position:relative;max-width:540px;margin:10px auto 0}
-.web svg.net{display:block;width:100%;height:auto;overflow:visible}
-.web .nm{font:500 13px "Golos Text",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
-.node{cursor:pointer}.node:focus-visible{outline:none}.node:focus-visible .rim{stroke-width:7}
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14.5px;margin-top:10px}.key span::before{content:"";display:inline-block;width:20px;height:5px;border-radius:3px;background:var(--k);margin-right:7px;vertical-align:middle}
 .rel{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:4px 18px;margin-top:16px}
 .rel button{display:flex;align-items:center;gap:12px;text-align:left;padding:5px 0;min-height:56px;line-height:1.3}
 .rel .ava{width:52px;height:52px;flex:none;border-radius:50%;overflow:hidden;background:var(--panel);border:4px solid var(--k);color:var(--ink)}
@@ -130,28 +125,18 @@ dl div{background:var(--panel);border-radius:14px;padding:12px 16px}dt{font:400 
 #book[data-book=sto-let]{--green:light-dark(#0b5f66,#08282c);--panel:light-dark(#dff3f0,#12393c);--line:light-dark(#a5d6d1,#2b5e62)}
 #hello{font:400 24px/1.2 "Yeseva One",Georgia,serif;margin:0 0 6px}
 .ghost{min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:10px;font-weight:700;margin-top:10px}
-.seg{display:flex;max-width:340px;margin:18px auto 0;padding:4px;gap:4px;background:var(--panel);border-radius:14px}
+.seg{display:flex;max-width:340px;margin:14px auto 0;padding:4px;gap:4px;background:var(--panel);border-radius:14px}
 .seg button{flex:1;min-height:44px;border-radius:10px;font-weight:700}.seg [aria-pressed=true]{background:var(--yellow);color:#3a1420}
-.signs{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px}.signs span{display:inline-flex;align-items:center;gap:7px}.signs i{width:26px;border-top:5px solid var(--love)}.signs .lovel{border-top-style:dotted}.signs svg{width:24px}
 .petal{fill:#ffcf3f;stroke:#8a5a14;stroke-width:.8}
-.woods{overflow-x:auto;overscroll-behavior-x:contain;margin-top:14px;background:light-dark(#c9eff0,#0d2f34);display:flex}
-.tree{flex:none;margin:auto;display:block}.whole .tree{width:100%;height:auto;flex:1}
-.soil{fill:light-dark(#5fc47a,#1c5a3f)}.trunk{fill:light-dark(#8a5a34,#a87850)}
-.branch{fill:none;stroke:light-dark(#8a5a34,#a87850);stroke-linecap:round}.branch.hot{stroke:var(--love)}.branch.adopted{stroke-dasharray:2 16}
-.leaf{fill:light-dark(#3aa65b,#3f9a62)}.leaf.b{fill:light-dark(#7ccf5a,#6fbf6a)}
-.pair{stroke:var(--love);stroke-width:5;stroke-dasharray:1 9;stroke-linecap:round;fill:none}.pair.wed{stroke-dasharray:none}
-.tn{cursor:pointer}.tn text{font:600 13px "Golos Text",sans-serif;fill:light-dark(#17261e,#eef7ee);paint-order:stroke;stroke:light-dark(#c9eff0,#0d2f34);stroke-width:5px;stroke-linejoin:round}.tn .same{font-size:13px;fill:var(--love)}
-.ring{stroke:light-dark(#fff,#dfeee8);stroke-width:4}.ring.new{stroke:var(--love)}.tn.sel .ring{stroke:light-dark(#17261e,#ffd23f);stroke-width:7}.tn.off{opacity:.45}
-.tn:focus-visible{outline:none}.tn:focus-visible .ring{stroke-width:8}
-.kin{position:sticky;bottom:0;z-index:4;display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto;padding:12px 54px 14px 14px;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -6px 18px #0004;line-height:1.35}
+.kin{position:relative;display:flex;align-items:center;gap:10px;max-width:760px;margin:0 auto;padding:12px 54px 14px 14px;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -6px 18px #0004;line-height:1.35}
 .kin p{margin:2px 0}.kin .x{position:absolute;right:6px;top:6px;width:44px;height:44px;font-size:26px;line-height:1}.kin .ghost{margin:6px 0 2px}
 .kin mark,.rel mark{background:var(--yellow);color:#3a1420;border-radius:6px;padding:1px 8px;font-weight:700;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .kf{flex:none;padding:0}.kf+.kf{margin-left:-20px}.kf .ava{display:block;width:62px;height:62px;border-radius:50%;overflow:hidden;background:var(--k);border:3px solid var(--bg);color:#17261e}.kf svg{width:70px;margin:-5px 0 0 -7px;display:block}
 .twins{background:var(--panel);border-radius:18px;padding:14px 16px 8px;margin:0 0 18px;max-width:760px}.twins summary{font:400 18px/1.2 "Yeseva One",Georgia,serif}.twins .rel{margin:2px 0 12px;grid-template-columns:1fr}.twins .ava,.loved .ava{background:var(--k);color:#17261e}
 .loved{margin:0 0 18px}
 .finds{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;margin-top:16px}
-.find{background:var(--panel);border-radius:18px;padding:12px;text-align:center;font-size:14.5px;line-height:1.35;display:flex;flex-direction:column;align-items:center}.find svg{width:min(120px,90%);display:block;margin-bottom:6px}.find b{font:400 18px/1.15 "Yeseva One",Georgia,serif;margin-bottom:4px}
-.find.shut{background:var(--yellow);color:#3a1420}
+.finds .find{margin:0;background:var(--panel);border-radius:18px;padding:12px;text-align:center;font-size:14.5px;line-height:1.35;display:flex;flex-direction:column;align-items:center}.finds .find svg{width:min(120px,90%);display:block;margin-bottom:6px}.finds .find b{font:400 18px/1.15 "Yeseva One",Georgia,serif;margin-bottom:4px}
+.finds .shut{background:var(--yellow);color:#3a1420}
 .news{display:flex;align-items:center;gap:12px;margin-top:16px;padding:8px 18px 8px 10px;border-radius:16px;background:var(--yellow);color:#3a1420;text-align:left;line-height:1.3}.news svg{width:58px;flex:none}.news b{display:block}
 .fav{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin-top:8px;padding:0 14px 0 10px;border-radius:22px;background:#fff;color:#17261e;font-weight:700;font-size:15px}#card .hero .fav svg{width:24px}
 .film{display:flex;gap:12px;overflow-x:auto;margin-top:12px;padding-bottom:8px}.film figure{margin:0;flex:0 0 190px}.film svg{width:190px;height:142px;border-radius:14px;display:block}.film figcaption{font-size:14.5px;font-weight:500;margin-top:6px;line-height:1.3}
@@ -181,5 +166,36 @@ dl div{background:var(--panel);border-radius:14px;padding:12px 16px}dt{font:400 
 #after{display:flex;flex-direction:column;align-items:center;gap:18px}#after .go{display:inline-flex;align-items:center;min-height:52px;text-decoration:none;background:#ffd23f;color:#3a1420;font-size:18px;position:relative}
 @keyframes wob{0%,86%,100%{transform:rotate(0)}89%{transform:rotate(-3deg)}93%{transform:rotate(3deg)}97%{transform:rotate(-2deg)}}
 @media(prefers-reduced-motion:reduce){*,.fly,.wl,.wr,#unwrap{animation:none!important}}
-.kin{bottom:0}.vol .p{white-space:nowrap}
+.vol .p{white-space:nowrap}
 @media(max-width:400px){.pc b{font-size:16.5px}.pc .tx{padding-inline:10px}.vol .p{font-size:13px;padding-inline:4px}}
+
+/* ---------- Карта: древо и связи ---------- */
+.map{--field:light-dark(#eef7f3,#0f211b);--band:light-dark(#dfeee7,#16302680);--line2:light-dark(#2c4138,#b9cfc4);--gold:light-dark(#d99a00,#ffd23f);position:relative;height:calc(100vh - var(--top,150px));height:calc(100dvh - var(--top,150px));min-height:400px;background:var(--field);overflow:hidden;margin-bottom:-50px}
+[data-book=sto-let] .map{--field:light-dark(#ecf8f7,#0b2226);--band:light-dark(#d9efed,#12343980)}
+.map.full{position:fixed;inset:0;height:auto;z-index:20;margin:0}.locked{overflow:hidden}
+.board{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}.board:active{cursor:grabbing}
+.mtop,.mbot{position:absolute;left:0;right:0;pointer-events:none;display:flex;flex-direction:column}.mtop{top:0;padding:10px 12px 0;gap:8px}.mbot{bottom:0}
+.mtop>*,.mbtn,.legend,.kin{pointer-events:auto}
+.mtop .seg{margin:0 auto;width:min(340px,100%);box-shadow:0 3px 12px #0003}
+.kinds{display:flex;gap:8px;overflow-x:auto;padding:2px 12px 8px;margin:0 -12px;scrollbar-width:none}.kinds::before,.kinds::after{content:"";margin:auto}
+.kinds button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;background:var(--bg);font-size:14.5px;font-weight:500;box-shadow:0 2px 8px #0003;white-space:nowrap}.kinds button::before{content:"";display:inline-block;width:18px;height:6px;border-radius:3px;background:var(--k);margin-right:8px;vertical-align:middle}
+.kinds [aria-pressed=false]{color:var(--dim);text-decoration:line-through;box-shadow:none}.kinds [aria-pressed=false]::before{opacity:.3}
+.mrow{display:flex;align-items:flex-end;justify-content:space-between;padding:0 10px 10px;gap:10px}
+.mbtn{margin-left:auto;display:flex;gap:8px}.mbtn button{flex:none;width:46px;height:46px;border-radius:50%;background:var(--bg);box-shadow:0 2px 10px #0004;display:grid;place-items:center}.mbtn svg{width:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.legend{background:var(--bg);border-radius:16px;box-shadow:0 2px 10px #0004;padding:0 14px;font-size:14.5px}.legend p{display:flex;align-items:center;gap:10px;padding:3px 0;line-height:1.25}.legend div{padding-bottom:10px}.legend svg{width:46px;flex:none}.legend .under{fill:var(--bg)}
+.tip{text-align:center;padding:8px 16px 14px;font-size:14.5px;line-height:1.3;color:var(--dim);background:linear-gradient(transparent,var(--field) 30%)}
+.map .kin{width:100%}.kin.tall{flex-wrap:wrap;padding:12px 0 12px 14px;max-width:none}.kin.tall>div:nth-child(2){flex:1;padding-right:54px}.kin.tall .rel{flex-basis:100%;margin:0;display:flex;gap:8px;overflow-x:auto;overscroll-behavior:contain;padding-right:14px}.kin.tall .rel button{flex:0 0 auto;width:226px;padding:6px 10px 6px 6px;border-radius:14px;background:var(--panel);font-size:14.5px}
+.cam text{font:600 calc(var(--fs)*1px) "Golos Text",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--field);stroke-width:5px;stroke-linejoin:round}
+.band{fill:var(--band)}.pins text{font:500 13px "Golos Text",sans-serif;fill:var(--dim);paint-order:stroke;stroke:var(--field);stroke-width:4px;pointer-events:none}
+.mn{cursor:pointer}.mn .hit{fill:var(--field)}.mn .ring{fill:none;stroke:var(--line2);stroke-width:2.2}.mn.wed .ring{stroke:var(--gold);stroke-width:5}.fresh{fill:var(--pink);stroke:var(--field);stroke-width:3}
+.mn.sel .ring{stroke:var(--pink);stroke-width:6}.mn:focus{outline:none}.mn:focus-visible .ring{stroke:var(--pink);stroke-width:7}
+.mn,.blood,.bond,.badge,.tie{transition:opacity .2s}.mn.off{opacity:.2}.blood.off,.bond.off,.badge.off{opacity:.12}
+.blood,.bond{fill:none;stroke-width:3;stroke-linecap:round}.blood{stroke:var(--line2)}.blood.adopted{stroke-dasharray:3 8}.blood.hot{stroke-width:5.5;stroke:var(--kin)}
+.bond{stroke:var(--love)}.bond.crush{stroke-dasharray:1 8;stroke-width:3.6}.bond.friend{stroke:var(--friend)}.bond.foe{stroke:var(--foe);stroke-dasharray:9 7}.bond.hot{stroke-width:5}
+.badge circle{fill:var(--field);stroke:var(--love);stroke-width:2}.badge{pointer-events:none}.hrt{fill:var(--love);stroke:var(--love);stroke-width:1.6}.hrt.thin{fill:none}.gold circle{fill:none;stroke:var(--gold);stroke-width:3.4}
+.tie{stroke-width:2.4;opacity:.42}.tie.kin{stroke:var(--kin)}.tie.love{stroke:var(--love)}.tie.friend{stroke:var(--friend)}.tie.foe{stroke:var(--foe);stroke-dasharray:9 7}.tie.power{stroke:var(--power)}.tie.plan{stroke:var(--plan);stroke-dasharray:2 7;stroke-linecap:round}.tie.hot{opacity:1;stroke-width:4.5}.tie.off{opacity:.05}
+.cam.tiny .mn:not(.main) text{display:none}.cam.tiny .mn.sel text{display:initial}
+.kin .next{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--dim)}.kin .next .ghost{color:var(--ink);margin:4px 0 0}
+.focused .kinds{display:none}.kin.tall .kf .ava{width:50px;height:50px}.kin.tall .kf svg{width:58px}.kin.tall>div:nth-child(2) p{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.kin.tall{row-gap:8px}.kin.tall .rel button{min-height:62px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duo>div{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;line-height:1.2;font-size:15px}.duo .kf .ava{width:46px;height:46px}.duo .kf svg{width:54px}.duo mark{grid-column:1/-1;justify-self:start;margin-top:6px}.duo+.dim{margin-top:6px}
+.kin:has(.duo){padding-right:50px}.kin:has(.duo)>div{flex:1}

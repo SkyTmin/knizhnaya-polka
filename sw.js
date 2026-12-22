@@ -1,22 +1,27 @@
 // Хранит весь сайт в телефоне, чтобы он открывался без интернета.
 // Строку FILES пишет tools/build_sw.py: имя файла и его отпечаток. Запускать после любой правки сайта, иначе обновление никто не увидит.
-const FILES = {"app.webmanifest": "06c1ed6176b61133", "books/index.json": "6cae49fa152add42", "books/stepanchikovo/book.json": "af4ba7b4243d31fc", "books/stepanchikovo/looks.json": "ea0d629f211033e2", "books/stepanchikovo/text.json": "39e3fc884cc43151", "books/sto-let/book.json": "af5f0017cf357747", "books/sto-let/index.json": "b318f0d474835b9f", "books/sto-let/looks.json": "e62a8430ce363995", "css/style.css": "938c01b4286022dc", "fonts/golos-cyrillic.woff2": "2f175b8fc40ed4e8", "fonts/golos-latin.woff2": "f8d71091110f0113", "fonts/yeseva-cyrillic.woff2": "4e6c21a2d20410e6", "fonts/yeseva-latin.woff2": "0d4e9b9006711830", "icons/icon-180.png": "68d2163b67cf1c23", "icons/icon-192.png": "00d13335458a8669", "icons/icon-512.png": "dda842529400cd5b", "./": "01e64ff912045cb6", "js/app.js": "a942e9513e2cb4b9", "js/links.js": "e49d215755cd5d0e", "js/macondo.js": "10320aa5d12f1034", "js/map.js": "b17d2c57999c1cb5", "js/phone.js": "f87953a916309c50", "js/portrait.js": "bcd91d3c98f19834", "js/scenes.js": "b5df918b13b40348", "js/tree.js": "ecf2cad1446e8217", "js/village.js": "4a08878364b5f543"};
-const NAME = "polka-1ae8aa459f";
+const FILES = {"app.webmanifest": "06c1ed6176b61133", "books/index.json": "6cae49fa152add42", "books/stepanchikovo/book.json": "af4ba7b4243d31fc", "books/stepanchikovo/looks.json": "ea0d629f211033e2", "books/stepanchikovo/text.json": "39e3fc884cc43151", "books/sto-let/book.json": "af5f0017cf357747", "books/sto-let/index.json": "b318f0d474835b9f", "books/sto-let/looks.json": "e62a8430ce363995", "css/style.css": "75d238ff14e8355d", "fonts/golos-cyrillic.woff2": "2f175b8fc40ed4e8", "fonts/golos-latin.woff2": "f8d71091110f0113", "fonts/yeseva-cyrillic.woff2": "4e6c21a2d20410e6", "fonts/yeseva-latin.woff2": "0d4e9b9006711830", "icons/icon-180.png": "68d2163b67cf1c23", "icons/icon-192.png": "00d13335458a8669", "icons/icon-512.png": "dda842529400cd5b", "./": "01e64ff912045cb6", "js/app.js": "906e88e3d47c5dc2", "js/links.js": "e49d215755cd5d0e", "js/macondo.js": "10320aa5d12f1034", "js/map.js": "b17d2c57999c1cb5", "js/phone.js": "546b50571c1677ce", "js/portrait.js": "bcd91d3c98f19834", "js/scenes.js": "b5df918b13b40348", "js/tree.js": "ecf2cad1446e8217", "js/village.js": "4a08878364b5f543"};
+const NAME = "polka-66641bcab7";
+// Версии, которые сами обновляться толком не умели: ждали второго открытия. Их страницы переключаем отсюда.
+const SLOW = ["polka-725af4b357", "polka-4e77650c5f", "polka-1ae8aa459f"];
 const sum = async r => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await r.arrayBuffer()))].slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join("");
 
 self.addEventListener("install", e => e.waitUntil((async () => {
-  const mine = await caches.open(NAME), had = await Promise.all((await caches.keys()).filter(k => k.startsWith("polka-")).map(k => caches.open(k)));
+  const slow = (await caches.keys()).some(k => SLOW.includes(k)), mine = await caches.open(NAME), had = await Promise.all((await caches.keys()).filter(k => k.startsWith("polka-")).map(k => caches.open(k)));
   await Promise.all(Object.entries(FILES).map(async ([path, want]) => {
     for (const c of had) { const r = await c.match(path); if (r && await sum(r.clone()) === want) return c === mine || mine.put(path, r); } // файл не менялся, второй раз не качаем
-    const r = await fetch(path, { cache: "reload" });
+    const r = await fetch(`${path}?${want}`, { cache: "reload" }); // отпечаток в адресе: иначе сервер ещё минут десять может отдавать прошлый файл
     if (!r.ok || await sum(r.clone()) !== want) throw new Error("не тот файл: " + path); // сайт ещё выкладывается, попробуем в другой раз
-    await mine.put(path, r);
+    await mine.put(path, new Response(await r.blob(), { headers: { "content-type": r.headers.get("content-type") || "" } }));
   }));
+  if (slow) await skipWaiting();
 })()));
 
 self.addEventListener("activate", e => e.waitUntil((async () => {
+  const slow = (await caches.keys()).some(k => SLOW.includes(k));
   for (const k of await caches.keys()) if (k.startsWith("polka-") && k !== NAME) await caches.delete(k);
   await clients.claim();
+  if (slow) for (const c of await clients.matchAll({ type: "window" })) { const u = new URL(c.url); u.search = "?v=" + NAME; c.navigate(u.href).catch(() => {}); } // не ждём: страница откроется, когда мы закончим
 })()));
 
 self.addEventListener("message", e => { if (e.data === "go") skipWaiting(); });

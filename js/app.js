@@ -532,7 +532,9 @@ async function route() {
     try { [book, looks] = await Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]); } catch { book = null; $("wait").textContent = "Книга не загрузилась. Проверь интернет и обнови страницу."; return; }
     text = null; tab = "now"; sel = []; focus = null; web = full = false; kind = null; spots = null; cams = {}; steps = []; step = -1; back = null; twin = null; $("book").dataset.book = id;
   }
-  $("wait").hidden = true; $("shelf").hidden = true; $("book").hidden = false; $("title").textContent = book.short; $("msg").textContent = ""; draw(true); maybeRecall();
+  $("wait").hidden = true; $("shelf").hidden = true; $("book").hidden = false; $("title").textContent = book.short; $("msg").textContent = ""; let was = null; try { was = JSON.parse(sessionStorage.getItem("place")); sessionStorage.removeItem("place"); } catch { /* места нет */ }
+  if (was?.id === id && Date.now() - was.at < 6e4 && views[was.tab]) ({ tab, web, kind, focus } = was); else was = null;
+  draw(true); if (was) scrollTo(0, was.y); maybeRecall();
 }
 
 /* ---------- События ---------- */
@@ -586,7 +588,9 @@ $("card").addEventListener("click", e => {
 addEventListener("hashchange", route);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && book && !$("book").hidden) maybeRecall(); });
 const keep = () => { $("keep").innerHTML = phone.strip(); };
-$("keep").addEventListener("click", e => { if (e.target.closest("#install")) phone.install($("card"), store.all, reader()); });
+$("keep").addEventListener("click", e => { if (e.target.closest("#install")) phone.install($("card"), store.all, reader()); if (e.target.closest("#renew")) phone.renew(); });
+const leaving = () => { try { sessionStorage.setItem("place", JSON.stringify({ id: $("book").hidden ? "" : book.id, tab, web, kind, focus, y: scrollY, at: Date.now() })); } catch { /* откроется с начала книги */ } }; // полка обновляется: вернёмся туда же
 let wide = innerWidth < 640, across = innerWidth; addEventListener("resize", () => { if (across !== innerWidth) { across = innerWidth; if ($("map")?.centre && !$("book").hidden) { back = steps[step]?.path; draw(); } } if (wide !== innerWidth < 640) { wide = !wide; if (!$("shelf").hidden) drawShelf(); } });
 
-try { catalog = await load("books/index.json"); store.boot(); await route(); keep(); phone.boot(keep); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }
+if (location.search.startsWith("?v=")) history.replaceState(null, "", location.pathname + location.hash);
+try { catalog = await load("books/index.json"); store.boot(); await route(); keep(); phone.boot(keep, leaving); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }

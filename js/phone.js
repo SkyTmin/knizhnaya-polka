@@ -19,7 +19,7 @@ const SHARE = '<svg viewBox="0 0 24 24" role="img" aria-label="квадрат с
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8.5v7M8.5 12h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 export const strip = () => {
   const can = web && !installed && (apple || ask);
-  return `${can ? '<button id="install"><img src="icons/icon-192.png" width="48" height="48" alt=""><span><b>Поставить полку на экран</b>Будет открываться как приложение</span></button>' : ""}${ready ? "<p>Полка сохранена в телефоне и откроется без интернета.</p>" : ""}`;
+  return `${can ? '<button id="install"><img src="icons/icon-192.png" width="48" height="48" alt=""><span><b>Поставить полку на экран</b>Будет открываться как приложение</span></button>' : ""}${ready ? `<p>Полка сохранена в телефоне и откроется без интернета.</p><button id="renew">Проверить обновление</button>${news ? `<p role="status">${news}</p>` : ""}` : ""}`;
 };
 export async function install(card, all, name) {
   if (ask) { const a = ask; ask = null; a.prompt(); await a.userChoice.catch(() => {}); return tell(); }
@@ -33,18 +33,47 @@ export async function install(card, all, name) {
   card.showModal(); card.scrollTop = 0;
 }
 
-export async function boot(changed) {
+/* ---------- Обновление ---------- */
+// Новая версия качается сама при каждом открытии и возвращении. Полку никто не трогал или её свернули: включаем сразу. Если человек уже читает, показываем полоску с кнопкой.
+let reg = null, old = false, touched = false, seen = 0, news = "";
+const go = () => { if (reg?.waiting) reg.waiting.postMessage("go"); };
+const busy = () => document.getElementById("card").open;
+function offer() {
+  if (!reg.waiting || !old) return;
+  if (!busy() && (!touched || document.hidden)) return go();
+  if (document.getElementById("update")) return;
+  const b = document.createElement("div"); b.id = "update"; b.setAttribute("role", "status"); b.innerHTML = '<span>Вышла новая версия полки</span><button>Обновить</button><button class="x" aria-label="Позже">×</button>'; b.children[1].onclick = go; b.lastChild.onclick = () => b.remove(); document.body.append(b);
+}
+const loaded = w => new Promise(done => { const look = () => { if (w.state !== "installing") done(w.state !== "redundant"); }; w.addEventListener("statechange", look); look(); });
+const check = () => { if (Date.now() - seen < 3e4) return; seen = Date.now(); reg.update().catch(() => { seen = 0; }); };
+export async function renew() { // кнопка «Проверить обновление»
+  const say = t => { news = t; tell(); };
+  if (!reg) return location.reload();
+  say("Проверяю…");
+  try { await reg.update(); } catch { return say("Не получилось проверить. Похоже, нет интернета."); }
+  const w = reg.installing || reg.waiting; if (!w) return say("Стоит последняя версия.");
+  say("Скачиваю новую версию…");
+  if (!await loaded(w)) return say("Новая версия ещё выкладывается. Попробуй через пару минут.");
+  go();
+}
+export async function boot(changed, leave) {
   tell = changed; if (!web) return;
   if (!apple) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "app.webmanifest"; document.head.append(l); } // айфону описание не даём: с ним он забывает адрес со страницами
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; tell(); });
   addEventListener("appinstalled", () => { ask = null; tell(); });
   if (installed) nav.storage?.persist?.().catch(() => {});
   const sw = nav.serviceWorker; if (!sw) return;
+  for (const t of ["pointerdown", "keydown"]) addEventListener(t, () => { touched = true; }, true);
   try {
-    const old = !!sw.controller, reg = await sw.register("sw.js");
-    const swap = () => { if (!reg.waiting || !old) return; sw.addEventListener("controllerchange", () => location.reload(), { once: true }); reg.waiting.postMessage("go"); };
-    swap(); // новая версия скачалась в прошлый раз, включаем её сразу при открытии
+    old = !!sw.controller; seen = Date.now();
+    sw.addEventListener("controllerchange", () => { if (!old) { old = true; return; } leave(); location.reload(); });
+    reg = await sw.register("sw.js", { updateViaCache: "none" });
+    const follow = () => { if (reg.installing) loaded(reg.installing).then(ok => ok && offer()); };
+    reg.addEventListener("updatefound", follow); follow(); offer();
     sw.ready.then(() => { ready = true; tell(); });
-    let left = 0; document.addEventListener("visibilitychange", () => { if (document.hidden) left = Date.now(); else if (Date.now() - left > 6e5) { swap(); reg.update().catch(() => {}); } });
+    // иконка на айфоне чаще всего не открывает полку заново, а достаёт её из фона, поэтому проверяем и тут
+    document.addEventListener("visibilitychange", () => { if (document.hidden) return offer(); touched = false; offer(); check(); });
+    for (const t of ["pageshow", "online"]) addEventListener(t, check);
+    setInterval(() => document.hidden || check(), 6e5);
   } catch { /* без этого сайт работает как обычно, просто только с интернетом */ }
 }

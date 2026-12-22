@@ -135,6 +135,7 @@ const views = {
   },
   people(pos) {
     const all = known(pos);
+    if (!all.length) return `<section><p class="empty">Герои ещё не вышли на сцену. Загляни через страницу.</p></section>`;
     return `<section><h2>${all.length} ${plural(all.length, "герой", "героя", "героев")} к этой странице</h2><p class="dim" style="margin:6px 0 12px">Здесь только те, кто уже появился или о ком уже говорили. ${book.tree ? "Портреты взрослеют и стареют вместе с героями." : "Тень вместо портрета значит, что внешность ещё не описана."}</p>
       ${beloved(pos)}${twins(pos)}
       <input id="who" aria-label="Найти героя" placeholder="Найти по имени" autocomplete="off">
@@ -173,7 +174,7 @@ const views = {
   tree(pos) {
     if (web) return views.ties(pos);
     const L = layout(book.tree, pos);
-    if (!L) return `<section><p class="empty">Древо ещё не проросло. Загляни сюда через пару страниц.</p></section>`;
+    if (!L) return `<section><p class="empty">Древо ещё не проросло. Загляни через пару страниц.</p></section>`;
     const K = kinship(book.tree, pos, gender), lit = sel.length ? new Set(sel.flatMap(id => [...K.line(id)])) : null, dead = id => person(id).dead <= pos;
     const t = drawTree(L, { face: id => face(person(id), pos), label: id => esc(two(shortOf(person(id), pos))), name: id => esc(nameOf(person(id), pos)), tint: id => tint(person(id)), isNew: m => m.at > since() && since() >= 0, dead, lit, sel, min: document.documentElement.clientWidth, again: id => ["он же", "она же", "они же"][gender(id)] });
     const gens = book.groups.filter(g => L.nodes.some(m => person(m.id).group === g.id));

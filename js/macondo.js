@@ -89,5 +89,6 @@ const FINDS = {
   beads: L("M24 14Q14 92 60 96Q106 92 96 14", "#c98a4e", 3) + many(11, i => { const t = Math.PI * i / 10; return at(60 - Math.cos(t) * 37, 26 + Math.sin(t) * 68, 1, P("M-7 0L0 -7L7 0L0 7Z", i % 2 ? "#fff6e2" : "#ffb3a0", `stroke="${I}" stroke-width="1.6"`)); }),
   wind: L("M10 40H74Q92 40 92 26T76 14M10 58H96Q110 58 110 72T94 86M10 76H54Q68 76 68 88T56 100", "#5fa8b8", 7) + P("M30 20l10 -8l2 12zM96 100l12 -4l-4 12z", "#d9a35a"),
 };
+export const addFinds = o => Object.assign(FINDS, o);
 export const find = (pic, label) => `<svg viewBox="0 0 120 112" role="img" aria-label="${label}">${FINDS[pic] || ""}</svg>`;
 export const flying = `<svg viewBox="-24 -20 48 38" aria-hidden="true"><g class="wl">${P("M0 0C-5 -16 -21 -15 -17 -3C-14 3 -5 2 0 0C-9 4 -13 13 -6 14C-1 14 0 5 0 0Z", "#ffd23f", 'stroke="#6b4a0a" stroke-width="1.2"')}</g><g class="wr">${P("M0 0C5 -16 21 -15 17 -3C14 3 5 2 0 0C9 4 13 13 6 14C1 14 0 5 0 0Z", "#ffc21f", 'stroke="#6b4a0a" stroke-width="1.2"')}</g>${L("M0 -6V9", "#3a2410", 2.4)}</svg>`;

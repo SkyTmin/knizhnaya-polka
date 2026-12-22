@@ -1,7 +1,8 @@
 import { portrait, shadow, svg } from "./portrait.js";
 import { backdrop, THINGS } from "./scenes.js";
 import { find, flying } from "./macondo.js";
-import { layout, draw as drawTree, kinship, flower, heart as mark } from "./tree.js";
+import "./village.js";
+import { layout, draw as drawTree, kinship, flower, coin, heart as mark } from "./tree.js";
 import { mount, network } from "./map.js";
 
 const $ = id => document.getElementById(id);
@@ -106,7 +107,7 @@ function fillForm() {
 /* ---------- Что известно на этом месте ---------- */
 const last = (list, pos) => list.filter(x => x.at <= pos).at(-1);
 const known = pos => book.people.filter(p => p.names[0].at <= pos);
-const face = (p, pos) => p.look <= pos && looks[p.id] ? portrait(looks[p.stages && last(p.stages, pos)?.text] || looks[p.id]) : shadow(p.female || /^(nast|obnm|tat|katya)$/.test(p.id));
+const face = (p, pos) => p.look <= pos && looks[p.id] ? portrait(looks[p.stages && last(p.stages, pos)?.text] || looks[p.id]) : shadow(p.female);
 const nameOf = (p, pos) => last(p.names, pos).name;
 const shortOf = (p, pos) => last(p.names, pos).short;
 const pic = (p, pos) => svg(face(p, pos), esc(nameOf(p, pos)));
@@ -137,7 +138,7 @@ const views = {
   people(pos) {
     const all = known(pos);
     if (!all.length) return `<section><p class="empty">Герои ещё не вышли на сцену. Загляни через страницу.</p></section>`;
-    return `<section><h2>${all.length} ${plural(all.length, "герой", "героя", "героев")} к этой странице</h2><p class="dim" style="margin:6px 0 12px">Здесь только те, кто уже появился или о ком уже говорили. ${book.tree ? "Портреты взрослеют и стареют вместе с героями." : "Тень вместо портрета значит, что внешность ещё не описана."}</p>
+    return `<section><h2>${all.length} ${plural(all.length, "герой", "героя", "героев")} к этой странице</h2><p class="dim" style="margin:6px 0 12px">Здесь только те, кто уже появился или о ком уже говорили. ${book.people.some(p => p.stages) ? "Портреты взрослеют и стареют вместе с героями." : "Тень вместо портрета значит, что внешность ещё не описана."}</p>
       ${beloved(pos)}${twins(pos)}
       <input id="who" aria-label="Найти героя" placeholder="Найти по имени" autocomplete="off">
       ${book.groups.map(g => { const l = all.filter(p => p.group === g.id); return l.length ? `<div class="group"><h3>${esc(g.name)}</h3><div class="cards">${l.map(p => { const n = last(p.names, pos), nw = since() >= 0 && p.names[0].at > since();
@@ -169,13 +170,13 @@ const views = {
     if (!L) return `<div style="padding:0 16px">${seg()}</div><section><p class="empty">Древо ещё не проросло. Загляни через пару страниц.</p></section>`;
     const has = k => L.links.some(l => l.kind === k), line = (c, h = "") => `<svg viewBox="0 0 46 24" aria-hidden="true"><path class="${c}" d="M2 12H44"/>${h && `<g transform="translate(23 12)"><circle class="under" r="11"/>${h}</g>`}</svg>`;
     return board("Семейное древо", "", `<details class="legend"><summary>Линии</summary><div>${[
-      L.nodes.some(m => m.wed) && ['<svg viewBox="0 0 46 24" aria-hidden="true"><g class="gold"><circle cx="16" cy="12" r="10"/><circle cx="30" cy="12" r="10"/></g></svg>', "женаты"], has("love") && [line("bond love", mark(true)), "любовь"], has("crush") && [line("bond crush", mark(false)), "влюблённость без ответа"],
-      [line("blood"), "родители и дети"], L.blood.some(l => l.adopted) && [line("blood adopted"), "приёмный ребёнок"], has("friend") && [line("bond friend"), "дружба"], has("foe") && [line("bond foe"), "вражда"], L.nodes.some(m => person(m.id).dead <= pos) && [`<svg viewBox="-23 -13 46 26" aria-hidden="true">${flower}</svg>`, "героя больше нет"],
+      L.nodes.some(m => m.wed) && ['<svg viewBox="0 0 46 24" aria-hidden="true"><g class="gold"><circle cx="16" cy="12" r="10"/><circle cx="30" cy="12" r="10"/></g></svg>', "женаты"], has("love") && [line("bond love", mark(true)), "любовь"], has("crush") && [line("bond crush", mark(false)), "влюблённость без ответа"], has("plan") && [line("bond plan", coin), "хотят поженить"], has("power") && [line("bond power"), "один командует другим"],
+      [line("blood"), "родители и дети"], L.blood.some(l => l.adopted) && [line("blood adopted"), book.tree.raised?.[2] || "приёмный ребёнок"], has("kin") && [line("bond kin"), "дальняя родня"], has("friend") && [line("bond friend"), "дружба"], has("foe") && [line("bond foe"), "вражда"], L.nodes.some(m => person(m.id).dead <= pos) && [`<svg viewBox="-23 -13 46 26" aria-hidden="true">${flower}</svg>`, "героя больше нет"],
     ].filter(Boolean).map(([a, b]) => `<p>${a}${b}</p>`).join("")}</div></details>`);
   },
   chest(pos) {
     const l = book.finds.filter(f => f.at <= pos).toReversed(), got = new Set(cur().got || []), shut = l.filter(f => !got.has(f.pic)).length;
-    return `<section><h2>Сундук Мелькиадеса</h2><p class="dim" style="margin-top:6px">Сюда попадают вещи, которые прославились в книге. Чем дальше читаешь, тем больше находок.</p>
+    return `<section><h2>${esc(book.chest)}</h2><p class="dim" style="margin-top:6px">Сюда попадают вещи, которые прославились в книге. Чем дальше читаешь, тем больше находок.</p>
       ${shut > 1 ? `<button class="go" id="openall" style="margin-top:12px">Открыть все новые</button>` : ""}
       ${l.length ? `<div class="finds">${l.map(f => got.has(f.pic) ? `<div class="find">${find(f.pic, esc(f.name))}<b>${esc(f.name)}</b><span>${esc(f.text)}</span></div>` : `<button class="find shut" data-find="${f.pic}">${BOX}<b>Новая находка</b><span>Нажми, чтобы открыть</span></button>`).join("")}</div>` : '<p class="empty">Сундук пока пуст. Первая находка уже близко.</p>'}</section>${views.words(pos)}`;
   },
@@ -229,7 +230,7 @@ function bindMap(pos) {
   if (isTree) {
     const L = treeOf(pos), K = kinship(book.tree, pos, gender); sel = sel.filter(id => L.by.has(id));
     cam.innerHTML = drawTree(L, { face: id => face(person(id), pos), words: id => words(id, pos).map(esc), name: id => esc(nameOf(person(id), pos)), tint: id => tint(person(id)), isNew: m => fresh(m.at), dead: id => person(id).dead <= pos });
-    const gen = r => { const kid = r.ids.find(id => L.blood.some(b => b.id === id && !b.adopted)) || book.tree.root; return book.groups.find(g => g.id === person(kid).group)?.name || ""; };
+    const gen = r => { if (book.tree.names) return book.tree.names[book.tree.rows.findIndex(l => l.includes(r.ids[0]))]; const kid = r.ids.find(id => L.blood.some(b => b.id === id && !b.adopted)) || book.tree.root; return book.groups.find(g => g.id === person(kid).group)?.name || ""; };
     pins.innerHTML = L.rows.map(r => `<text>${esc(gen(r))}</text>`).join("");
     select = (keep) => {
       if (sel.length) el.querySelector(".legend").open = false;
@@ -369,14 +370,16 @@ function draw(top) {
 /* ---------- Живой воздух над сценой: бабочки, дождь, цветы ---------- */
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 function butterfly(box, x, y, away) {
-  const b = document.createElement("i"), r = Math.random; b.className = away ? "fly away" : "fly"; b.innerHTML = flying;
+  const b = document.createElement("i"), r = Math.random; b.className = `fly${away ? " away" : ""}${book?.air === "summer" ? " pale" : ""}`; b.innerHTML = flying;
   b.style.cssText = `left:${x}%;top:${y}%;--a:${r() * 60 - 30}px;--b:${-20 - r() * 50}px;--c:${r() * 120 - 60}px;--d:${r() * 40 - 10}px;--t:${7 + r() * 6}s;--s:${.75 + r() * .6};--ox:${(r() - .5) * 460}px;--oy:${-160 - r() * 260}px`;
   box.append(b); if (away) setTimeout(() => b.remove(), 3200);
 }
+const outside = bg => book.air !== "summer" || /^(manor|bull|forge|garden|stable|yard|road|village|dusk|pond)$/.test(bg); // бабочки летают только на улице
 function air() {
   const box = document.querySelector(".air"); if (!box || !book.air || calm.matches) return;
-  const kind = box.dataset.air;
+  const kind = box.dataset.air; if (!outside(kind)) return;
   if (kind === "rainhouse" || kind === "nighttrain") box.innerHTML = Array.from({ length: 34 }, () => `<i class="drop" style="left:${Math.random() * 104}%;animation-delay:${-Math.random() * 1.2}s;animation-duration:${.7 + Math.random() * .5}s"></i>`).join("");
+  else if (kind === "pond") box.innerHTML = Array.from({ length: 16 }, () => `<i class="spark" style="left:${4 + Math.random() * 92}%;top:${20 + Math.random() * 50}%;animation-delay:${-Math.random() * 5}s;animation-duration:${3 + Math.random() * 4}s"></i>`).join("");
   else if (kind === "flowers") box.innerHTML = Array.from({ length: 26 }, () => `<i class="petals" style="left:${Math.random() * 100}%;animation-delay:${-Math.random() * 9}s;animation-duration:${6 + Math.random() * 5}s"></i>`).join("");
   else for (let i = 0; i < (kind === "butterfly" ? 9 : 3); i++) butterfly(box, 8 + Math.random() * 80, 12 + Math.random() * 34);
 }
@@ -423,7 +426,7 @@ $("tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab
 const open = pics => { const s = cur(); store.set(book.id, { ...s, got: [...new Set([...(s.got || []), ...pics])] }); };
 $("view").addEventListener("click", e => {
   const near = s => e.target.closest(s), w = near("[data-who]"), m = near("[data-mid]"), box = near("[data-find].shut"), stage = near(".stage");
-  if (stage && !w && book.air && !calm.matches) { const r = stage.getBoundingClientRect(); for (let i = 0; i < 5; i++) butterfly(stage.querySelector(".air") || stage, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100, true); return; }
+  if (stage && !w && book.air && !calm.matches && outside(stage.querySelector(".air")?.dataset.air)) { const r = stage.getBoundingClientRect(); for (let i = 0; i < 5; i++) butterfly(stage.querySelector(".air") || stage, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100, true); return; }
   if (box) { open([box.dataset.find]); const y = scrollY; draw(); scrollTo(0, y); return; }
   if (near("#openall")) { open(book.finds.filter(f => f.at <= place()).map(f => f.pic)); return draw(); }
   if (near("[data-go]")) { tab = near("[data-go]").dataset.go; return draw(true); }

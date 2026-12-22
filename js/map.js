@@ -66,8 +66,8 @@ export function mount(svg, o) { // o: bounds() размеры рисунка, in
   return {
     zoom: f => { touched = true; const r = free(); glide(about(r.w / 2, r.top + r.h / 2, v.k * f), 220); },
     whole: () => { touched = true; glide(whole()); },
-    frame(l, low = .4) { // показать героя вместе с соседями; первый в списке остаётся на экране в любом случае
-      const f = free(), xs = l.map(p => p.x), ys = l.map(p => p.y), x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 60, y0 = Math.min(...ys) - 54, y1 = Math.max(...ys) + 84, k = clamp(Math.min(f.w / (x1 - x0), f.h / (y1 - y0)), low, 1.1);
+    frame(l, low = .4, pad = 60) { // показать героя вместе с соседями; первый в списке остаётся на экране в любом случае
+      const f = free(), xs = l.map(p => p.x), ys = l.map(p => p.y), x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad + 6, y1 = Math.max(...ys) + pad + 32, k = clamp(Math.min(f.w / (x1 - x0), f.h / (y1 - y0)), low, 1.1);
       const mid = (a, b, c, room) => { const s = Math.max(0, room / 2 / k - 70); return (b - a) * k <= room ? (a + b) / 2 : clamp((a + b) / 2, c - s, c + s); };
       glide(centre(mid(x0, x1, l[0].x, f.w), mid(y0, y1, l[0].y, f.h), k), 480);
     },

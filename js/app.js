@@ -211,12 +211,12 @@ function kinPanel(K, pos) {
 const words = (id, pos) => shortOf(person(id), pos).replaceAll("\u00ad", "").split(" ").slice(0, 3);
 const treeOf = pos => layout(book.tree, pos, id => words(id, pos).length);
 const bothOf = (a, b, pos) => book.ties.findLast(t => t.at <= pos && ((t.a === a && t.b === b) || (t.a === b && t.b === a)));
-let pairsKey = "", pairsNow = [], bloodNow = []; // bloodNow: родня, у которой сейчас на первом месте другое (ссора, дружба, любовь)
+let pairsKey = "", pairsNow = [], bloodNow = [], bloodK = null; // bloodNow: родня, у которой сейчас на первом месте другое (ссора, дружба, любовь)
 function pairs(pos) { // последняя известная связь каждой пары, а ещё близкая родня, которую знает древо
   const key = [book.id, pos, since()].join(); if (key === pairsKey) return pairsNow;
-  const blood = [], m = new Map(), id2 = (a, b) => [a, b].sort().join(), who = known(pos).map(p => p.id), ok = new Set(who); for (const t of book.ties) if (t.at <= pos && ok.has(t.a) && ok.has(t.b)) m.set(id2(t.a, t.b), t);
+  bloodK = null; const blood = [], m = new Map(), id2 = (a, b) => [a, b].sort().join(), who = known(pos).map(p => p.id), ok = new Set(who); for (const t of book.ties) if (t.at <= pos && ok.has(t.a) && ok.has(t.b)) m.set(id2(t.a, t.b), t);
   if (book.tree) {
-    const K = kinship(book.tree, pos, gender), before = since() >= 0 && kinship(book.tree, since(), gender), l = book.tree.rows.flat().filter(i => ok.has(i));
+    const K = bloodK = kinship(book.tree, pos, gender), before = since() >= 0 && kinship(book.tree, since(), gender), l = book.tree.rows.flat().filter(i => ok.has(i));
     l.forEach((a, i) => { for (const b of l.slice(i + 1)) if (m.get(id2(a, b))?.type !== "kin") {
       const r = K.between(a, b); if (r?.ids.length !== 2 || !NEAR.test(r.steps[0]) || !NEAR.test(r.back)) continue;
       const seen = !before || (before.between(a, b)?.ids.length === 2 && [a, b].every(i => person(i).names[0].at <= since()));
@@ -280,26 +280,40 @@ function bindMap(pos) {
     opts.key = L.nodes.map(n => n.id).join();
   } else {
     const all = pairs(pos), look = id => { const p = person(id); return { name: esc(nameOf(p, pos)), words: label(words(id, pos)).map(esc), html: `<circle r="37" fill="${tint(p)}"/><g clip-path="url(#disc)" color="#17261e"><g transform="translate(-43.5 -48) scale(.435)">${face(p, pos)}</g></g>` }; };
-    const S = stage(cam, { person: look, from: spots, view: b => { const r = svgEl.getBoundingClientRect(), i = inset(), h = Math.max(120, r.height - i.top - i.bottom), k = Math.min(r.width / b.w, h / b.h, 1.2); return { k, x: r.width / 2 - (b.x + b.w / 2) * k, y: i.top + h / 2 - (b.y + b.h / 2) * k }; } }); let hub = null, pick = null; const order = Object.keys(KINDS), size = () => { const r = svgEl.getBoundingClientRect(), i = inset(); return [r.width - 8, Math.max(150, r.height - i.top - i.bottom)]; };
-    const ring = id => all.filter(l => l.a === id || l.b === id).map(l => ({ id: l.a === id ? l.b : l.a, type: l.type, word: esc(l.a === id ? l.say.at(-1) : l.say[0]), to: l.to, fresh: fresh(l.at) })).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || age(a.word) - age(b.word));
-    const hint = '<p class="tip">Нажми на соседа, и узнаешь, что между ними</p>';
-    const lay = () => { // новый герой в центре: остальные перелетают, камера показывает всех
-      pick = null; el.classList.remove("picked"); hub = hubOf(pos, all); $("panel").innerHTML = hint; const [w, h] = size(), t = S.hero(hub, ring(hub), w, h), small = t < 11 && !full; S.light(null); // людный круг мельчит: подсказываем про весь экран
-      if (small) $("panel").innerHTML = '<p class="tip">Людей много: разверни жёлтой кнопкой</p>'; el.classList.toggle("crowd", small);
+    const S = stage(cam, { person: look, from: spots, view: b => { const r = svgEl.getBoundingClientRect(), i = inset(), h = Math.max(120, r.height - i.top - i.bottom), k = Math.min(r.width / b.w, h / b.h, 1.2); return { k, x: r.width / 2 - (b.x + b.w / 2) * k, y: i.top + h / 2 - (b.y + b.h / 2) * k }; } }); let hub = null; const order = Object.keys(KINDS), size = () => { const r = svgEl.getBoundingClientRect(), i = inset(); return [r.width - 8, Math.max(150, r.height - i.top - i.bottom)]; };
+    const ring = id => all.filter(l => l.a === id || l.b === id).map(l => ({ id: l.a === id ? l.b : l.a, type: l.type, word: esc(l.a === id ? l.say.at(-1) : l.say[0]), to: l.to, link: l, fresh: fresh(l.at) })).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || age(a.word) - age(b.word));
+    const kinWord = (a, b) => { const r = bloodK?.between(a, b); return r?.ids.length === 2 ? r.steps[0].split(" по ")[0] : ""; }; // кем a приходится b
+    const hung = (id, l) => { // внуки висят на детях, племянники на братьях и сёстрах, дедушки, бабушки, дяди и тёти на родителях
+      for (const m of l) {
+        const r = m.type === "kin" && bloodK?.between(m.id, id); if (!r || r.ids.length !== 2 || !(m.link.tree || [r.steps[0] + " и " + r.back, r.back + " и " + r.steps[0]].includes(m.link.text))) continue;
+        const rule = [[/^(внук|внучка|внуки)$/, 3, 3], [/^(племянник|племянница|племянники)$/, 2, 3], [/^(дед|бабушка)$/, 1, 1], [/^(дядя|дяди|тётя)$/, 1, 2]].find(x => x[0].test(kinWord(m.id, id))); if (!rule) continue;
+        m.up = l.find(v => v !== m && !v.up && age(kinWord(v.id, id)) === rule[1] && age(kinWord(m.id, v.id)) === rule[2])?.id;
+      }
+      return l.filter(m => !m.up).flatMap(m => [m, ...l.filter(x => x.up === m.id)]);
     };
-    select = x => {
-      pick = x; S.light(x ? new Set([hub, x]) : null, x ? [hub, x] : []); el.classList.toggle("picked", !!x); $("panel").innerHTML = x ? pairPanel(hub, x, pos) : el.classList.contains("crowd") ? '<p class="tip">Людей много: разверни жёлтой кнопкой</p>' : hint;
-      x ? map.frame([S.all.get(x).to, S.all.get(hub).to], .7) : map.whole();
+    const tight = '<p class="tip">Людей много: разверни жёлтой кнопкой</p>', hint = '<p class="tip">Нажми на соседа, и раскроются его люди</p>'; let path = [];
+    const lay = prefer => { // новый герой в центре: остальные перелетают, камера показывает всех
+      path = []; el.classList.remove("picked"); hub = hubOf(pos, all); $("panel").innerHTML = hint; const [w, h] = size(), t = S.hero(hub, hung(hub, ring(hub)), w, h, prefer), small = t < 11 && !full; S.light(null); // людный круг мельчит: подсказываем про весь экран
+      if (small) $("panel").innerHTML = tight; el.classList.toggle("crowd", small);
     };
-    el.centre = id => { focus = id; lay(); map.whole(); };
-    lay(); opts = { bounds: () => S.box, onTap(x) { if (!x) return pick && select(null); if (x === pick) return el.centre(x); if (x === hub) return pick ? select(null) : openCard(x); select(x); },
+    select = key => { // раскрыть ветку от этого героя; если он сам из раскрытой ветки, путь становится длиннее
+      const i = path.indexOf(key), up = key && S.fans.findIndex(f => f.fan.some(m => m.key === key)); path = !key ? [] : i >= 0 ? path.slice(0, i + 1) : up >= 0 ? [...path.slice(0, up + 1), key] : [key];
+      const seen = [hub], steps = path.map(k => { const id = k.split(">").at(-1), over = S.node.get(k)?.up; seen.push(id); return { key: k, sats: ring(id).filter(m => !seen.includes(m.id) && m.id !== (over && over.split(">").at(-1))) }; });
+      el.classList.toggle("picked", !!key); if (!key) { S.open([]); S.light(null); $("panel").innerHTML = el.classList.contains("crowd") ? tight : hint; return map.whole(); }
+      const from = path.length > 1 ? path.at(-2) : hub, id = key.split(">").at(-1); $("panel").innerHTML = pairPanel(from.split(">").at(-1), id, pos, path.length > 1 ? [hub, ...path.map(k => k.split(">").at(-1))] : null);
+      S.open(steps, ...size()); S.light(path); const at = S.node.get(key); const fan = [...S.node.values()].filter(m => m.up === key);
+      const l = [at, S.node.get(at.up), ...fan], span = k => Math.max(...l.map(m => m[k])) - Math.min(...l.map(m => m[k])), [w, h] = size();
+      (span("x") + 120) * .72 <= w && (span("y") + 146) * .72 <= h ? map.frame(l, .72) : map.frame([at, ...fan], .6, 46); // откуда пришли, показываем, если это не мельчит остальных
+    };
+    el.centre = (id, prefer) => { focus = id; lay(prefer); map.whole(); };
+    lay(); opts = { bounds: () => S.box, onTap(x) { if (!x) return path.length && select(null); if (x === path.at(-1)) return el.centre(S.node.get(x).id, x); if (x === hub) return path.length ? select(null) : openCard(x); select(x); },
       onDrag: (x, px, py) => S.drag(x, px, py), onDrop: () => S.drop(), onView(v) { cam.style.setProperty("--fs", 13); } };
-    map = mount(svgEl, { ...opts, inset, view: null }); map.tap = opts.onTap; const stop = map.destroy; map.destroy = () => { const v = map.view; spots = new Map([...S.all].map(([i, m]) => [i, { x: m.x * v.k + v.x, y: m.y * v.k + v.y, r: m.r * v.k }])); S.stop(); stop(); }; if (S.all.has(wish) && wish !== hub) select(wish); wish = null; return;
+    map = mount(svgEl, { ...opts, inset, view: null }); map.tap = opts.onTap; const stop = map.destroy; map.destroy = () => { const v = map.view; spots = new Map([...S.all].filter(([, m]) => m.to?.o).map(([i, m]) => [i, { x: m.x * v.k + v.x, y: m.y * v.k + v.y, r: m.r * v.k }])); S.stop(); stop(); }; if (S.all.has(wish) && wish !== hub) select(wish); wish = null; return;
   }
   map = mount(svgEl, { ...opts, inset, view: cams[id]?.key === opts.key ? cams[id].v : null, onView(v) { opts.onView(v); cams[id] = { v, key: opts.key }; } });
   map.tap = opts.onTap; select(!!cams[id]);
 }
-const goHub = (id, pos) => `<button class="ghost" data-hub="${id}">Весь круг: ${esc(shortOf(person(id), pos).replaceAll("\u00ad", ""))}</button>`;
+const goHub = (id, pos) => `<button class="ghost" data-hub="${id}">Поставить в центр: ${esc(shortOf(person(id), pos).replaceAll("\u00ad", ""))}</button>`;
 function elders(left) { // родня: под каждым все его дети и внуки, а ещё братья и сёстры; что показали, из left убираем
   const out = [], row = book.tree ? book.tree.rows.flat() : [], word = (t, id) => t.a === id ? t.say.at(-1) : t.say[0], all = [...left], done = new Set();
   for (const id of row) {
@@ -321,11 +335,11 @@ function stories(links, pos) { // одна тема на всю книгу: во
     <div class="sagas">${[...kids, ...crowd].map(([id, l]) => `<article class="saga">${who(id, "lead1")}<div>${l.map(t => { const o = t.a === id ? t.b : t.a, p = person(o); return `<button data-pair="${id},${o}"><span class="ava" style="--c:${tint(p)}">${pic(p, pos)}</span><span><b>${esc(shortOf(p, pos))}</b>${tag(t)}${big(t.short || t.text)}</span></button>`; }).join("")}</div>${seal}</article>`).join("")}</div>
     ${duos.length ? `<div class="duos">${duos.map(([, [t]]) => `<article class="pairc"><div>${who(t.a, "")}${seal}${who(t.b, "")}</div><button data-pair="${t.a},${t.b}">${tag(t)}${big(t.text)}</button></article>`).join("")}</div>` : ""}</section>`;
 }
-function pairPanel(a, b, pos) { // что между двумя героями сейчас и как было раньше
+function pairPanel(a, b, pos, way) { // что между двумя героями сейчас и как было раньше
   const same = t => (t.a === a && t.b === b) || (t.a === b && t.b === a), said = book.ties.filter(t => t.at <= pos && same(t)), one = pairs(pos).find(same), l = said.length ? said : [one], now = l.at(-1), blood = bloodNow.find(same), was = l.slice(0, -1).filter((t, i, m) => !(blood && [blood.text, blood.text.split(" и ").reverse().join(" и ")].includes(t.text)) && t.text !== now.text && m.findLastIndex(x => x.text === t.text) === i);
   const ava = id => `<button class="kf" data-who="${id}" style="--k:var(--${now.type})"><span class="ava">${pic(person(id), pos)}</span></button>`, big = t => esc(t[0].toUpperCase() + t.slice(1));
   return `<div class="kin pair" style="--k:var(--${now.type})"><div class="faces">${ava(a)}<i><svg viewBox="-12 -12 24 24" aria-hidden="true">${icon(now.type)}</svg></i>${ava(b)}</div><button class="x" id="unsel" aria-label="Закрыть">×</button>
-    <div class="told"><small>${esc(shortOf(person(a), pos))} и ${esc(shortOf(person(b), pos))}${isNew(now, pos) ? ' <span class="tag">Новое</span>' : ""}</small><b>${big(now.text)}</b>${blood ? `<p>По родству: ${esc(blood.text)}</p>` : ""}${was.length ? `<ol><li>А раньше было так:</li>${was.toReversed().map(t => `<li style="--k:var(--${t.type})">${esc(t.text)}</li>`).join("")}</ol>` : ""}</div>${goHub(b, pos)}</div>`;
+    <div class="told"><small>${way ? way.map(i => esc(shortOf(person(i), pos))).join(" → ") : `${esc(shortOf(person(a), pos))} и ${esc(shortOf(person(b), pos))}`}${isNew(now, pos) ? ' <span class="tag">Новое</span>' : ""}</small><b>${big(now.text)}</b>${blood ? `<p>По родству: ${esc(blood.text)}</p>` : ""}${was.length ? `<details><summary>Как было раньше</summary><ol>${was.toReversed().map(t => `<li style="--k:var(--${t.type})">${esc(t.text)}</li>`).join("")}</ol></details>` : ""}</div>${goHub(b, pos)}</div>`;
 }
 function chooser() { // выбрать, чей круг показать
   const pos = place(), all = pairs(pos), on = known(pos).filter(p => all.some(l => l.a === p.id || l.b === p.id));

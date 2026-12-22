@@ -114,7 +114,7 @@ const pic = (p, pos) => svg(face(p, pos), esc(nameOf(p, pos)));
 const sceneAt = pos => last(book.scenes, pos) || book.scenes[0];
 const present = (sc, pos) => sc.who.filter(w => (w.at ?? sc.at) <= pos && (w.to == null || pos <= w.to)).map(w => book.people.find(p => p.id === w.id)).filter(p => p.names[0].at <= pos);
 const isNew = (x, pos) => x.at > since() && x.at <= pos && since() >= 0;
-const tiesOf = (id, pos) => { const m = new Map(); for (const t of book.ties) if (t.at <= pos && (t.a === id || t.b === id)) m.set(t.a === id ? t.b : t.a, t); return [...m]; };
+const tiesOf = (id, pos) => pairs(pos).filter(t => t.a === id || t.b === id).map(t => [t.a === id ? t.b : t.a, t]);
 // Пометка «Новое» нужна, только когда рядом есть и старое
 const mixed = (list, pos) => list.some(e => !isNew(e, pos));
 const log = (list, pos) => `<ul class="log">${list.map(e => `<li${isNew(e, pos) ? ' class="new"' : ""}>${isNew(e, pos) && mixed(list, pos) ? "<b>Новое.</b> " : ""}${esc(e.text)}</li>`).join("")}</ul>`;
@@ -150,7 +150,7 @@ const views = {
     if (!all.length) return `${book.tree ? `<div style="padding:0 16px">${seg()}</div>` : ""}<section><p class="empty">Пока рано: героев почти нет. Загляни через пару страниц.</p></section>`;
     if (kind && !has(kind)) kind = null;
     const bar = `<div class="kinds">${cell("", '<path d="M0 -1A4.6 4.6 0 1 1 0 -10.2A4.6 4.6 0 0 1 0 -1ZM-8.6 10Q-8.6 1.2 0 1.2T8.6 10Z"/>', "герой")}${Object.keys(KINDS).filter(has).map(k => cell(k, icon(k), KINDS[k][0])).join("")}</div>`;
-    return kind ? `<div class="theme" style="--k:var(--${kind})"><div class="tops">${book.tree ? seg() : ""}${bar}</div>${stories(all.filter(l => l.type === kind), pos)}</div>` : board("Кто с кем связан", bar, '<button class="whose" id="whose">Другой герой</button>');
+    return kind ? `<div class="theme" style="--k:var(--${kind})"><div class="tops">${book.tree ? seg() : ""}${bar}</div>${stories([...all, ...(kind === "kin" ? bloodNow : [])].filter(l => l.type === kind), pos)}</div>` : board("Кто с кем связан", bar, '<button class="whose" id="whose">Другой герой</button>');
   },
   past(pos) {
     const ch = book.chapters.filter(c => c.at <= pos), end = i => book.chapters[i + 1]?.at ?? 1;
@@ -211,10 +211,23 @@ function kinPanel(K, pos) {
 const words = (id, pos) => shortOf(person(id), pos).replaceAll("\u00ad", "").split(" ").slice(0, 3);
 const treeOf = pos => layout(book.tree, pos, id => words(id, pos).length);
 const bothOf = (a, b, pos) => book.ties.findLast(t => t.at <= pos && ((t.a === a && t.b === b) || (t.a === b && t.b === a)));
-function pairs(pos) { // последняя известная связь каждой пары
-  const m = new Map(), ok = new Set(known(pos).map(p => p.id)); for (const t of book.ties) if (t.at <= pos && ok.has(t.a) && ok.has(t.b)) m.set([t.a, t.b].sort().join(), t);
-  return [...m.values()];
+let pairsKey = "", pairsNow = [], bloodNow = []; // bloodNow: родня, у которой сейчас на первом месте другое (ссора, дружба, любовь)
+function pairs(pos) { // последняя известная связь каждой пары, а ещё близкая родня, которую знает древо
+  const key = [book.id, pos, since()].join(); if (key === pairsKey) return pairsNow;
+  const blood = [], m = new Map(), id2 = (a, b) => [a, b].sort().join(), who = known(pos).map(p => p.id), ok = new Set(who); for (const t of book.ties) if (t.at <= pos && ok.has(t.a) && ok.has(t.b)) m.set(id2(t.a, t.b), t);
+  if (book.tree) {
+    const K = kinship(book.tree, pos, gender), before = since() >= 0 && kinship(book.tree, since(), gender), l = book.tree.rows.flat().filter(i => ok.has(i));
+    l.forEach((a, i) => { for (const b of l.slice(i + 1)) if (m.get(id2(a, b))?.type !== "kin") {
+      const r = K.between(a, b); if (r?.ids.length !== 2 || !NEAR.test(r.steps[0]) || !NEAR.test(r.back)) continue;
+      const seen = !before || (before.between(a, b)?.ids.length === 2 && [a, b].every(i => person(i).names[0].at <= since()));
+      const t = { a, b, type: "kin", tree: true, at: seen ? 0 : pos, text: both(r.steps[0], r.back), say: [r.steps[0], r.back].map(t => t.split(" по ")[0]) }; m.has(id2(a, b)) ? blood.push(t) : m.set(id2(a, b), t);
+    } });
+  }
+  pairsKey = key; bloodNow = blood; return pairsNow = [...m.values()];
 }
+const both = (a, b) => { const tail = / по .+/.exec(a)?.[0] || "", x = a.replace(tail, ""), y = b.replace(tail, ""); return /^брат/.test(x) && /^брат/.test(y) ? "братья" + tail : x === "сестра" && x === y ? "сёстры" + tail : `${x} и ${y}${tail}`; };
+const NEAR = /^(отец|мать|родители|сын|дочь|сыновья|дед|деды|бабушка|внук|внучка|внуки|брат|сестра|братья|дядя|дяди|тётя|племянник|племянница|племянники)( по (отцу|матери))?$/; // дальше внуков и племянников круг не тянем, остальное видно на древе
+const AGE = [/^(пра)*(дед|бабушка)/, /отец|мать|родители/, /брат|сестра|братья|близнец/, /сын|дочь|сыновья/, /внук|внучка|внуки/, /дяд|тётя/, /племянни/], age = w => { const i = AGE.findIndex(r => r.test(w)); return i < 0 ? 9 : i; };
 function hubOf(pos, all) { // чей круг показать первым: самый общительный герой текущей сцены
   const deg = id => all.filter(l => l.a === id || l.b === id).length; if (focus && deg(focus)) return focus;
   const top = l => l.map(p => p.id).filter(deg).sort((a, b) => deg(b) - deg(a))[0]; return top(present(sceneAt(pos), pos)) || top(known(pos));
@@ -268,7 +281,7 @@ function bindMap(pos) {
   } else {
     const all = pairs(pos), look = id => { const p = person(id); return { name: esc(nameOf(p, pos)), words: label(words(id, pos)).map(esc), html: `<circle r="37" fill="${tint(p)}"/><g clip-path="url(#disc)" color="#17261e"><g transform="translate(-43.5 -48) scale(.435)">${face(p, pos)}</g></g>` }; };
     const S = stage(cam, { person: look, from: spots, view: b => { const r = svgEl.getBoundingClientRect(), i = inset(), h = Math.max(120, r.height - i.top - i.bottom), k = Math.min(r.width / b.w, h / b.h, 1.2); return { k, x: r.width / 2 - (b.x + b.w / 2) * k, y: i.top + h / 2 - (b.y + b.h / 2) * k }; } }); let hub = null, pick = null; const order = Object.keys(KINDS), size = () => { const r = svgEl.getBoundingClientRect(), i = inset(); return [r.width - 8, Math.max(150, r.height - i.top - i.bottom)]; };
-    const ring = id => all.filter(l => l.a === id || l.b === id).map(l => ({ id: l.a === id ? l.b : l.a, type: l.type, word: esc(l.a === id ? l.say.at(-1) : l.say[0]), to: l.to, fresh: fresh(l.at) })).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));
+    const ring = id => all.filter(l => l.a === id || l.b === id).map(l => ({ id: l.a === id ? l.b : l.a, type: l.type, word: esc(l.a === id ? l.say.at(-1) : l.say[0]), to: l.to, fresh: fresh(l.at) })).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || age(a.word) - age(b.word));
     const hint = '<p class="tip">Нажми на соседа, и узнаешь, что между ними</p>';
     const lay = () => { // новый герой в центре: остальные перелетают, камера показывает всех
       pick = null; el.classList.remove("picked"); hub = hubOf(pos, all); $("panel").innerHTML = hint; const [w, h] = size(), t = S.hero(hub, ring(hub), w, h), small = t < 11 && !full; S.light(null); // людный круг мельчит: подсказываем про весь экран
@@ -287,22 +300,32 @@ function bindMap(pos) {
   map.tap = opts.onTap; select(!!cams[id]);
 }
 const goHub = (id, pos) => `<button class="ghost" data-hub="${id}">Весь круг: ${esc(shortOf(person(id), pos).replaceAll("\u00ad", ""))}</button>`;
+function elders(left) { // родня: под каждым все его дети и внуки, а ещё братья и сёстры; что показали, из left убираем
+  const out = [], row = book.tree ? book.tree.rows.flat() : [], word = (t, id) => t.a === id ? t.say.at(-1) : t.say[0], all = [...left], done = new Set();
+  for (const id of row) {
+    const l = all.filter(t => (t.a === id || t.b === id) && [2, 3, 4].includes(age(word(t, id))) && !/правнук|правнуч/.test(word(t, id))).sort((x, y) => (age(word(x, id)) + 2) % 5 - (age(word(y, id)) + 2) % 5); // сперва дети, потом внуки, потом братья и сёстры
+    if (!l.some(t => age(word(t, id)) > 2) && l.every(t => done.has(t))) continue;
+    for (const t of l) { done.add(t); left.delete(t); } out.push([id, l.map(t => ({ ...t, short: t.text.includes(",") ? t.text : word(t, id) }))]);
+  }
+  for (const t of left) if (t.tree) left.delete(t); // дяди и племянники из древа видны на круге героя, здесь они бы повторяли тех же людей
+  return out;
+}
 function stories(links, pos) { // одна тема на всю книгу: вокруг кого больше всего линий, тот и открывает историю
-  const left = new Set(links), out = []; while (left.size) {
+  const left = new Set(links), out = [], kids = kind === "kin" ? elders(left) : []; while (left.size) {
     const n = new Map(); for (const l of left) for (const i of [l.a, l.b]) n.set(i, (n.get(i) || 0) + 1);
     const top = [...n].sort((a, b) => b[1] - a[1])[0], own = [...left].filter(l => top[1] > 1 ? l.a === top[0] || l.b === top[0] : l === left.values().next().value); for (const l of own) left.delete(l); out.push([top[1] > 1 ? top[0] : own[0].a, own]);
   }
   const big = t => esc(t[0].toUpperCase() + t.slice(1)), who = (id, c) => `<button class="${c}" data-hub="${id}"><span class="ava" style="--c:${tint(person(id))}">${pic(person(id), pos)}</span><b>${esc(shortOf(person(id), pos))}</b></button>`, tag = l => isNew(l, pos) ? '<span class="tag">Новое.</span> ' : "", seal = `<i class="seal"><svg viewBox="-12 -12 24 24" aria-hidden="true">${icon(kind)}</svg></i>`;
   const crowd = out.filter(([, l]) => l.length > 1), duos = out.filter(([, l]) => l.length < 2);
-  return `<section><h2>${KINDS[kind][1]}</h2><p class="dim" style="margin-top:6px">Нажми на лицо, чтобы увидеть всех, кто связан с этим героем.</p>
-    <div class="sagas">${crowd.map(([id, l]) => `<article class="saga">${who(id, "lead1")}<div>${l.map(t => { const o = t.a === id ? t.b : t.a, p = person(o); return `<button data-pair="${id},${o}"><span class="ava" style="--c:${tint(p)}">${pic(p, pos)}</span><span><b>${esc(shortOf(p, pos))}</b>${tag(t)}${big(t.text)}</span></button>`; }).join("")}</div>${seal}</article>`).join("")}</div>
+  return `<section><h2>${KINDS[kind][1]}</h2><p class="dim" style="margin-top:6px">${kids.length ? "Рядом с каждым его дети, внуки, братья и сёстры. " : ""}Нажми на лицо, чтобы увидеть всех, кто связан с этим героем.</p>
+    <div class="sagas">${[...kids, ...crowd].map(([id, l]) => `<article class="saga">${who(id, "lead1")}<div>${l.map(t => { const o = t.a === id ? t.b : t.a, p = person(o); return `<button data-pair="${id},${o}"><span class="ava" style="--c:${tint(p)}">${pic(p, pos)}</span><span><b>${esc(shortOf(p, pos))}</b>${tag(t)}${big(t.short || t.text)}</span></button>`; }).join("")}</div>${seal}</article>`).join("")}</div>
     ${duos.length ? `<div class="duos">${duos.map(([, [t]]) => `<article class="pairc"><div>${who(t.a, "")}${seal}${who(t.b, "")}</div><button data-pair="${t.a},${t.b}">${tag(t)}${big(t.text)}</button></article>`).join("")}</div>` : ""}</section>`;
 }
 function pairPanel(a, b, pos) { // что между двумя героями сейчас и как было раньше
-  const same = t => (t.a === a && t.b === b) || (t.a === b && t.b === a), l = book.ties.filter(t => t.at <= pos && same(t)), now = l.at(-1), was = l.slice(0, -1).filter((t, i, m) => t.text !== now.text && m.findLastIndex(x => x.text === t.text) === i);
+  const same = t => (t.a === a && t.b === b) || (t.a === b && t.b === a), said = book.ties.filter(t => t.at <= pos && same(t)), one = pairs(pos).find(same), l = said.length ? said : [one], now = l.at(-1), blood = bloodNow.find(same), was = l.slice(0, -1).filter((t, i, m) => !(blood && [blood.text, blood.text.split(" и ").reverse().join(" и ")].includes(t.text)) && t.text !== now.text && m.findLastIndex(x => x.text === t.text) === i);
   const ava = id => `<button class="kf" data-who="${id}" style="--k:var(--${now.type})"><span class="ava">${pic(person(id), pos)}</span></button>`, big = t => esc(t[0].toUpperCase() + t.slice(1));
   return `<div class="kin pair" style="--k:var(--${now.type})"><div class="faces">${ava(a)}<i><svg viewBox="-12 -12 24 24" aria-hidden="true">${icon(now.type)}</svg></i>${ava(b)}</div><button class="x" id="unsel" aria-label="Закрыть">×</button>
-    <div class="told"><small>${esc(shortOf(person(a), pos))} и ${esc(shortOf(person(b), pos))}${isNew(now, pos) ? ' <span class="tag">Новое</span>' : ""}</small><b>${big(now.text)}</b>${was.length ? `<ol><li>А раньше было так:</li>${was.toReversed().map(t => `<li style="--k:var(--${t.type})">${esc(t.text)}</li>`).join("")}</ol>` : ""}</div>${goHub(b, pos)}</div>`;
+    <div class="told"><small>${esc(shortOf(person(a), pos))} и ${esc(shortOf(person(b), pos))}${isNew(now, pos) ? ' <span class="tag">Новое</span>' : ""}</small><b>${big(now.text)}</b>${blood ? `<p>По родству: ${esc(blood.text)}</p>` : ""}${was.length ? `<ol><li>А раньше было так:</li>${was.toReversed().map(t => `<li style="--k:var(--${t.type})">${esc(t.text)}</li>`).join("")}</ol>` : ""}</div>${goHub(b, pos)}</div>`;
 }
 function chooser() { // выбрать, чей круг показать
   const pos = place(), all = pairs(pos), on = known(pos).filter(p => all.some(l => l.a === p.id || l.b === p.id));

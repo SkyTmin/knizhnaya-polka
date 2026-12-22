@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Книжная полка</title>
+<meta name="claude:search" content="Книжная полка с помощником для чтения без спойлеров. Выбираешь книгу, вводишь страницу и видишь нарисованных героев, которые уже появились, что сейчас происходит, кто кому кем приходится, события и старые слова с объяснением. Яркий рисованный сайт с деревянными полками, путеводитель по роману, справочник персонажей.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&family=Yeseva+One&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="shelf" hidden>
+  <header class="sign"><h1>Книжная полка</h1><p>Выбери книгу, введи страницу и вспомни, кто есть кто. Дальше твоей страницы сайт не заглядывает.</p></header>
+  <div id="rows"></div>
+</main>
+<main id="book" hidden>
+  <header class="top"><a href="#" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Полка</a><h1 id="title"></h1></header>
+  <div class="bar">
+    <form id="pageform">
+      <button type="button" id="minus" aria-label="На страницу назад">−</button>
+      <label for="page">Страница</label><input id="page" inputmode="numeric" autocomplete="off" maxlength="5">
+      <label for="total">из</label><input id="total" inputmode="numeric" autocomplete="off" maxlength="5">
+      <button type="button" id="plus" aria-label="На страницу вперёд">+</button>
+      <button id="show">Показать</button>
+    </form>
+    <p id="msg" role="status"></p>
+    <nav id="tabs"></nav>
+  </div>
+  <div id="view"></div>
+</main>
+<p id="wait">Достаю книги…</p>
+<dialog id="card"></dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

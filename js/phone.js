@@ -1,0 +1,50 @@
+// Полка на экране телефона и без интернета
+const nav = navigator, web = !window.claude && location.protocol.startsWith("http"); // внутри Claude этого нельзя, там страница живёт в чужой рамке
+const apple = /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
+export const installed = matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
+let ask = null, ready = false, tell = () => {};
+
+/* На айфоне у иконки своя память, отдельная от Safari. Поэтому страницы едут в неё прямо в адресе: иконка запоминает адрес, с которым её поставили */
+const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0))));
+export function luggage(hash, all) { // достать страницы из адреса; что в телефоне новее, то не трогаем
+  try {
+    const { shelf, name } = unpack(hash), fresh = {};
+    for (const [id, s] of Object.entries(shelf || {})) if (/^[\w-]+$/.test(id) && s && s.page > 0 && s.total > 1 && s.page <= s.total && Array.isArray(s.marks) && !(all[id]?.saved >= s.saved)) fresh[id] = { ...s, page: +s.page, total: +s.total };
+    return { shelf: { ...all, ...fresh }, name: typeof name === "string" ? name.slice(0, 30) : "" };
+  } catch { return null; }
+}
+
+const SHARE = '<svg viewBox="0 0 24 24" role="img" aria-label="квадрат со стрелкой вверх"><path d="M12 15V3.5M8 7l4-4 4 4M8 10.5H5.5V21h13V10.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8.5v7M8.5 12h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+export const strip = () => {
+  const can = web && !installed && (apple || ask);
+  return `${can ? '<button id="install"><img src="icons/icon-192.png" width="48" height="48" alt=""><span><b>Поставить полку на экран</b>Будет открываться как приложение</span></button>' : ""}${ready ? "<p>Полка сохранена в телефоне и откроется без интернета.</p>" : ""}`;
+};
+export async function install(card, all, name) {
+  if (ask) { const a = ask; ask = null; a.prompt(); await a.userChoice.catch(() => {}); return tell(); }
+  const back = location.href;
+  history.replaceState(null, "", "#moi=" + pack({ shelf: all, name }));
+  card.innerHTML = `<div class="howto"><button class="x" aria-label="Закрыть">×</button><img src="icons/icon-192.png" width="76" height="76" alt=""><h2>Полка на экране телефона</h2>
+    <p>Сделай это прямо сейчас, не закрывая окошко: так на иконку переедут и твои страницы.</p>
+    <ol><li><span>Нажми «Поделиться» ${SHARE} в Safari. Если кнопки не видно, она спрятана под тремя точками.</span></li><li><span>Выбери «На экран „Домой“» ${PLUS}. Возможно, список надо прокрутить вниз.</span></li><li><span>Нажми «Добавить».</span></li><li><span>Один раз открой полку с иконки, пока есть интернет. Она сохранится в телефоне.</span></li></ol>
+    <p class="dim">Нужен именно Safari. Если сайт открылся внутри мессенджера, сначала открой его в Safari.</p></div>`;
+  card.addEventListener("close", () => history.replaceState(null, "", back), { once: true });
+  card.showModal(); card.scrollTop = 0;
+}
+
+export async function boot(changed) {
+  tell = changed; if (!web) return;
+  if (!apple) { const l = document.createElement("link"); l.rel = "manifest"; l.href = "app.webmanifest"; document.head.append(l); } // айфону описание не даём: с ним он забывает адрес со страницами
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; tell(); });
+  addEventListener("appinstalled", () => { ask = null; tell(); });
+  if (installed) nav.storage?.persist?.().catch(() => {});
+  const sw = nav.serviceWorker; if (!sw) return;
+  try {
+    const old = !!sw.controller, reg = await sw.register("sw.js");
+    const swap = () => { if (!reg.waiting || !old) return; sw.addEventListener("controllerchange", () => location.reload(), { once: true }); reg.waiting.postMessage("go"); };
+    swap(); // новая версия скачалась в прошлый раз, включаем её сразу при открытии
+    sw.ready.then(() => { ready = true; tell(); });
+    let left = 0; document.addEventListener("visibilitychange", () => { if (document.hidden) left = Date.now(); else if (Date.now() - left > 6e5) { swap(); reg.update().catch(() => {}); } });
+  } catch { /* без этого сайт работает как обычно, просто только с интернетом */ }
+}

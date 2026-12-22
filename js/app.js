@@ -4,6 +4,7 @@ import { find, flying } from "./macondo.js";
 import "./village.js";
 import { layout, draw as drawTree, kinship, flower, coin, heart as mark } from "./tree.js";
 import { mount } from "./map.js";
+import * as phone from "./phone.js";
 import { stage, icon, label, KINDS } from "./links.js";
 
 const $ = id => document.getElementById(id);
@@ -83,7 +84,7 @@ function move(page, total, sure) {
   const before = s ? place() : -1;
   let marks = s?.marks || [];
   if (s && s.total !== total) marks = marks.map(([p, a]) => [1 + (p - 1) * total / s.total, a]).filter(([p]) => p > 1 && p < total + 1);
-  const next = { page, total, marks, fav: s?.fav || [], got: s?.got || [] };
+  const next = { page, total, read: Date.now(), marks, fav: s?.fav || [], got: s?.got || [] };
   const now = toPos(next, page);
   next.from = !s ? -1 : now > before ? before : Math.min(s.from ?? -1, now);
   store.set(book.id, next);
@@ -126,7 +127,7 @@ const views = {
     const fresh = ev.filter(e => isNew(e, pos)), show = fresh.length > 3 ? fresh.slice(-8) : ev.slice(-3), q = book.questions.filter(x => x.at <= pos && x.to > pos);
     return `<div class="stage">${backdrop(sc.bg)}<div class="place"><b>${esc(sc.place)}</b>${esc(sc.time)}</div><div class="air" data-air="${esc(sc.bg)}"></div>
       <div class="crowd">${who.map(p => `<button class="fig${who.length < 4 ? " few" : who.length > 8 ? " many" : ""}" data-who="${p.id}">${pic(p, pos)}<span>${esc(shortOf(p, pos))}</span></button>`).join("")}</div></div>
-      <section><p class="lead">${esc(sc.text)}</p>${who.length ? '<p class="dim">Нажми на героя, чтобы вспомнить, кто это.</p>' : ""}${gift(pos)}</section>
+      <section><p class="lead">${esc(sc.text)}</p>${who.length ? '<p class="dim">Нажми на героя, чтобы вспомнить, кто это.</p>' : ""}${ev.length > 1 && !s.done ? `<button class="ghost" id="recall">Напомнить, что было</button>` : ""}${gift(pos)}</section>
       ${show.length ? `<section><h2>${fresh.length ? "Что нового" : "Что было только что"}</h2>${log(show, pos)}</section>` : ""}
       ${q.length ? `<section><h2>Пока непонятно</h2><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul></section>` : ""}
       ${s.page === s.total && !s.done ? '<section><button class="go" id="fin">Книга дочитана</button></section>' : ""}
@@ -360,6 +361,31 @@ function openCard(id) {
   $("card").scrollTop = 0;
 }
 
+/* ---------- Напомнить после перерыва ---------- */
+const DAY = 864e5, PAUSE = 2 * DAY;
+const seen = { // когда уже напоминали; отдельно от страниц, чтобы не перебить более свежую страницу с другого устройства
+  get() { try { return JSON.parse(localStorage.getItem("shelf-seen") || "{}")?.[book.id] || 0; } catch { return 0; } },
+  set() { try { localStorage.setItem("shelf-seen", JSON.stringify({ ...JSON.parse(localStorage.getItem("shelf-seen") || "{}"), [book.id]: Date.now() })); } catch { /* напомнит ещё раз, не страшно */ } },
+};
+function maybeRecall() {
+  const s = cur(); if (!s || s.done || $("card").open || !(s.read || s.saved)) return;
+  if (Date.now() - Math.max(s.read || s.saved, seen.get()) > PAUSE && book.events.filter(e => e.at <= place()).length > 1) recall();
+}
+function recall() {
+  const pos = place(), s = cur(), sc = sceneAt(pos), here = present(sc, pos).slice(0, 6), R = book.recall || {}, ch = last(book.chapters, pos), days = Math.floor((Date.now() - (s.read || s.saved)) / DAY);
+  const ev = book.events.filter(e => e.at <= pos).slice(-5), q = book.questions.filter(x => x.at <= pos && x.to > pos).slice(-3), ids = new Set(here.map(p => p.id));
+  const same = p => p.clan && known(pos).filter(x => x.clan === p.clan).length > 1 && last(p.mark || [], pos)?.text; // у тёзок полезнее не роль, а отличие
+  const ties = R.ties ? pairs(pos).filter(t => !t.tree && R.ties.kinds.includes(t.type) && (ids.has(t.a) || ids.has(t.b))).sort((a, b) => b.at - a.at).slice(0, 4) : [];
+  $("card").innerHTML = `<div class="recall"><div class="view">${backdrop(sc.bg)}<button class="x" aria-label="Закрыть">×</button></div><div class="in">
+    <h2>${esc(R.title || "Где мы остановились")}</h2><p class="dim">${esc([`Страница ${s.page} из ${s.total}`, ch?.name.replace(/^Глава/, "глава")].filter(Boolean).join(", "))}${days > 0 ? `. Книга ждала ${days}\u00a0${plural(days, "день", "дня", "дней")}` : ""}.</p>
+    <h3>${esc(R.before || "Перед этим")}</h3><ol class="trail">${ev.map(e => `<li>${esc(e.text)}</li>`).join("")}<li class="here"><b>${esc(sc.place)}. ${esc(sc.time)}.</b> ${esc(sc.text)}</li></ol>
+    ${here.length ? `<h3>${esc(R.near || "Кто сейчас рядом")}</h3><div class="rel">${here.map(p => row(p, pos, same(p) || last(p.names, pos).role)).join("")}</div>` : ""}
+    ${ties.length ? `<h3>${esc(R.ties.title)}</h3><ul class="feud">${ties.map(t => `<li><span class="two">${pic(person(t.a), pos)}${pic(person(t.b), pos)}</span><span><b>${esc(shortOf(person(t.a), pos))} и ${esc(shortOf(person(t.b), pos))}</b><br>${esc(t.text)}</span></li>`).join("")}</ul>` : ""}
+    ${q.length ? `<h3>${esc(R.asks || "Пока непонятно")}</h3><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul>` : ""}
+    <button class="go" data-shut>Читаю дальше</button></div></div>`;
+  seen.set(); if (!$("card").open) $("card").showModal(); $("card").scrollTop = 0;
+}
+
 /* ---------- Поиск места по словам ---------- */
 const plain = s => s.toLowerCase().replaceAll("ё", "е").replace(/[^a-zа-я0-9]+/g, " ").trim();
 async function getText() {
@@ -411,7 +437,7 @@ async function seek(sure) {
   const marks = (s.marks || []).filter(([p, a]) => (p < s.page && a < r.at) || (p > s.page && a > r.at));
   if (s.page > 1 && r.at > 0) marks.push([s.page, r.at]);
   marks.sort((a, b) => a[0] - b[0]);
-  store.set(book.id, { page: s.page, total: s.total, marks, from: Math.min(s.from ?? -1, r.at), fav: s.fav || [], got: s.got || [] });
+  store.set(book.id, { page: s.page, total: s.total, read: Date.now(), marks, from: Math.min(s.from ?? -1, r.at), fav: s.fav || [], got: s.got || [] });
   draw();
   const shift = Math.round(Math.abs(r.at - before) * s.total);
   $("fit").open = true; $("found").textContent = shift ? `Нашёл и подвинул на ${shift} ${plural(shift, "страницу", "страницы", "страниц")}. Дальше страницы будут считаться точнее.` : "Нашёл. Страница и так считалась верно.";
@@ -473,6 +499,11 @@ async function route() {
   let id = location.hash.slice(1); try { id = decodeURIComponent(id); } catch { /* оставляем как есть */ }
   $("gift").hidden = true;
   if (id.startsWith("dlya=") && id.length > 5) { if ($("card").open) $("card").close(); return unwrap(id.slice(5).replaceAll("+", " ").trim().slice(0, 30)); }
+  if (id.startsWith("moi=")) { // полку открыли с иконки, в адресе приехали страницы
+    if ($("card").open) return; const l = phone.luggage(id.slice(4), store.all);
+    if (l) { store.all = l.shelf; try { localStorage.setItem("shelf", JSON.stringify(l.shelf)); if (l.name && !reader()) localStorage.setItem("reader", l.name); } catch { /* останутся до закрытия */ } }
+    history.replaceState(null, "", "#"); id = "";
+  }
   const b = catalog.find(x => x.id === id);
   if ($("card").open) $("card").close();
   if (!b) { $("wait").hidden = true; $("book").hidden = true; $("shelf").hidden = false; drawShelf(); return; }
@@ -481,7 +512,7 @@ async function route() {
     try { [book, looks] = await Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]); } catch { book = null; $("wait").textContent = "Книга не загрузилась. Проверь интернет и обнови страницу."; return; }
     text = null; tab = "now"; sel = []; focus = null; web = full = false; kind = null; spots = null; cams = {}; twin = null; $("book").dataset.book = id;
   }
-  $("wait").hidden = true; $("shelf").hidden = true; $("book").hidden = false; $("title").textContent = book.short; $("msg").textContent = ""; draw(true);
+  $("wait").hidden = true; $("shelf").hidden = true; $("book").hidden = false; $("title").textContent = book.short; $("msg").textContent = ""; draw(true); maybeRecall();
 }
 
 /* ---------- События ---------- */
@@ -509,6 +540,7 @@ $("view").addEventListener("click", e => {
   if (hub) return showHub(hub);
   if (near("#whose")) return chooser();
   if (near("#unsel")) return map.tap(null);
+  if (near("#recall")) return recall();
   if (near("#jump")) return seek(true);
   if (w) openCard(w.dataset.who);
   else if (e.target.id === "seek") seek();
@@ -529,8 +561,11 @@ $("card").addEventListener("click", e => {
   const f = e.target.closest("[data-fav]");
   if (f) { const s = cur(), id = f.dataset.fav; store.set(book.id, { ...s, fav: loved(id) ? s.fav.filter(x => x !== id) : [...(s.fav || []), id] }); f.setAttribute("aria-pressed", loved(id)); f.innerHTML = `${heart(loved(id))}<span>${loved(id) ? "В любимых" : "В любимые"}</span>`; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
   const h = e.target.closest("[data-hub]"); if (h) return showHub(h.dataset.hub);
-  const w = e.target.closest("[data-who]"); if (w) openCard(w.dataset.who); else if (e.target === $("card") || e.target.closest(".x")) $("card").close(); });
+  const w = e.target.closest("[data-who]"); if (w) openCard(w.dataset.who); else if (e.target === $("card") || e.target.closest(".x, [data-shut]")) $("card").close(); });
 addEventListener("hashchange", route);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && book && !$("book").hidden) maybeRecall(); });
+const keep = () => { $("keep").innerHTML = phone.strip(); };
+$("keep").addEventListener("click", e => { if (e.target.closest("#install")) phone.install($("card"), store.all, reader()); });
 let wide = innerWidth < 640, across = innerWidth; addEventListener("resize", () => { if (across !== innerWidth) { across = innerWidth; if ($("map")?.centre && !$("book").hidden) draw(); } if (wide !== innerWidth < 640) { wide = !wide; if (!$("shelf").hidden) drawShelf(); } });
 
-try { catalog = await load("books/index.json"); store.boot(); await route(); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }
+try { catalog = await load("books/index.json"); store.boot(); await route(); keep(); phone.boot(keep); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }

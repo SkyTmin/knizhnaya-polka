@@ -2,6 +2,7 @@
 // Внешность в рассказе почти не описана: силуэт честнее лица. О ком сказано одно имя, у того вензель вместо силуэта.
 import { kit, addScenes } from "./scenes.js";
 import { addFinds, find } from "./macondo.js";
+import { heart as mark } from "./tree.js";
 const { R, C, P, L, many, at } = kit;
 const E = (x, y, a, b, f, e = "") => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${e}/>`;
 const I = ["#0f1830", "#1b2740", "#32436a", "#546a95", "#869cc2", "#bccae0", "#e6ecf5", "#ffffff"], WARM = "#ffd58a", RED = "#b8123f", GOLD = "#e0aa1e";
@@ -136,40 +137,38 @@ function pile({ n, s }) {
   const lift = n > 5 ? 0 : 26; return `<svg viewBox="0 ${lift} 220 ${128 - lift}" aria-hidden="true"><path d="M8 122H212" stroke="${I[3]}" stroke-width="3" stroke-linecap="round"/>${h}<g transform="translate(182 120)">${P("M-15 0H15L12 -22H-12Z", I[1]) + P("M4 -20Q22 -56 34 -84Q42 -44 14 -24Z", I[7], ST)}</g></svg>`;
 }
 
-/* ---------- Древо: зимнее дерево, на ветках люди ---------- */
-// Родни в рассказе на одну семью, поэтому каждый висит на том, через кого появился. Кто кому кем приходится, берётся из связей книги, здесь только места.
-const SPOT = { vasya: [-68, -120], arkady: [68, -120, "vasya"], liza: [-128, -300, "vasya"], yulian: [0, -318, "vasya"], leru: [-256, -128, "vasya"], clerk: [0, -506, "vasya", -64], mama: [-256, -482, "liza"], petya: [-128, -500, "liza"], ex: [-256, -306, "liza"],
-  horoh: [128, -300, "arkady"], esper: [128, -500, "arkady", 60], ploh: [256, -482, "arkady", 192], mavra: [256, -128, "arkady"], mashka: [256, -306, "mavra"] };
-const curve = (x0, y0, x1, y1, via) => { // точки ветки. via: где ей пройти, чтобы не лечь на чужой портрет
-  const cx = via === undefined ? x0 + (x1 - x0) * .25 : via, cy = via === undefined ? y0 + (y1 - y0) * .62 : y0 + (y1 - y0) * .55, k = via === undefined ? 1 : 1.35;
-  return many2(13, i => { const t = i / 12, a = (1 - t) ** 2, b = 2 * t * (1 - t), mx = (x0 + x1) / 2 + (cx - (x0 + x1) / 2) * k; return [a * x0 + b * mx + t * t * x1, a * y0 + b * cy + t * t * y1]; });
-};
-const many2 = (n, f) => Array.from({ length: n }, (_, i) => f(i)), line = l => "M" + l.map(p => p.map(v => v.toFixed(1)).join(" ")).join("L");
-function limb(pts, w0, w1, seed, twigs = true) { // ветка сужается к концу, сверху лежит снег, по бокам голые прутики
-  const n = pts.length - 1, side = pts.map(([x, y], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = (w0 + (w1 - w0) * i / n) / 2; return [(b[1] - a[1]) / d * w, -(b[0] - a[0]) / d * w]; });
-  const L1 = pts.map((p, i) => [p[0] + side[i][0], p[1] + side[i][1]]), L2 = pts.map((p, i) => [p[0] - side[i][0], p[1] - side[i][1]]);
-  const snowy = pts.map((p, i) => side[i][1] < 0 ? L1[i] : L2[i]).filter((_, i) => i > 1 && i < n - 1 && Math.abs(side[i][1]) > Math.hypot(...side[i]) * .42);
-  const tw = twigs ? [4, 7].map((i, k) => { const s = (seed + k) % 2 ? 1 : -1, [x, y] = pts[i], a = Math.atan2(pts[i + 1][1] - y, pts[i + 1][0] - x) + s * .75, l = 30 + (seed * 7 + k * 11) % 16, p = (r, b) => [x + Math.cos(b) * r, y + Math.sin(b) * r]; const m = p(l * .55, a); return `<path class="twig" d="${line([[x, y], m, p(l, a + s * .16)])}M${m}l${(Math.cos(a - s * .7) * 13).toFixed(1)} ${(Math.sin(a - s * .7) * 13).toFixed(1)}"/>`; }).join("") : "";
-  return `${tw}<path class="wood" d="${line([...L1, ...L2.reverse()])}Z"/>${snowy.length > 2 ? `<path class="rime" d="${line(snowy)}"/>` : ""}`;
-}
-const wrap = t => { const out = []; for (const w of t.split(" ")) out.length && (out.at(-1) + " " + w).length < 11 ? out.push(out.pop() + " " + w) : out.push(w); return out; };
-let pen = null; const wide = (t, bold) => { pen ||= document.createElement("canvas").getContext("2d"); pen.font = `${bold ? 700 : 400} 20px "Old Standard",Georgia,serif`; return pen.measureText(t).width; };
+/* ---------- Древо: кто кому кто, линиями ---------- */
+// Родни в рассказе на одну семью, поэтому в древе не поколения, а все люди вокруг двух друзей. Кто кому кем приходится, берётся из связей книги, здесь только места и дороги линий.
+const ROW = [0, 212, 420], SPOT = { mama: [-192, 0], leru: [0, 0], yulian: [128, 0], mashka: [256, 0], petya: [-256, 1], liza: [-128, 1], vasya: [0, 1], arkady: [128, 1], mavra: [256, 1], ex: [-256, 2], clerk: [-128, 2], horoh: [0, 2], esper: [128, 2], ploh: [256, 2] };
+// Через кого герой попал в рассказ: про эту связь и говорит подпись под его именем
+const VIA = { vasya: "arkady", arkady: "vasya", liza: "vasya", yulian: "vasya", leru: "vasya", clerk: "vasya", mama: "liza", petya: "liza", ex: "liza", horoh: "arkady", esper: "arkady", ploh: "arkady", mavra: "arkady", mashka: "mavra" };
+const wrap = t => { const out = []; for (const w of t.split(" ")) out.length && w.length > 2 && (out.at(-1) + " " + w).length < 12 ? out.push(out.pop() + " " + w) : out.push(w); return out; };
+const elbow = (x0, y0, x1, y1, y) => { const s = Math.sign(x1 - x0), q = Math.min(13, Math.abs(x1 - x0) / 2); return s ? `M${x0} ${y0}V${y - q}Q${x0} ${y} ${x0 + s * q} ${y}H${x1 - s * q}Q${x1} ${y} ${x1} ${y + q}V${y1}` : `M${x0} ${y0}V${y1}`; };
+const KIND = { blood: "родители и дети", love: "любовь", crush: "влюблённость", friend: "дружба", power: "служба", talk: "знакомы" };
 export function grove(ids, ties, o) { // o: name(id), face(id), fresh(id). word(a, b): кем a приходится b
-  const nodes = ids.filter(id => SPOT[id]).map(id => ({ id, x: SPOT[id][0], y: SPOT[id][1], up: SPOT[id][2], via: SPOT[id][3] })), by = new Map(nodes.map(n => [n.id, n])); if (nodes.length < 2) return null;
-  const tie = (a, b) => ties.find(t => (t.a === a && t.b === b) || (t.a === b && t.b === a)), word = (a, b) => { const t = tie(a, b); return t ? { type: t.type, text: t.a === a ? t.say[0] : t.say.at(-1) } : null; };
-  const tag = (n, w) => { // бумажная бирка: имя и кем приходится
-    const name = o.name(n.id), l1 = wrap(name), l2 = w && !name.toLowerCase().includes(w.text) ? wrap(w.text) : [], W = Math.max(...l1.map(t => wide(t, true)), ...l2.map(t => wide(t))) + 16, H = (l1.length + l2.length) * 20 + 9;
-    return `<g class="slip" transform="translate(0 40)"><rect x="${-W / 2}" width="${W}" height="${H}"/><text y="1">${l1.map(t => `<tspan class="nm" x="0" dy="20">${esc(t)}</tspan>`).join("")}${l2.map(t => `<tspan x="0" dy="20" style="fill:var(--${w.type})">${esc(t)}</tspan>`).join("")}</text></g>`;
-  };
-  const wood = nodes.filter(n => n.up && by.has(n.up) && n.id !== "arkady").map((n, i) => { const p = by.get(n.up), thick = ["vasya", "arkady"].includes(p.id); return `<g class="limb" data-limb="${n.id}" style="transform-origin:${p.x}px ${p.y}px;--d:${(.1 + i * .05).toFixed(2)}s">${limb(curve(p.x, p.y, n.x, n.y, n.via), thick ? 17 : 11, thick ? 8 : 6, n.id.length + i)}</g>`; }).join("");
-  const trunk = [["vasya", -1], ["arkady", 1]].filter(([id]) => by.has(id)).map(([id, s]) => { const [x, y] = SPOT[id]; return limb([[s * 9, 74], [s * 9, 50], [s * 10, 24], [s * 12, -6], [s * 18, -34], [s * 30, -64], [s * 46, -92], [x, y]], 34, 22, 3, false); }).join("");
-  const ground = `<path class="ground" d="M-3000 92H-330Q-150 46 0 62T330 84H3000V2000H-3000Z"/><g class="timber"><path class="wood" d="M-16 62Q-34 76 -58 78Q-30 82 0 78Q30 82 60 76Q34 74 18 60Z"/></g><path class="ground" d="M-330 100Q-120 70 20 78T330 94V200H-330Z"/>`;
-  const thread = (a, b, t, c = "") => { const A = by.get(a), B = by.get(b), dx = B.x - A.x, dy = B.y - A.y, k = Math.abs(dx) > 200 || Math.abs(dy) < 20 ? .22 : .12, s = dx * dy > 0 ? 1 : -1, mx = (A.x + B.x) / 2 - dy * k * s, my = (A.y + B.y) / 2 + dx * k * s; return `<path class="thread ${c}" style="stroke:var(--${t})" d="M${A.x} ${A.y}Q${mx} ${my} ${B.x} ${B.y}"/>`; };
-  const hearts = ties.filter(t => t.type === "love" && by.has(t.a) && by.has(t.b) && by.get(t.a).up !== t.b && by.get(t.b).up !== t.a).map(t => thread(t.a, t.b, "love", "side")).join("");
-  const xs = nodes.map(n => n.x), top = Math.min(...nodes.map(n => n.y)) - 58, x0 = Math.min(...xs) - 64, x1 = Math.max(...xs) + 64;
-  return { by, word, tag: (id, hub) => tag(by.get(id), hub ? (hub === id ? null : word(id, hub)) : word(id, by.get(id).up || "arkady") || word(id, "arkady") || word(id, "vasya")), threads: id => nodes.filter(n => n.id !== id && tie(id, n.id)).map(n => thread(id, n.id, tie(id, n.id).type)).join(""), near: id => new Set([id, ...nodes.filter(n => tie(id, n.id)).map(n => n.id)]), hearts,
-    bounds: { x: x0, y: top, w: x1 - x0, h: 96 - top },
-    html: `<clipPath id="disc"><circle r="37"/></clipPath>${ground}<g class="timber">${wood}${trunk}</g><g class="threads">${hearts}</g>${nodes.map(n => `<g class="mn" tabindex="0" role="button" data-id="${n.id}" aria-label="${esc(o.name(n.id))}" transform="translate(${n.x} ${n.y})"><circle class="hit" r="46"/><circle r="37" fill="#dfe5ef"/><g clip-path="url(#disc)" color="#17261e"><g transform="translate(-43.5 -48) scale(.435)">${o.face(n.id)}</g></g><circle class="ring" r="42"/>${o.fresh(n.id) ? '<circle class="fresh" cx="-31" cy="-32" r="8"/>' : ""}<g class="hang"></g></g>`).join("")}` };
+  const nodes = ids.filter(id => SPOT[id]).map(id => ({ id, x: SPOT[id][0], y: ROW[SPOT[id][1]] })), by = new Map(nodes.map(n => [n.id, n])); if (nodes.length < 2) return null;
+  const key = (a, b) => [a, b].sort().join(), tie = (a, b) => ties.find(t => key(t.a, t.b) === key(a, b)), word = (a, b) => { const t = tie(a, b); return t ? { type: t.type, text: t.a === a ? t.say[0] : t.say.at(-1) } : null; };
+  const told = (id, hub) => hub ? (hub === id ? null : word(id, hub)) : word(id, VIA[id]) || word(id, "arkady") || word(id, "vasya");
+  const text = (id, w) => { const name = o.name(id); return [wrap(name), w && !name.toLowerCase().includes(w.text) ? wrap(w.text) : []]; };
+  const low = id => by.get(id).y + 56 + text(id, told(id)).flat().length * 20; // где кончается подпись: оттуда линия идёт вниз
+  const lines = [], add = (a, b, d, badge) => { const t = by.has(a) && by.has(b) && tie(a, b); if (t) { const c = badge === "crush" ? "crush" : t.type === "kin" ? "blood" : t.type; lines.push({ key: key(a, b), c, d: d(by.get(a), by.get(b)), badge: c === "love" ? [(by.get(a).x + by.get(b).x) / 2, by.get(a).y, true] : c === "crush" ? [-64, by.get(a).y - 76, false] : null }); } };
+  const side = (a, b) => `M${a.x + 46} ${a.y}H${b.x - 46}`;
+  for (const id of ["liza", "petya"]) add("mama", id, (a, b) => elbow(a.x, low("mama"), b.x, b.y - 46, b.y - 72));
+  add("liza", "vasya", side); add("vasya", "arkady", side); add("arkady", "mavra", side);
+  if (tie("arkady", "liza")?.type === "love") add("arkady", "liza", (a, b) => `M${a.x - 24} ${a.y - 39}C${a.x - 62} ${a.y - 92} ${b.x + 62} ${b.y - 92} ${b.x + 24} ${b.y - 39}`, "crush");
+  add("yulian", "arkady", (a, b) => `M${a.x} ${low("yulian")}V${b.y - 46}`); add("yulian", "vasya", (a, b) => `M${a.x - 46} ${a.y}H76Q63 ${a.y} 63 ${a.y + 13}V${b.y - 78}Q63 ${b.y - 52} 34 ${b.y - 31}`);
+  by.has("vasya") && tie("leru", "vasya") ? add("leru", "vasya", (a, b) => `M${a.x} ${low("leru")}V${b.y - 46}`) : add("leru", "arkady", (a, b) => elbow(a.x, low("leru"), b.x, b.y - 46, b.y - 72));
+  add("mashka", "mavra", (a, b) => `M${a.x} ${low("mashka")}V${b.y - 46}`);
+  add("liza", "ex", (a, b) => elbow(a.x, low("liza"), b.x, b.y - 46, b.y - 76)); add("vasya", "clerk", (a, b) => elbow(a.x - 12, low("vasya"), b.x, b.y - 46, b.y - 76));
+  for (const id of ["horoh", "esper", "ploh"]) add("arkady", id, (a, b) => elbow(a.x, low("arkady"), b.x, b.y - 46, b.y - 66));
+  const drawn = new Set(lines.map(l => l.key)), arc = (a, b, t) => { const A = by.get(a), B = by.get(b), dx = B.x - A.x, dy = B.y - A.y, k = Math.abs(dy) < 20 ? .24 : .14, s = Math.abs(dy) < 20 ? Math.sign(dx) : dx * dy > 0 ? 1 : -1; return `<path class="bond ${t} hot extra" d="M${A.x} ${A.y}Q${(A.x + B.x) / 2 + dy * k * s} ${(A.y + B.y) / 2 - dx * k * s} ${B.x} ${B.y}"/>`; };
+  const mates = id => nodes.filter(n => n.id !== id && tie(id, n.id)).map(n => n.id), xs = nodes.map(n => n.x), ys = nodes.map(n => n.y), top = Math.min(...ys) - 50, end = Math.max(...nodes.map(n => low(n.id))) + 4, x0 = Math.min(...xs) - 66;
+  const badge = ([x, y, full], k) => `<g class="badge ${full ? "love" : "crush"}" data-edge="${k}" transform="translate(${x} ${y})"><circle r="14"/>${mark(full)}</g>`, used = new Set(lines.map(l => l.c));
+  return { by, near: id => new Set([id, ...mates(id)]), edges: id => new Set(lines.filter(l => l.key.split(",").includes(id)).map(l => l.key)), extra: id => mates(id).filter(m => !drawn.has(key(id, m))).map(m => arc(id, m, tie(id, m).type)).join(""),
+    tag: (id, hub) => { const w = told(id, hub), [a, b] = text(id, w); return `<text class="sign" y="50">${a.map(t => `<tspan class="nm" x="0" dy="20">${esc(t)}</tspan>`).join("")}${b.map(t => `<tspan x="0" dy="20" style="fill:var(--${w.type})">${esc(t)}</tspan>`).join("")}</text>`; },
+    legend: `<details class="legend"><summary>Линии</summary><div>${Object.entries(KIND).filter(([k]) => used.has(k)).map(([k, t]) => `<p><svg viewBox="0 0 46 24" aria-hidden="true"><path class="${k === "blood" ? k : "bond " + k}" d="M2 12H44"/>${["love", "crush"].includes(k) ? `<g transform="translate(23 12)"><circle class="under" r="11"/>${mark(k === "love")}</g>` : ""}</svg>${t}</p>`).join("")}</div></details>`,
+    bounds: { x: x0, y: top, w: Math.max(...xs) + 66 - x0, h: end - top },
+    html: `<clipPath id="disc"><circle r="37"/></clipPath>${[0, 2].map(i => `<rect class="band" x="-4000" width="8000" y="${ROW[i] - (i ? 62 : 1060)}" height="${i ? 1200 : 1206}"/>`).join("")}<g class="wires">${lines.map(l => `<path class="${l.c === "blood" ? l.c : "bond " + l.c}" data-edge="${l.key}" d="${l.d}"/>`).join("")}</g><g class="threads"></g>${nodes.map(n => `<g class="mn" tabindex="0" role="button" data-id="${n.id}" aria-label="${esc(o.name(n.id))}" transform="translate(${n.x} ${n.y})"><circle class="hit" r="50"/><circle r="37" fill="#dfe5ef"/><g clip-path="url(#disc)" color="#17261e"><g transform="translate(-43.5 -48) scale(.435)">${o.face(n.id)}</g></g><circle class="ring" r="46"/>${o.fresh(n.id) ? '<circle class="fresh" cx="-31" cy="-32" r="8"/>' : ""}<g class="hang"></g></g>`).join("")}${lines.filter(l => l.badge).map(l => badge(l.badge, l.key)).join("")}` };
 }
 
 /* ---------- Чернильная строка: сколько прочитано ---------- */

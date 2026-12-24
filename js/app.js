@@ -179,7 +179,7 @@ const views = {
   },
   tree(pos) {
     if (web) return views.ties(pos);
-    if (own()?.grove) return groveOf(pos) ? board("Кто кому кто", "", "") : `<div style="padding:0 16px">${seg()}</div><section><p class="empty">Дерево ещё не выросло. Загляни через страницу.</p></section>`;
+    const mine = own()?.grove && groveOf(pos); if (own()?.grove) return mine ? board("Кто кому кто", "", mine.legend) : `<div style="padding:0 16px">${seg()}</div><section><p class="empty">Древо ещё не проросло. Загляни через страницу.</p></section>`;
     const L = treeOf(pos);
     if (!L) return `<div style="padding:0 16px">${seg()}</div><section><p class="empty">Древо ещё не проросло. Загляни через пару страниц.</p></section>`;
     const has = k => L.links.some(l => l.kind === k), line = (c, h = "") => `<svg viewBox="0 0 46 24" aria-hidden="true"><path class="${c}" d="M2 12H44"/>${h && `<g transform="translate(23 12)"><circle class="under" r="11"/>${h}</g>`}</svg>`;
@@ -271,7 +271,7 @@ function bindMap(pos) {
   map?.destroy(); map = null; const el = $("map"); document.body.classList.toggle("locked", !!el && full); if (!el) { if (web && tab === "tree" || tab === "ties") document.querySelector(".theme") && note(null); return; }
   const size = () => el.style.setProperty("--top", `${Math.round(el.getBoundingClientRect().top + scrollY)}px`); size();
   const svgEl = el.querySelector(".board"), cam = el.querySelector(".cam"), pins = el.querySelector(".pins"), isTree = tab === "tree" && !web, id = isTree ? "tree" : "ties", fresh = at => at > since() && since() >= 0;
-  const inset = () => ({ top: el.querySelector(".mtop").offsetHeight + 6, bottom: isTree ? $("panel").offsetHeight + (own()?.grove ? 0 : 62) : el.querySelector(".mbot").offsetHeight });
+  const inset = () => ({ top: el.querySelector(".mtop").offsetHeight + 6, bottom: isTree ? $("panel").offsetHeight + 62 : el.querySelector(".mbot").offsetHeight });
   const paint = (ids, edges) => { // подсветить нужных, остальных приглушить
     for (const n of cam.querySelectorAll(".mn")) { n.classList.toggle("off", !!ids && !ids.has(n.dataset.id)); n.classList.toggle("sel", sel.includes(n.dataset.id)); }
     for (const e of cam.querySelectorAll("[data-edge]")) { e.classList.toggle("off", !!ids && !edges.has(e.dataset.edge)); e.classList.toggle("hot", !!ids && edges.has(e.dataset.edge)); }
@@ -280,11 +280,11 @@ function bindMap(pos) {
   if (isTree && own()?.grove) { // своё древо книги: нажал на героя, и подписи у всех становятся про него
     const G = groveOf(pos); sel = sel.filter(id => G.by.has(id)); cam.innerHTML = G.html;
     select = keep => {
-      const hub = sel[0], near = hub && G.near(hub); paint(near || null, new Set()); el.classList.toggle("picked", sel.length === 2); cam.classList.toggle("asked", !!hub);
+      const hub = sel[0], near = hub && G.near(hub); paint(near || null, hub ? G.edges(hub) : new Set()); el.classList.toggle("picked", sel.length === 2); if (hub) el.querySelector(".legend").open = false;
       for (const n of cam.querySelectorAll(".mn")) n.querySelector(".hang").innerHTML = G.tag(n.dataset.id, hub);
-      cam.querySelector(".threads").innerHTML = hub ? G.threads(hub) : G.hearts;
+      cam.querySelector(".threads").innerHTML = hub ? G.extra(hub) : "";
       const nm = id => esc(shortOf(person(id), pos).replaceAll("\u00ad", "")), ava = id => `<button class="kf" data-who="${id}"><span class="ava">${pic(person(id), pos)}</span></button>`, x = '<button class="x" id="unsel" aria-label="Закрыть">×</button>';
-      $("panel").innerHTML = !hub ? '<p class="tip">Нажми на героя, и подписи скажут, кем ему приходятся остальные</p>' : sel.length === 1 ? `<div class="kin">${ava(hub)}<div><b>${nm(hub)}</b><p>${near.size > 1 ? "Бирки теперь про этого героя" : "Пока ни с кем не связан"}</p></div><button class="ghost" data-who="${hub}">Карточка</button>${x}</div>`
+      $("panel").innerHTML = !hub ? '<p class="tip">Нажми на героя: кто ему кто</p>' : sel.length === 1 ? `<div class="kin">${ava(hub)}<div><b>${nm(hub)}</b><p>${near.size > 1 ? "Смотри подписи" : "Пока ни с кем не связан"}</p></div><button class="ghost" data-who="${hub}">Карточка</button>${x}</div>`
         : near.has(sel[1]) ? pairPanel(hub, sel[1], pos) : `<div class="kin">${ava(hub)}${ava(sel[1])}<div><p><b>${nm(hub)}</b> и <b>${nm(sel[1])}</b></p><p>Напрямую они не связаны.</p></div>${x}</div>`;
       const m = G.by.get(sel[1]); if (keep) return; if (m) map.reveal(m.x, m.y); else if (Math.abs(map.view.k / k0 - 1) < .02) map.whole(); // карту не увеличивали: пусть снова видно всех
     }; let k0 = 1;

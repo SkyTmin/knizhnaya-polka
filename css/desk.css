@@ -82,20 +82,15 @@
 [data-book=slaboe] :is(.tie.talk,.glow.talk){stroke:var(--talk)}
 [data-book=slaboe] :is(.ray.talk,.pin.talk){--k:var(--talk)}
 [data-book=slaboe] .ray.talk{--ray:light-dark(#c3cddf,#3a4867)}[data-book=slaboe] .ray.love{--ray:light-dark(#f0b3c4,#8d1c40)}[data-book=slaboe] .ray.friend{--ray:light-dark(#b0caf3,#2b4f8d)}[data-book=slaboe] .ray.kin{--ray:light-dark(#a9dcd2,#1d5a50)}[data-book=slaboe] .ray.power{--ray:light-dark(#cfc0ea,#4f3a7a)}
-[data-book=slaboe] .mbtn [data-cam=fit]{background:#b8123f}[data-book=slaboe] .crowd [data-cam=full]{background:#f0c04a;color:#1b2740}
+[data-book=slaboe] :is(.mbtn button,.legend,.turn){background:light-dark(#f4f7fb,#2a3a60)}[data-book=slaboe] .mbtn [data-cam=fit]{background:#b8123f}[data-book=slaboe] .crowd [data-cam=full]{background:#f0c04a;color:#1b2740}
 [data-book=slaboe] :is(.kinds,.kinds button,.theme article,.whose,.legend){border-radius:4px}
 [data-book=slaboe] :is(.told b,.saga,.pairc){font-family:var(--type)}[data-book=slaboe] .told b{font-size:19px}[data-book=slaboe] .saga div button{font-size:17px}
 
-/* древо: чернильное дерево под снегом, бумажные бирки на ветках */
-[data-book=slaboe] .wood{fill:light-dark(#1b2740,#6f86b5)}[data-book=slaboe] .twig{fill:none;stroke:light-dark(#1b2740,#6f86b5);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-[data-book=slaboe] .rime{fill:none;stroke:light-dark(#fff,#e6ecf5);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}[data-book=slaboe] .ground{fill:light-dark(#fff,#24335a)}
-.slip rect{fill:light-dark(#fff,#1c2846);stroke:light-dark(#b4c3dc,#4a5d8c);stroke-width:1.4}.slip text{font:400 20px var(--type);text-anchor:middle;fill:var(--ink)}.slip .nm{font-weight:700}
-.thread{fill:none;stroke-width:5;stroke-linecap:round}.thread.side{stroke-width:4;stroke-dasharray:.1 9}
+/* древо */
 [data-book=slaboe] .seg [aria-pressed=true]{background:light-dark(#1b2740,#e6ecf5);color:light-dark(#fff,#1b2740)}
-.map:has(.timber) .tip{background:none}.map:has(.timber) .kin:not(.pair)>div{flex:1}.map:has(.timber) .kin:not(.pair){padding-block:8px}.map:has(.timber) .kin .ghost{margin:0}
-.timber{transition:opacity .25s}.asked .timber{opacity:.22}
-[data-book=slaboe] .timber~.mn.off{opacity:1}.timber~.mn>:not(.hit){transition:opacity .2s}.timber~.mn.off>:not(.hit){opacity:.3}
-@media(prefers-reduced-motion:no-preference){.limb{animation:limb .7s cubic-bezier(.2,.8,.3,1) var(--d) both}@keyframes limb{from{transform:scale(.05);opacity:0}}.asked .thread{stroke-dasharray:900;animation:thread .6s ease-out both}@keyframes thread{from{stroke-dashoffset:900}to{stroke-dashoffset:0}}}
+[data-book=slaboe] .map{--band:light-dark(#dde6f2,#17223d)}[data-book=slaboe] .bond.talk{stroke:var(--talk)}
+[data-book=slaboe] .mn text.sign{font:400 20.5px var(--type);text-anchor:middle;fill:var(--ink);paint-order:stroke;stroke:var(--field);stroke-width:5px;stroke-linejoin:round}.mn .sign .nm{font-weight:700}
+.map:has(.wires) .kin:not(.pair)>div{flex:1}.map:has(.wires) .kin:not(.pair){padding-block:8px}.map:has(.wires) .kin .ghost{margin:0}
 
 /* дни: строка чернил, листки, часы, следы */
 .ink{display:flex;flex-direction:column;gap:2px}.ink svg{width:min(100%,520px);overflow:visible}.ink path{fill:none;stroke-linecap:round;stroke-width:2.6}.ink .dry{stroke:var(--line);stroke-width:1.4}.ink .wet{stroke:var(--ink)}

@@ -9,7 +9,7 @@ export const settled = () => opened; // когда книга раскрылас
 export function openBook(vol) {
   if (calm.matches || document.querySelector(".opening")) return;
   const r = vol.getBoundingClientRect(), box = make("opening", '<div class="tome"><div class="leaf"></div><div class="lid"><div class="inner"></div></div></div>');
-  const tome = box.querySelector(".tome"), lid = tome.lastChild, front = make("vol", vol.innerHTML);
+  const tome = box.querySelector(".tome"), lid = tome.lastChild, front = make(vol.className, vol.innerHTML);
   front.style.setProperty("--spine", vol.style.getPropertyValue("--spine")); lid.style.setProperty("--spine", vol.style.getPropertyValue("--spine")); lid.prepend(front);
   tome.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
   const shelf = vol.closest("main"), back = shelf.cloneNode(true); back.removeAttribute("id"); back.className = "behind"; back.inert = true; // полка стоит на месте, пока книга не раскрылась

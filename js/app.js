@@ -20,7 +20,7 @@ const TINT = { family: "#ffd97a", house: "#f7b3c6", guests: "#a9d8f2", servants:
 
 // Книга со своим видом (поле skin): свои вкладки, портреты, экраны. Чего в нём нет, берётся общее
 const SKINS = { desk };
-const own = () => SKINS[book?.skin];
+const own = () => SKINS[book?.skin], planted = () => !!(book.tree || own()?.grove); // есть ли у книги древо: родовое или своё
 const ctx = pos => ({ book, pos, got: new Set(cur().got || []), isNew: x => isNew(x, pos) });
 let catalog = [], book = null, looks = {}, text = null, tab = "now", pending = null, sel = [], focus = null, web = false, full = false, map = null, kind = null, wish = null, spots = null, cams = {}, steps = [], step = -1, stepsOf = "", back = null;
 const groupOf = p => (p.moves || []).filter(m => m.at <= place()).at(-1)?.group ?? p.group; // ряд героя на этой странице
@@ -179,6 +179,7 @@ const views = {
   },
   tree(pos) {
     if (web) return views.ties(pos);
+    if (own()?.grove) return groveOf(pos) ? board("Кто кому кто", "", "") : `<div style="padding:0 16px">${seg()}</div><section><p class="empty">Дерево ещё не выросло. Загляни через страницу.</p></section>`;
     const L = treeOf(pos);
     if (!L) return `<div style="padding:0 16px">${seg()}</div><section><p class="empty">Древо ещё не проросло. Загляни через пару страниц.</p></section>`;
     const has = k => L.links.some(l => l.kind === k), line = (c, h = "") => `<svg viewBox="0 0 46 24" aria-hidden="true"><path class="${c}" d="M2 12H44"/>${h && `<g transform="translate(23 12)"><circle class="under" r="11"/>${h}</g>`}</svg>`;
@@ -199,7 +200,7 @@ const gender = id => id === "s17" ? 2 : person(id).female ? 1 : 0;
 const two = n => { const w = n.replaceAll("\u00ad", "").split(" "); return w.length < 2 ? n : w.length === 2 ? w.join("|") : w[0] + " " + w[1] + "|" + w.slice(2).join(" "); };
 const seg = () => web || tab === "ties" ? `<div class="turns">${webTabs()}${turn(-1, "Назад", "M9 5L4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3")}${turn(1, "Вперёд", "M15 5l5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3")}</div>` : webTabs();
 const turn = (d, name, path) => `<button class="turn" data-turn="${d}" aria-label="${name}" title="${name}" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
-const webTabs = () => !book.tree ? "" : `<div class="seg"><button data-web="0" aria-pressed="${!web}">Древо</button><button data-web="1" aria-pressed="${web}">Все связи</button></div>`;
+const webTabs = () => !planted() ? "" : `<div class="seg"><button data-web="0" aria-pressed="${!web}">Древо</button><button data-web="1" aria-pressed="${web}">Все связи</button></div>`;
 const gift = pos => { if (!book.finds) return ""; const got = new Set(cur().got || []), n = book.finds.filter(f => f.at <= pos && !got.has(f.pic)).length; if (n && own()?.news) return own().news(`В ящике ${n} ${plural(n, "новая вещь", "новые вещи", "новых вещей")}`); return n ? `<button class="news" data-go="chest">${BOX}<span><b>В сундуке ${n} ${plural(n, "новая находка", "новые находки", "новых находок")}</b>Открыть</span></button>` : ""; };
 const heart = full => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.4A4.9 4.9 0 0 1 12 6.6A4.9 4.9 0 0 1 21.5 8.4C21.5 12 19 15.5 12 20.5Z" fill="${full ? "#e2264f" : "none"}" stroke="${full ? "#e2264f" : "currentColor"}" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
 const row = (p, pos, note) => `<button data-who="${p.id}" style="--k:${tint(p)}"><span class="ava">${pic(p, pos)}</span><span><b>${esc(nameOf(p, pos))}</b><br>${esc(note)}</span></button>`;
@@ -223,6 +224,7 @@ function kinPanel(K, pos) {
 /* ---------- Карты: древо и связи ---------- */
 const words = (id, pos) => shortOf(person(id), pos).replaceAll("\u00ad", "").split(" ").slice(0, 3);
 const treeOf = pos => layout(book.tree, pos, id => words(id, pos).length);
+const groveOf = pos => own().grove(known(pos).map(p => p.id), pairs(pos), { name: id => shortOf(person(id), pos).replaceAll("\u00ad", ""), face: id => face(person(id), pos), fresh: id => since() >= 0 && person(id).names[0].at > since() });
 const bothOf = (a, b, pos) => book.ties.findLast(t => t.at <= pos && ((t.a === a && t.b === b) || (t.a === b && t.b === a)));
 let pairsKey = "", pairsNow = [], bloodNow = [], bloodK = null; // bloodNow: родня, у которой сейчас на первом месте другое (ссора, дружба, любовь)
 function pairs(pos) { // последняя известная связь каждой пары, а ещё близкая родня, которую знает древо
@@ -269,13 +271,25 @@ function bindMap(pos) {
   map?.destroy(); map = null; const el = $("map"); document.body.classList.toggle("locked", !!el && full); if (!el) { if (web && tab === "tree" || tab === "ties") document.querySelector(".theme") && note(null); return; }
   const size = () => el.style.setProperty("--top", `${Math.round(el.getBoundingClientRect().top + scrollY)}px`); size();
   const svgEl = el.querySelector(".board"), cam = el.querySelector(".cam"), pins = el.querySelector(".pins"), isTree = tab === "tree" && !web, id = isTree ? "tree" : "ties", fresh = at => at > since() && since() >= 0;
-  const inset = () => ({ top: el.querySelector(".mtop").offsetHeight + 6, bottom: isTree ? $("panel").offsetHeight + 62 : el.querySelector(".mbot").offsetHeight });
+  const inset = () => ({ top: el.querySelector(".mtop").offsetHeight + 6, bottom: isTree ? $("panel").offsetHeight + (own()?.grove ? 0 : 62) : el.querySelector(".mbot").offsetHeight });
   const paint = (ids, edges) => { // подсветить нужных, остальных приглушить
     for (const n of cam.querySelectorAll(".mn")) { n.classList.toggle("off", !!ids && !ids.has(n.dataset.id)); n.classList.toggle("sel", sel.includes(n.dataset.id)); }
     for (const e of cam.querySelectorAll("[data-edge]")) { e.classList.toggle("off", !!ids && !edges.has(e.dataset.edge)); e.classList.toggle("hot", !!ids && edges.has(e.dataset.edge)); }
   };
   let opts, select;
-  if (isTree) {
+  if (isTree && own()?.grove) { // своё древо книги: нажал на героя, и подписи у всех становятся про него
+    const G = groveOf(pos); sel = sel.filter(id => G.by.has(id)); cam.innerHTML = G.html;
+    select = keep => {
+      const hub = sel[0], near = hub && G.near(hub); paint(near || null, new Set()); el.classList.toggle("picked", sel.length === 2); cam.classList.toggle("asked", !!hub);
+      for (const n of cam.querySelectorAll(".mn")) n.querySelector(".hang").innerHTML = G.tag(n.dataset.id, hub);
+      cam.querySelector(".threads").innerHTML = hub ? G.threads(hub) : G.hearts;
+      const nm = id => esc(shortOf(person(id), pos).replaceAll("\u00ad", "")), ava = id => `<button class="kf" data-who="${id}"><span class="ava">${pic(person(id), pos)}</span></button>`, x = '<button class="x" id="unsel" aria-label="Закрыть">×</button>';
+      $("panel").innerHTML = !hub ? '<p class="tip">Нажми на героя, и подписи скажут, кем ему приходятся остальные</p>' : sel.length === 1 ? `<div class="kin">${ava(hub)}<div><b>${nm(hub)}</b><p>${near.size > 1 ? "Бирки теперь про этого героя" : "Пока ни с кем не связан"}</p></div><button class="ghost" data-who="${hub}">Карточка</button>${x}</div>`
+        : near.has(sel[1]) ? pairPanel(hub, sel[1], pos) : `<div class="kin">${ava(hub)}${ava(sel[1])}<div><p><b>${nm(hub)}</b> и <b>${nm(sel[1])}</b></p><p>Напрямую они не связаны.</p></div>${x}</div>`;
+      const m = G.by.get(sel[1]); if (keep) return; if (m) map.reveal(m.x, m.y); else if (Math.abs(map.view.k / k0 - 1) < .02) map.whole(); // карту не увеличивали: пусть снова видно всех
+    }; let k0 = 1;
+    opts = { bounds: () => G.bounds, onView(v) { if (!map?.touched) k0 = v.k; }, key: [...G.by.keys()].join(), onTap(x) { if (!x && !sel.length) return; sel = !x || x === sel[0] ? [] : x === sel[1] ? [sel[0]] : [sel[0], x].filter(Boolean); select(); } };
+  } else if (isTree) {
     const L = treeOf(pos), K = kinship(book.tree, pos, gender); sel = sel.filter(id => L.by.has(id));
     cam.innerHTML = drawTree(L, { face: id => face(person(id), pos), words: id => words(id, pos).map(esc), name: id => esc(nameOf(person(id), pos)), tint: id => tint(person(id)), isNew: m => fresh(m.at), dead: id => person(id).dead <= pos });
     const gen = r => { if (book.tree.names) return book.tree.names[book.tree.rows.findIndex(l => l.includes(r.ids[0]))]; const kid = r.ids.find(id => L.blood.some(b => b.id === id && !b.adopted)) || book.tree.root; return book.groups.find(g => g.id === person(kid).group)?.name || ""; };
@@ -376,7 +390,7 @@ function chooser() { // выбрать, чей круг показать
   $("card").innerHTML = `<div class="in pickers"><button class="x" aria-label="Закрыть">×</button><h2>Чей круг показать?</h2>${book.groups.map(g => { const l = on.filter(p => groupOf(p) === g.id); return l.length ? `<h3>${esc(g.name)}</h3><div class="faces4">${l.map(p => `<button data-hub="${p.id}" style="--k:${tint(p)}"><span class="ava">${pic(p, pos)}</span>${esc(shortOf(p, pos))}</button>`).join("")}</div>` : ""; }).join("")}</div>`;
   $("card").showModal(); $("card").scrollTop = 0;
 }
-const showHub = id => { if ($("card").open) $("card").close(); const el = $("map"); if (web && tab === "tree" && el?.centre) return el.centre(id); focus = id; kind = null; web = true; tab = book.tree ? "tree" : "ties"; draw(true); };
+const showHub = id => { if ($("card").open) $("card").close(); const el = $("map"); if (web && tab === "tree" && el?.centre) return el.centre(id); focus = id; kind = null; web = true; tab = planted() ? "tree" : "ties"; draw(true); };
 const rel = (list, pos, kind) => list.map(([p, t]) => `<button data-${kind}="${p.id}" style="--k:var(--${t.type})"><span class="ava">${pic(p, pos)}</span><span><b>${esc(nameOf(p, pos))}</b><br>${esc(t.text)}</span></button>`).join("");
 
 const loved = id => (cur().fav || []).includes(id);

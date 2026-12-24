@@ -136,12 +136,48 @@ function pile({ n, s }) {
   const lift = n > 5 ? 0 : 26; return `<svg viewBox="0 ${lift} 220 ${128 - lift}" aria-hidden="true"><path d="M8 122H212" stroke="${I[3]}" stroke-width="3" stroke-linecap="round"/>${h}<g transform="translate(182 120)">${P("M-15 0H15L12 -22H-12Z", I[1]) + P("M4 -20Q22 -56 34 -84Q42 -44 14 -24Z", I[7], ST)}</g></svg>`;
 }
 
+/* ---------- Древо: зимнее дерево, на ветках люди ---------- */
+// Родни в рассказе на одну семью, поэтому каждый висит на том, через кого появился. Кто кому кем приходится, берётся из связей книги, здесь только места.
+const SPOT = { vasya: [-68, -120], arkady: [68, -120, "vasya"], liza: [-128, -300, "vasya"], yulian: [0, -318, "vasya"], leru: [-256, -128, "vasya"], clerk: [0, -506, "vasya", -64], mama: [-256, -482, "liza"], petya: [-128, -500, "liza"], ex: [-256, -306, "liza"],
+  horoh: [128, -300, "arkady"], esper: [128, -500, "arkady", 60], ploh: [256, -482, "arkady", 192], mavra: [256, -128, "arkady"], mashka: [256, -306, "mavra"] };
+const curve = (x0, y0, x1, y1, via) => { // точки ветки. via: где ей пройти, чтобы не лечь на чужой портрет
+  const cx = via === undefined ? x0 + (x1 - x0) * .25 : via, cy = via === undefined ? y0 + (y1 - y0) * .62 : y0 + (y1 - y0) * .55, k = via === undefined ? 1 : 1.35;
+  return many2(13, i => { const t = i / 12, a = (1 - t) ** 2, b = 2 * t * (1 - t), mx = (x0 + x1) / 2 + (cx - (x0 + x1) / 2) * k; return [a * x0 + b * mx + t * t * x1, a * y0 + b * cy + t * t * y1]; });
+};
+const many2 = (n, f) => Array.from({ length: n }, (_, i) => f(i)), line = l => "M" + l.map(p => p.map(v => v.toFixed(1)).join(" ")).join("L");
+function limb(pts, w0, w1, seed, twigs = true) { // ветка сужается к концу, сверху лежит снег, по бокам голые прутики
+  const n = pts.length - 1, side = pts.map(([x, y], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = (w0 + (w1 - w0) * i / n) / 2; return [(b[1] - a[1]) / d * w, -(b[0] - a[0]) / d * w]; });
+  const L1 = pts.map((p, i) => [p[0] + side[i][0], p[1] + side[i][1]]), L2 = pts.map((p, i) => [p[0] - side[i][0], p[1] - side[i][1]]);
+  const snowy = pts.map((p, i) => side[i][1] < 0 ? L1[i] : L2[i]).filter((_, i) => i > 1 && i < n - 1 && Math.abs(side[i][1]) > Math.hypot(...side[i]) * .42);
+  const tw = twigs ? [4, 7].map((i, k) => { const s = (seed + k) % 2 ? 1 : -1, [x, y] = pts[i], a = Math.atan2(pts[i + 1][1] - y, pts[i + 1][0] - x) + s * .75, l = 30 + (seed * 7 + k * 11) % 16, p = (r, b) => [x + Math.cos(b) * r, y + Math.sin(b) * r]; const m = p(l * .55, a); return `<path class="twig" d="${line([[x, y], m, p(l, a + s * .16)])}M${m}l${(Math.cos(a - s * .7) * 13).toFixed(1)} ${(Math.sin(a - s * .7) * 13).toFixed(1)}"/>`; }).join("") : "";
+  return `${tw}<path class="wood" d="${line([...L1, ...L2.reverse()])}Z"/>${snowy.length > 2 ? `<path class="rime" d="${line(snowy)}"/>` : ""}`;
+}
+const wrap = t => { const out = []; for (const w of t.split(" ")) out.length && (out.at(-1) + " " + w).length < 11 ? out.push(out.pop() + " " + w) : out.push(w); return out; };
+let pen = null; const wide = (t, bold) => { pen ||= document.createElement("canvas").getContext("2d"); pen.font = `${bold ? 700 : 400} 20px "Old Standard",Georgia,serif`; return pen.measureText(t).width; };
+export function grove(ids, ties, o) { // o: name(id), face(id), fresh(id). word(a, b): кем a приходится b
+  const nodes = ids.filter(id => SPOT[id]).map(id => ({ id, x: SPOT[id][0], y: SPOT[id][1], up: SPOT[id][2], via: SPOT[id][3] })), by = new Map(nodes.map(n => [n.id, n])); if (nodes.length < 2) return null;
+  const tie = (a, b) => ties.find(t => (t.a === a && t.b === b) || (t.a === b && t.b === a)), word = (a, b) => { const t = tie(a, b); return t ? { type: t.type, text: t.a === a ? t.say[0] : t.say.at(-1) } : null; };
+  const tag = (n, w) => { // бумажная бирка: имя и кем приходится
+    const name = o.name(n.id), l1 = wrap(name), l2 = w && !name.toLowerCase().includes(w.text) ? wrap(w.text) : [], W = Math.max(...l1.map(t => wide(t, true)), ...l2.map(t => wide(t))) + 16, H = (l1.length + l2.length) * 20 + 9;
+    return `<g class="slip" transform="translate(0 40)"><rect x="${-W / 2}" width="${W}" height="${H}"/><text y="1">${l1.map(t => `<tspan class="nm" x="0" dy="20">${esc(t)}</tspan>`).join("")}${l2.map(t => `<tspan x="0" dy="20" style="fill:var(--${w.type})">${esc(t)}</tspan>`).join("")}</text></g>`;
+  };
+  const wood = nodes.filter(n => n.up && by.has(n.up) && n.id !== "arkady").map((n, i) => { const p = by.get(n.up), thick = ["vasya", "arkady"].includes(p.id); return `<g class="limb" data-limb="${n.id}" style="transform-origin:${p.x}px ${p.y}px;--d:${(.1 + i * .05).toFixed(2)}s">${limb(curve(p.x, p.y, n.x, n.y, n.via), thick ? 17 : 11, thick ? 8 : 6, n.id.length + i)}</g>`; }).join("");
+  const trunk = [["vasya", -1], ["arkady", 1]].filter(([id]) => by.has(id)).map(([id, s]) => { const [x, y] = SPOT[id]; return limb([[s * 9, 74], [s * 9, 50], [s * 10, 24], [s * 12, -6], [s * 18, -34], [s * 30, -64], [s * 46, -92], [x, y]], 34, 22, 3, false); }).join("");
+  const ground = `<path class="ground" d="M-3000 92H-330Q-150 46 0 62T330 84H3000V2000H-3000Z"/><g class="timber"><path class="wood" d="M-16 62Q-34 76 -58 78Q-30 82 0 78Q30 82 60 76Q34 74 18 60Z"/></g><path class="ground" d="M-330 100Q-120 70 20 78T330 94V200H-330Z"/>`;
+  const thread = (a, b, t, c = "") => { const A = by.get(a), B = by.get(b), dx = B.x - A.x, dy = B.y - A.y, k = Math.abs(dx) > 200 || Math.abs(dy) < 20 ? .22 : .12, s = dx * dy > 0 ? 1 : -1, mx = (A.x + B.x) / 2 - dy * k * s, my = (A.y + B.y) / 2 + dx * k * s; return `<path class="thread ${c}" style="stroke:var(--${t})" d="M${A.x} ${A.y}Q${mx} ${my} ${B.x} ${B.y}"/>`; };
+  const hearts = ties.filter(t => t.type === "love" && by.has(t.a) && by.has(t.b) && by.get(t.a).up !== t.b && by.get(t.b).up !== t.a).map(t => thread(t.a, t.b, "love", "side")).join("");
+  const xs = nodes.map(n => n.x), top = Math.min(...nodes.map(n => n.y)) - 58, x0 = Math.min(...xs) - 64, x1 = Math.max(...xs) + 64;
+  return { by, word, tag: (id, hub) => tag(by.get(id), hub ? (hub === id ? null : word(id, hub)) : word(id, by.get(id).up || "arkady") || word(id, "arkady") || word(id, "vasya")), threads: id => nodes.filter(n => n.id !== id && tie(id, n.id)).map(n => thread(id, n.id, tie(id, n.id).type)).join(""), near: id => new Set([id, ...nodes.filter(n => tie(id, n.id)).map(n => n.id)]), hearts,
+    bounds: { x: x0, y: top, w: x1 - x0, h: 96 - top },
+    html: `<clipPath id="disc"><circle r="37"/></clipPath>${ground}<g class="timber">${wood}${trunk}</g><g class="threads">${hearts}</g>${nodes.map(n => `<g class="mn" tabindex="0" role="button" data-id="${n.id}" aria-label="${esc(o.name(n.id))}" transform="translate(${n.x} ${n.y})"><circle class="hit" r="46"/><circle r="37" fill="#dfe5ef"/><g clip-path="url(#disc)" color="#17261e"><g transform="translate(-43.5 -48) scale(.435)">${o.face(n.id)}</g></g><circle class="ring" r="42"/>${o.fresh(n.id) ? '<circle class="fresh" cx="-31" cy="-32" r="8"/>' : ""}<g class="hang"></g></g>`).join("")}` };
+}
+
 /* ---------- Чернильная строка: сколько прочитано ---------- */
 const loops = (() => { let d = "M4 30"; for (let i = 0; i < 15; i++) { const x = 4 + i * 22; d += `C${x + 14} 30 ${x + 24} 4 ${x + 15} 4S${x + 8} 30 ${x + 22} 30`; } return d; })();
 
 /* ---------- Что этой книге нужно своего ---------- */
 let day = null, pick = null, was = "";
-export const TABS = [["now", "Сейчас"], ["people", "Люди"], ["ties", "Связи"], ["past", "Дни"], ["chest", "Ящик"]];
+export const TABS = [["now", "Сейчас"], ["people", "Люди"], ["tree", "Древо"], ["past", "Дни"], ["chest", "Ящик"]];
 export const fresh = () => { day = pick = null; };
 export function extra({ book, pos }) { // под сценой: стопка бумаг
   const s = book.stack.filter(x => x.at <= pos).at(-1); if (!s?.text) return "";

@@ -86,6 +86,17 @@
 [data-book=slaboe] :is(.kinds,.kinds button,.theme article,.whose,.legend){border-radius:4px}
 [data-book=slaboe] :is(.told b,.saga,.pairc){font-family:var(--type)}[data-book=slaboe] .told b{font-size:19px}[data-book=slaboe] .saga div button{font-size:17px}
 
+/* древо: чернильное дерево под снегом, бумажные бирки на ветках */
+[data-book=slaboe] .wood{fill:light-dark(#1b2740,#6f86b5)}[data-book=slaboe] .twig{fill:none;stroke:light-dark(#1b2740,#6f86b5);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+[data-book=slaboe] .rime{fill:none;stroke:light-dark(#fff,#e6ecf5);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}[data-book=slaboe] .ground{fill:light-dark(#fff,#24335a)}
+.slip rect{fill:light-dark(#fff,#1c2846);stroke:light-dark(#b4c3dc,#4a5d8c);stroke-width:1.4}.slip text{font:400 20px var(--type);text-anchor:middle;fill:var(--ink)}.slip .nm{font-weight:700}
+.thread{fill:none;stroke-width:5;stroke-linecap:round}.thread.side{stroke-width:4;stroke-dasharray:.1 9}
+[data-book=slaboe] .seg [aria-pressed=true]{background:light-dark(#1b2740,#e6ecf5);color:light-dark(#fff,#1b2740)}
+.map:has(.timber) .tip{background:none}.map:has(.timber) .kin:not(.pair)>div{flex:1}.map:has(.timber) .kin:not(.pair){padding-block:8px}.map:has(.timber) .kin .ghost{margin:0}
+.timber{transition:opacity .25s}.asked .timber{opacity:.22}
+[data-book=slaboe] .timber~.mn.off{opacity:1}.timber~.mn>:not(.hit){transition:opacity .2s}.timber~.mn.off>:not(.hit){opacity:.3}
+@media(prefers-reduced-motion:no-preference){.limb{animation:limb .7s cubic-bezier(.2,.8,.3,1) var(--d) both}@keyframes limb{from{transform:scale(.05);opacity:0}}.asked .thread{stroke-dasharray:900;animation:thread .6s ease-out both}@keyframes thread{from{stroke-dashoffset:900}to{stroke-dashoffset:0}}}
+
 /* дни: строка чернил, листки, часы, следы */
 .ink{display:flex;flex-direction:column;gap:2px}.ink svg{width:min(100%,520px);overflow:visible}.ink path{fill:none;stroke-linecap:round;stroke-width:2.6}.ink .dry{stroke:var(--line);stroke-width:1.4}.ink .wet{stroke:var(--ink)}
 [data-book=slaboe] .ink p{font-size:17px}

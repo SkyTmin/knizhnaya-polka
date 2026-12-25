@@ -551,11 +551,11 @@ function unwrap(name) {
 }
 function drawShelf() {
   const n = innerWidth < 640 ? 2 : 4, books = catalog.map(b => { const s = store.get(b.id), pct = s ? Math.max(1, Math.round((s.done ? 1 : (s.page - 1) / s.total) * 100)) : 0;
-    return `<div class="slot"><a class="vol ${esc(b.skin || "")}" href="#${esc(b.id)}" style="--spine:${esc(b.spine)}"><span class="t"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></span><span class="art">${backdrop(b.cover, "bg", b.fit || "YMax")}</span><span class="p"><i style="width:${pct}%"></i>${s ? s.done ? "Прочитана" : `Страница ${s.page} из ${s.total}` : "Начать"}</span></a></div>`; });
+    return `<div class="slot"><a class="vol ${esc(b.skin || "")}" href="#${esc(b.id)}" style="--spine:${esc(b.spine)}"><span class="t"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></span><span class="art">${backdrop(b.cover, "bg", b.fit || "YMax")}</span><span class="p"><i style="width:${pct}%"></i>${s ? s.done ? "Прочитана" : `<em>Страница </em>${s.page} из ${s.total}` : "Начать"}</span></a></div>`; });
   const cells = [...books, `<div class="slot"><p class="free">Здесь встанет следующая книга</p>${THINGS[1]()}</div>`]; let k = 2;
   while (cells.length < (n === 2 ? 6 : 8) || cells.length % n) { cells.push(`<div class="slot">${THINGS[k++ % THINGS.length]()}</div>`); }
   let html = ""; for (let i = 0; i < cells.length; i += n) html += `<div class="row" style="--n:${n}">${cells.slice(i, i + n).join("")}</div><div class="plank"></div>`;
-  $("rows").innerHTML = html; const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
+  $("rows").innerHTML = html; $("intro").hidden = catalog.some(b => store.get(b.id)); const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
 }
 async function route() {
   let id = location.hash.slice(1); try { id = decodeURIComponent(id); } catch { /* оставляем как есть */ }

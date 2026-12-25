@@ -1,5 +1,5 @@
 /* Комната «Любимые герои»: вишнёвая стена, портреты в рамах, лампа над главным */
-#fame{display:inline-flex;align-items:center;gap:9px;min-height:48px;margin-top:14px;padding:0 20px 0 15px;border-radius:24px;background:#8f1d40;color:#fff;text-decoration:none;font-weight:700;font-size:16.5px;box-shadow:0 3px 0 #0003}#fame svg{width:23px;color:#ffd23f}
+#fame{grid-row:var(--r,1);grid-column:2;display:grid;justify-items:center;gap:3px;min-width:58px;color:inherit;text-decoration:none;font-weight:600;font-size:13px;line-height:1.2}#fame i{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#8f1d40;box-shadow:0 3px 0 #0003}#fame svg{width:25px;color:#ffd23f}.sign #hello{grid-column:1;grid-row:1}#hello:not([hidden])~h1{grid-row:2}#hello:not([hidden])~#fame{--r:1/span 2}
 body:has(#shelf:not([hidden])){background:var(--wall)}body:has(#hall:not([hidden])){background:light-dark(#8f1d40,#451023)}
 
 #hall{--cherry:light-dark(#8f1d40,#451023);--deep2:light-dark(#6f1430,#310a18);min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;color:#fff;overflow-x:clip;

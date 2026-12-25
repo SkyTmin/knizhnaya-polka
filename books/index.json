@@ -1,5 +1,6 @@
 [
 {"id":"stepanchikovo","title":"Село Степанчиково и его обитатели","author":"Фёдор Достоевский","cover":"bull","spine":"#cf2a63","frame":"gilt"},
 {"id":"sto-let","title":"Сто лет одиночества","author":"Габриэль Гарсиа Маркес","cover":"macondo","fit":"YMin","spine":"#0b5f66","frame":"arch"},
-{"id":"slaboe","title":"Слабое сердце","author":"Фёдор Достоевский","cover":"slaboe","spine":"#141f3a","frame":"oval","skin":"desk"}
+{"id":"slaboe","title":"Слабое сердце","author":"Фёдор Достоевский","cover":"slaboe","spine":"#141f3a","frame":"oval","skin":"desk"},
+{"id":"son","title":"Сон смешного человека","author":"Фёдор Достоевский","cover":"sn_cover","spine":"#0b1e23","frame":"round","skin":"candle"}
 ]

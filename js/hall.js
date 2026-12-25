@@ -25,12 +25,16 @@ const FRAMES = {
     + '<ellipse cx="130" cy="200" rx="92" ry="134" fill="#f4f7fb"/><ellipse cx="130" cy="200" rx="85" ry="127" fill="none" stroke="#111a33" stroke-width="1.6"/><clipPath id="oval"><ellipse cx="130" cy="200" rx="80" ry="122"/></clipPath>'
     + `<g clip-path="url(#oval)">${hole(38, 78, 184, 244, art, c)}</g>`
     + P("M130 58C112 34 84 34 88 54C91 72 116 70 130 58ZM130 58C148 34 176 34 172 54C169 72 144 70 130 58Z", "#c4204e") + P("M130 58L108 92L119 90L124 98L132 62ZM130 58L152 92L141 90L136 98L128 62Z", "#96143a") + '<circle cx="130" cy="58" r="8" fill="#f0567f"/>',
+  // круглая рама с делениями, как у подзорной трубы, наверху зелёная звезда
+  round: (art, c) => string(34, 72) + '<circle cx="138" cy="209" r="121" fill="#000" fill-opacity=".28"/><circle cx="130" cy="200" r="121" fill="#0b1e23"/><circle cx="130" cy="200" r="117" fill="none" stroke="#33646b" stroke-width="3"/>' + '<circle cx="130" cy="200" r="107" fill="none" stroke="#f6b63a" stroke-width="9" stroke-dasharray="1.8 7.538"/><circle cx="130" cy="200" r="107" fill="none" stroke="#ffe6a8" stroke-width="14" stroke-dasharray="2.6 53.425"/>'
+    + '<circle cx="130" cy="200" r="97" fill="#b98022"/><circle cx="130" cy="200" r="94" fill="#050f12"/><clipPath id="round"><circle cx="130" cy="200" r="90"/></clipPath>' + `<g clip-path="url(#round)">${hole(38, 90, 184, 221, art, c)}${S("M40 200A90 90 0 0 1 130 110", "#000", 12, 'opacity=".16"')}</g>`
+    + P("M130 48Q133 77 160 80Q133 83 130 112Q127 83 100 80Q127 77 130 48Z", "#4be3ac", 'stroke="#050f12" stroke-width="2.4"') + '<circle cx="130" cy="80" r="4" fill="#fff"/>',
   plain: (art, c, spine = "#8a4b2c") => string(70, 58) + P("M20 64H260V358H20Z", "#000", 'opacity=".28"') + P("M10 52H250V348H10Z", "#a45c34") + P("M10 52H250L236 66H24V334L10 348Z", "#cf8652") + P("M250 52V348H10L24 334H236V66Z", "#6d371c") + P("M26 68H234V332H26Z", spine) + P("M36 78H224V322H36Z", "#fff") + hole(43, 85, 174, 230, art, c),
 };
 const LAMP = '<radialGradient id="beam" cx=".5" cy="0" r=".5"><stop stop-color="#fff3c4" stop-opacity=".5"/><stop offset=".45" stop-color="#fff3c4" stop-opacity=".16"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient><rect x="-10" y="31" width="280" height="290" fill="url(#beam)"/>';
 const TUBE = S("M130 60C130 44 130 36 130 22", "#8d5a0e", 7) + S("M128 58C128 44 128 36 128 24", "#ffdc7c", 2.4) + P("M70 12Q70 4 78 4H182Q190 4 190 12V24H70Z", "#d8981c") + P("M76 8Q76 6 80 6H176Q180 6 180 8V11H76Z", "#fff0bd") + P("M70 20H190V26H70Z", "#8d5a0e") + P("M78 26H182V31H78Z", "#fffbe0");
 let nth = 0; // у каждой рамы свои номера масок: общие ломаются, когда первая из них на скрытом экране
-const own = s => { const n = ++nth; return s.replace(/(id="|url\(#)(arch|oval|beam)/g, `$1$2${n}-`); };
+const own = s => { const n = ++nth; return s.replace(/(id="|url\(#)(arch|oval|round|beam)/g, `$1$2${n}-`); };
 const framed = (m, main) => { const f = (FRAMES[m.frame] || FRAMES.plain)(m.art, m.tint, m.spine); return own(`<svg class="fr" viewBox="0 0 260 362" aria-hidden="true">${main ? f.replace(/^<path[^>]*>/, "") + `<g class="lamp">${LAMP}</g>` + TUBE : f + nail}</svg>`); };
 const vacant = main => framed({ frame: "gilt", art: BLANK, tint: "#7a1636" }, main);
 

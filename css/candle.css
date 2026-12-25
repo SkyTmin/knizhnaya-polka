@@ -1,0 +1,87 @@
+/* «Сон смешного человека»: сырая ночь, газовый свет и одна зелёная звезда. Цвета страницы меняются вместе с местом рассказа (data-mood). */
+@font-face{font-family:"Oranienbaum";font-display:swap;src:url(../fonts/oranienbaum-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Oranienbaum";font-display:swap;src:url(../fonts/oranienbaum-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+
+/* обложка на полке: название стоит в тучах, под ним звёздочка */
+.vol.candle{background:#12303a}
+.vol.candle .t{position:absolute;inset:0 0 auto;z-index:1;background:none;padding:12px 8px 0;text-align:left}
+.vol.candle .t b{font:400 clamp(21px,7vw,38px)/.98 "Oranienbaum",Georgia,serif;color:#ffe6a8;white-space:normal}
+.vol.candle .t span{display:block;margin-top:6px;font-size:clamp(11.5px,3.3vw,13.5px);color:#dfeae5}
+.vol.candle .p{background:#050f12}.vol.candle .p i{background:#4be3ac}
+@media(min-width:640px){.vol.candle .t b{font-size:clamp(20px,3.3vw,38px)}.vol.candle .t span{font-size:13px}}
+
+[data-book=son]{--serif:"Oranienbaum",Georgia,serif;--yellow:#f6b63a;--fire:light-dark(#e08a00,#f6b63a);--wax:light-dark(#d9cba8,#efe6cf);--brass:#b98022;
+--bg:light-dark(#edf3f0,#0b1e23);--ink:light-dark(#0f272d,#e6f0ec);--dim:light-dark(#47616a,#a3bdb8);--panel:light-dark(#dae6e1,#15333b);--line:light-dark(#9fbab4,#33646b);--green:light-dark(#12303a,#050f12);--pink:light-dark(#8a5200,#ffc65c);--pinkbg:#8a5200;
+--laugh:light-dark(#a85a00,#ffb545);--pity:light-dark(#00707f,#63d3e4);--hurt:light-dark(#b3302a,#ff9282);--fear:light-dark(#6643b5,#bda6ff);--love:light-dark(#c01c62,#ff8ab4);--friend:light-dark(#2a63ad,#8ebdf6);--kin:light-dark(#3a6f1c,#a2d977);--talk:light-dark(#54686c,#a6bbb8)}
+[data-book=son][data-mood=deep]{--bg:light-dark(#eceef9,#0a0f24);--ink:light-dark(#141b3c,#e8ebfb);--dim:light-dark(#50597f,#aab3d8);--panel:light-dark(#dadff3,#18204a);--line:light-dark(#a9b2dc,#3b4782);--green:light-dark(#141c42,#060a1a);--pink:light-dark(#454cb0,#aeb7ff);--pinkbg:#454cb0;--yellow:#c5ccff}
+[data-book=son][data-mood=noon]{--bg:light-dark(#fbfaea,#063431);--ink:light-dark(#0d3b30,#eefbe9);--dim:light-dark(#45665a,#a9d3c0);--panel:light-dark(#e3f1d0,#0d4a43);--line:light-dark(#a5cf9f,#2f7d6c);--green:light-dark(#0b6a5a,#032321);--pink:light-dark(#00705a,#ffd95c);--pinkbg:#00705a;--yellow:#ffd23f}
+[data-book=son][data-mood=ash]{--bg:light-dark(#f0ecea,#1d1715);--ink:light-dark(#2c211d,#f3eae6);--dim:light-dark(#695a54,#c2b1aa);--panel:light-dark(#e0d8d4,#322824);--line:light-dark(#bcaaa3,#5f4e47);--green:light-dark(#3d302c,#110d0b);--pink:light-dark(#a02d22,#ff9a86);--pinkbg:#a02d22;--yellow:#e8b48f}
+[data-book=son][data-mood=dawn]{--bg:light-dark(#fcf2ea,#20222e);--ink:light-dark(#2a2f3a,#f7ece6);--dim:light-dark(#66606a,#c4b8b8);--panel:light-dark(#f6dfd0,#333546);--line:light-dark(#dcb49c,#5b5a70);--green:light-dark(#4a5f69,#14161f);--pink:light-dark(#a83f2c,#ffb291);--pinkbg:#a83f2c;--yellow:#ffc9a3}
+#book[data-book=son]{min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){#book[data-book=son],[data-book=son] :is(.bar,.top){transition:background-color .9s}}
+[data-book=son] :is(h2,h3,summary q,dt,.place b){font-family:var(--serif)}
+[data-book=son] h2{font-size:32px}[data-book=son] h3{font-size:22px}
+[data-book=son] .top h1{font:400 21px/1.1 var(--serif)}
+[data-book=son] .lead{font-size:19.5px}
+[data-book=son] #tabs button{font-size:clamp(13.5px,4vw,15.5px);padding:0 2px;flex:0 1 auto;min-width:0;padding-inline:clamp(5px,2.2vw,16px)}
+
+/* сцена во весь край, надпись без плашки-пузыря: светлая полоса у кромки */
+[data-book=son] .stage{background:#0b1e23;min-height:400px}
+[data-book=son] .stage .place{z-index:1;margin:0;align-self:stretch;border-radius:0;padding:10px 16px 11px;background:#0b1e23;color:#dfeae5;font-size:14.5px}
+[data-mood=deep] .stage .place{background:#0a0f24}[data-mood=noon] .stage .place{background:#0b6a5a;color:#fff}[data-mood=ash] .stage .place{background:#3d302c}[data-mood=dawn] .stage .place{background:#4a5f69;color:#fff}
+[data-book=son] .place b{font-size:25px;line-height:1.05;color:#ffe6a8;margin-bottom:3px}
+[data-book=son] .stage .bg{top:62px;height:calc(100% - 62px)}[data-book=son] .stage[style] .bg{top:0;height:100%}
+[data-book=son] .fig{width:112px}[data-book=son] .fig svg{width:120px;filter:none}[data-book=son] .fig.few{width:124px}[data-book=son] .fig.few svg{width:146px}
+[data-book=son] .fig span{border-radius:0;background:#0b1e23;color:#fff;padding:3px 8px 4px;max-width:118px}
+[data-mood=noon] .fig span{background:#0b6a5a}
+[data-book=son] .crowd{padding-top:150px}
+.fog,.spark,.ripple,.rush,.wing,.soot,.lit{position:absolute;pointer-events:none}
+.fog{width:150px;height:34px;border-radius:50%;background:#a9c4bf;filter:blur(16px);animation:fog 11s linear infinite}@keyframes fog{0%{opacity:0;transform:translate(-40px,30px)}40%{opacity:.34}to{opacity:0;transform:translate(60px,-90px) scale(1.7)}}
+.spark{width:3px;height:3px;border-radius:50%;background:#ffd98a;animation:spark 5s linear infinite}@keyframes spark{0%{opacity:0}20%{opacity:.9}to{opacity:0;transform:translate(14px,-110px)}}
+.ripple{width:180px;height:54px;margin:-27px 0 0 -90px;border:2px solid #6d9896;border-radius:50%;animation:ripple 6s ease-out infinite}@keyframes ripple{0%{opacity:.8;transform:scale(.05)}70%,to{opacity:0;transform:scale(1.7)}}
+.rush{width:26px;height:2px;border-radius:2px;background:#cdd6ff;animation:rush 3.4s ease-in infinite}@keyframes rush{0%{opacity:0;transform:rotate(var(--a)) translateX(30px) scaleX(.2)}30%{opacity:.9}to{opacity:0;transform:rotate(var(--a)) translateX(430px) scaleX(2.4)}}
+.wing{width:26px;animation:wing 13s linear infinite}.wing svg{display:block;animation:flap .7s ease-in-out infinite alternate}@keyframes wing{0%{opacity:0;transform:translate(-120px,30px)}15%,80%{opacity:1}to{opacity:0;transform:translate(240px,-60px)}}@keyframes flap{to{transform:scaleY(.35)}}
+.soot{width:5px;height:4px;background:#2c211d;opacity:.6;animation:soot 10s linear infinite}@keyframes soot{to{transform:translate(70px,480px) rotate(300deg)}}
+.lit{width:150px;height:150px;margin:-75px 0 0 -75px;animation:lit 1.9s ease-out forwards}@keyframes lit{0%{transform:scale(.1) rotate(-40deg)}25%{transform:scale(1.05)}55%{opacity:1}to{transform:scale(1.25);opacity:0}}
+
+/* трудное место: сначала цитата, по нажатию простые слова */
+.hard{max-width:760px;margin-top:14px;border-left:4px solid var(--fire);background:var(--panel)}
+.hard summary{display:block;list-style:none;cursor:pointer;padding:14px 16px 12px;font-weight:400}.hard summary::before{display:none}.hard summary::-webkit-details-marker{display:none}
+.hard q{display:block;font-weight:400;font-size:21.5px;line-height:1.24;quotes:"«" "»";text-wrap:pretty}
+.hard summary span:last-child{display:inline-block;margin-top:9px;font-weight:600;font-size:15px;color:var(--pink);border-bottom:2px solid currentColor}
+.hard[open] summary span:last-child{display:none}.hard p{padding:0 16px 16px;font-size:17.5px;line-height:1.46}
+.hard .tag{display:block;margin-bottom:4px}
+
+/* люди: газовый круг за спиной */
+[data-book=son] .pc{overflow:visible;border-radius:0;background:none;display:grid;grid-template-columns:104px 1fr;align-items:center;gap:14px;text-align:left}
+[data-book=son] .pc .pic{width:104px;height:104px;border-radius:50%;background:var(--c);overflow:hidden;display:block;padding:0;box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--line)}
+[data-book=son] .pc .pic svg{width:112px;margin:-4px 0 0 -4px;max-width:none}
+[data-book=son] .pc .tx{padding:0;font-size:16px;line-height:1.32}[data-book=son] .pc b{font:400 21px/1.1 var(--serif);margin-bottom:3px}
+[data-book=son] .cards{gap:18px;padding:5px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+[data-book=son] .ava{background:light-dark(#a9c4bf,#a9c4bf)}
+#card[data-book=son] .hero{color:#0f272d}#card[data-book=son] .hero h2{font-size:31px}#card[data-book=son] .fav{color:#0f272d}#card[data-book=son] .x{background:#0f272d}
+[data-book=son] .ask li{border-radius:0;border-left:4px solid var(--line);background:none;color:var(--ink);font-weight:500;padding:4px 0 4px 14px}
+[data-book=son] :is(.go,.ghost,.fit,.seg,.seg button,.find input,#who,#show,#pageform input,dl div){border-radius:4px}[data-book=son] #pageform #total{background:#dfeae5}
+[data-book=son] #minus,[data-book=son] #plus,[data-book=son] #show,[data-book=son] .seg [aria-pressed=true]{color:#0f272d}
+[data-book=son] #msg button{color:#0f272d}
+
+/* созвездие: звёздная карта, днём на светлой бумаге, вечером на тёмной */
+[data-book=son] .map{--field:light-dark(#f3f7f5,#081418);--line2:light-dark(#0f272d,#a9c4bf)}
+[data-mood=deep] .map{--field:light-dark(#f3f4fc,#070b1c)}[data-mood=noon] .map{--field:light-dark(#fdfcf2,#042623)}[data-mood=ash] .map{--field:light-dark(#f6f3f1,#14100e)}[data-mood=dawn] .map{--field:light-dark(#fef8f3,#171923)}
+[data-book=son] .mn .disc{fill:light-dark(#c4d8d3,#a9c4bf)}.specks{fill:var(--line2);opacity:light-dark(.35,.5);opacity:.4}
+[data-book=son] .mn text.sign{font:500 18.5px "Golos Text",sans-serif;text-anchor:middle;fill:var(--ink);paint-order:stroke;stroke:var(--field);stroke-width:5px;stroke-linejoin:round}[data-book=son] .mn .sign .nm{font:400 21px var(--serif)}
+[data-book=son] :is(.bond,.tie,.glow).laugh{stroke:var(--laugh)}[data-book=son] :is(.bond,.tie,.glow).pity{stroke:var(--pity)}[data-book=son] :is(.bond,.tie,.glow).hurt{stroke:var(--hurt)}[data-book=son] :is(.bond,.tie,.glow).fear{stroke:var(--fear)}[data-book=son] :is(.bond,.tie,.glow).talk{stroke:var(--talk)}
+[data-book=son] .bond{stroke-width:3.4}[data-book=son] .bond.kin{stroke-dasharray:none}[data-book=son] .bond.hurt{stroke-dasharray:11 7}[data-book=son] .bond.fear{stroke-dasharray:1 8;stroke-width:4.4}[data-book=son] .bond.talk{stroke-width:2.2}
+[data-book=son] :is(.ray,.pin).laugh{--k:var(--laugh)}[data-book=son] :is(.ray,.pin).pity{--k:var(--pity)}[data-book=son] :is(.ray,.pin).hurt{--k:var(--hurt)}[data-book=son] :is(.ray,.pin).fear{--k:var(--fear)}[data-book=son] :is(.ray,.pin).talk{--k:var(--talk)}
+[data-book=son] .ray.laugh{--ray:light-dark(#ffc87a,#8a4f0a)}[data-book=son] .ray.pity{--ray:light-dark(#9fdde6,#14606c)}[data-book=son] .ray.hurt{--ray:light-dark(#f5b0a8,#8a2f28)}[data-book=son] .ray.fear{--ray:light-dark(#cdbcf5,#4c3590)}[data-book=son] .ray.talk{--ray:light-dark(#c3d1cf,#38494d)}
+[data-book=son] .mbtn [data-cam=fit]{background:#f6b63a;color:#0f272d}
+.map:has(.specks) .kin:not(.pair)>div{flex:1}.map:has(.specks) .kin:not(.pair){padding-block:8px}.map:has(.specks) .kin .ghost{margin:0}
+
+/* свеча: сверху дым прочитанного, ниже огонёк и остаток */
+.wick{position:relative;max-width:720px;margin-top:18px;padding-left:64px}
+.wick::before{content:"";position:absolute;left:17px;top:4px;bottom:40px;width:28px;background:var(--dim);opacity:.55;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 96'%3E%3Cpath d='M14 0Q26 24 14 48T14 96' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-dasharray='9 7'/%3E%3C/svg%3E") 0 100%/28px 96px repeat-y;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 96'%3E%3Cpath d='M14 0Q26 24 14 48T14 96' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-dasharray='9 7'/%3E%3C/svg%3E") 0 100%/28px 96px repeat-y}
+.wick>div{position:relative;margin:10px 0 0 -64px;width:64px;background:var(--bg)}.stub{width:62px;display:block;overflow:visible}
+.wick h3{color:var(--pink);padding-top:6px}.wick h3:not(:first-child){margin-top:14px}
+.wick ol{list-style:none;margin:4px 0 0;padding:0}.wick li{padding:7px 0;font-size:17.5px;line-height:1.42}.wick li small{display:block;font-size:14px;color:var(--dim);font-weight:500}.wick .new b{color:var(--pink);font-size:15px}
+[data-book=son] :is(.log li,.trail li:not(.here))::before{background:var(--fire)}
+@media(min-width:900px){[data-book=son] .stage{min-height:min(74vh,680px)}}

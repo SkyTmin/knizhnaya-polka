@@ -7,6 +7,7 @@ import { layout, draw as drawTree, kinship, flower, coin, heart as mark } from "
 import { mount } from "./map.js";
 import * as phone from "./phone.js";
 import * as motion from "./motion.js";
+import { setup } from "./hall.js";
 import { stage, icon, label, KINDS, useKinds } from "./links.js";
 
 const $ = id => document.getElementById(id);
@@ -46,14 +47,14 @@ const store = {
       if (!db || !user) return;
       this.uid = await user.id(); this.db = db;
       if (!this.uid) return;
-      for (const b of catalog) {
+      for (const b of [...catalog, { id: "wall" }]) { // wall: порядок и подписи на стене любимых
         const snap = await db.doc(`data/users/${this.uid}/${b.id}`).get();
         if (snap.metadata?.fromCache && !snap.exists) return;
         const far = snap.exists ? snap.data() : null, near = this.all[b.id];
         if (far && (!near || far.saved > near.saved)) {
           this.all[b.id] = { ...far }; this.dirty.delete(b.id);
           try { localStorage.setItem("shelf", JSON.stringify(this.all)); } catch { /* не страшно */ }
-          if (!$("page").matches(":focus") && !$("total").matches(":focus")) route();
+          if (!$("page").matches(":focus") && !$("total").matches(":focus") && !$("card").querySelector("#why:focus")) route();
         } else if (near && (!far || near.saved > far.saved)) this.dirty.add(b.id);
       }
       this.ready = true; this.flush();
@@ -204,7 +205,7 @@ const webTabs = () => !planted() ? "" : `<div class="seg"><button data-web="0" a
 const gift = pos => { if (!book.finds) return ""; const got = new Set(cur().got || []), n = book.finds.filter(f => f.at <= pos && !got.has(f.pic)).length; if (n && own()?.news) return own().news(`В ящике ${n} ${plural(n, "новая вещь", "новые вещи", "новых вещей")}`); return n ? `<button class="news" data-go="chest">${BOX}<span><b>В сундуке ${n} ${plural(n, "новая находка", "новые находки", "новых находок")}</b>Открыть</span></button>` : ""; };
 const heart = full => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.4A4.9 4.9 0 0 1 12 6.6A4.9 4.9 0 0 1 21.5 8.4C21.5 12 19 15.5 12 20.5Z" fill="${full ? "#e2264f" : "none"}" stroke="${full ? "#e2264f" : "currentColor"}" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
 const row = (p, pos, note) => `<button data-who="${p.id}" style="--k:${tint(p)}"><span class="ava">${pic(p, pos)}</span><span><b>${esc(nameOf(p, pos))}</b><br>${esc(note)}</span></button>`;
-const beloved = pos => { const l = (cur().fav || []).map(person).filter(p => p && p.names[0].at <= pos); return l.length ? `<div class="group loved"><h3>Любимые герои</h3><div class="rel">${l.map(p => row(p, pos, last(p.names, pos).role)).join("")}</div></div>` : ""; };
+const beloved = pos => { const l = (cur().fav || []).map(person).filter(p => p && p.names[0].at <= pos); return l.length ? `<div class="group loved"><h3>Любимые герои</h3><a class="tolook" style="margin:0" href="${hall.HASH}">Все на стене</a><div class="rel" style="margin-top:0">${l.map(p => row(p, pos, last(p.names, pos).role)).join("")}</div></div>` : ""; };
 function twins(pos) { // тёзки: одинаковые имена и чем их обладатели отличаются
   const by = new Map(); for (const p of known(pos)) { const m = p.clan && last(p.mark, pos); if (m) by.set(p.clan, [...(by.get(p.clan) || []), [p, m.text]]); }
   const l = [...by].filter(([, v]) => v.length > 1); if (!l.length) return "";
@@ -393,11 +394,16 @@ function chooser() { // выбрать, чей круг показать
 const showHub = id => { if ($("card").open) $("card").close(); const el = $("map"); if (web && tab === "tree" && el?.centre) return el.centre(id); focus = id; kind = null; web = true; tab = planted() ? "tree" : "ties"; draw(true); };
 const rel = (list, pos, kind) => list.map(([p, t]) => `<button data-${kind}="${p.id}" style="--k:var(--${t.type})"><span class="ava">${pic(p, pos)}</span><span><b>${esc(nameOf(p, pos))}</b><br>${esc(t.text)}</span></button>`).join("");
 
-const loved = id => (cur().fav || []).includes(id);
+const loved = id => hall.has(`${book.id}/${id}`);
+// Комната «Любимые герои» смотрит в несколько книг сразу: as на миг открывает нужную и считает всё на её странице
+const library = new Map(), fetchBook = id => { if (!library.has(id)) library.set(id, Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]).catch(e => { library.delete(id); throw e; })); return library.get(id); };
+const as = (b, look) => { const was = [book, looks]; [book, looks] = b; try { return look(place()); } finally { [book, looks] = was; } };
+let guest = null; // герой, к которому идём со стены
+const hall = setup({ $, esc, plural, store, shelf: () => catalog, open: fetchBook, as, known, tint, face, nameOf, shortOf, pic, role: (p, pos) => last(p.names, pos).role, groups: () => book.groups.map(g => ({ has: p => groupOf(p) === g.id })), visit: (id, who) => { guest = { id, who }; location.hash = id; } });
 function openCard(id) {
   const pos = place(), p = book.people.find(x => x.id === id), n = last(p.names, pos), facts = p.facts.filter(f => f.at <= pos), want = last(p.want, pos)?.text;
   const list = tiesOf(id, pos).map(([o, t]) => [book.people.find(x => x.id === o), t]);
-  $("card").innerHTML = `<div class="hero" style="--c:${tint(p)}">${pic(p, pos)}<div><h2>${esc(n.name)}</h2><p>${esc(n.role)}</p><button class="fav" data-fav="${id}" aria-pressed="${loved(id)}">${heart(loved(id))}<span>${loved(id) ? "В любимых" : "В любимые"}</span></button></div><button class="x" aria-label="Закрыть">×</button></div><div class="in">
+  $("card").innerHTML = `<div class="hero" style="--c:${tint(p)}">${pic(p, pos)}<div><h2>${esc(n.name)}</h2><p>${esc(n.role)}</p><button class="fav" data-fav="${id}" aria-pressed="${loved(id)}">${heart(loved(id))}<span>${loved(id) ? "В любимых" : "В любимые"}</span></button><a class="tolook" href="${hall.HASH}"${loved(id) ? "" : " hidden"}>Посмотреть на стене</a></div><button class="x" aria-label="Закрыть">×</button></div><div class="in">
     ${want ? `<h3>Чего хочет</h3><p>${esc(want)}</p>` : ""}${facts.length ? `<h3>Что уже известно</h3>${log(facts, pos)}` : '<p class="dim">Пока об этом герое почти ничего не сказано.</p>'}
     ${list.length ? `<h3>Связи</h3><button class="ghost" data-hub="${id}" style="margin:2px 0 10px">Показать на карте</button><div class="rel">${rel(list, pos, "who")}</div>` : ""}</div>`;
   if (!$("card").open) $("card").showModal();
@@ -527,7 +533,7 @@ function air() {
 const reader = () => { try { return localStorage.getItem("reader") || ""; } catch { return ""; } };
 function unwrap(name) {
   const to = catalog.find(b => b.id === "sto-let"); try { localStorage.setItem("reader", name); } catch { /* имя просто не запомнится */ }
-  $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("gift").hidden = false; $("gift").className = "";
+  $("wait").hidden = $("shelf").hidden = $("book").hidden = $("hall").hidden = true; $("gift").hidden = false; $("gift").className = "";
   $("gift").innerHTML = `<div class="air"></div><h1>${esc(name)}, это тебе</h1><button id="unwrap" aria-label="Открыть подарок"><span class="inside">${backdrop(to.cover, "bg", to.fit || "YMax")}<b>${esc(to.title)}</b></span><span class="paper l"></span><span class="paper r"></span><span class="tape"></span><svg class="bow" viewBox="-70 -46 140 100" aria-hidden="true"><path d="M0 0C-20 -50 -74 -44 -62 -8C-54 20 -20 14 0 0ZM0 0C20 -50 74 -44 62 -8C54 20 20 14 0 0Z" fill="#cf2a63"/><path d="M0 0L-34 48L-16 44L-8 54L4 6ZM0 0L34 48L16 44L8 54L-4 6Z" fill="#a81d4d"/><circle r="13" fill="#ff7f9d"/></svg></button><p id="hint">Нажми на подарок</p><div id="after" hidden><p>Теперь у твоей книги есть семейное древо, сундук с находками и портреты всех, кто уже встретился на страницах. Дальше твоей страницы сайт не заглядывает.</p><a class="go" href="#${esc(to.id)}">Открыть книгу</a></div>`;
   $("unwrap").onclick = () => { if ($("gift").className) return; $("gift").className = "open"; $("hint").hidden = true; const box = $("gift").querySelector(".air"); if (!calm.matches) for (let i = 0; i < 26; i++) setTimeout(() => butterfly(box, 50, 50, true), i * 60); setTimeout(() => { $("after").hidden = false; if (!calm.matches) for (let i = 0; i < 4; i++) butterfly(box, 8 + Math.random() * 80, 8 + Math.random() * 70); }, calm.matches ? 0 : 900); };
 }
@@ -537,11 +543,11 @@ function drawShelf() {
   const cells = [...books, `<div class="slot"><p class="free">Здесь встанет следующая книга</p>${THINGS[1]()}</div>`]; let k = 2;
   while (cells.length < (n === 2 ? 6 : 8) || cells.length % n) { cells.push(`<div class="slot">${THINGS[k++ % THINGS.length]()}</div>`); }
   let html = ""; for (let i = 0; i < cells.length; i += n) html += `<div class="row" style="--n:${n}">${cells.slice(i, i + n).join("")}</div><div class="plank"></div>`;
-  $("rows").innerHTML = html; const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
+  $("rows").innerHTML = html; hall.strip(); const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
 }
 async function route() {
   let id = location.hash.slice(1); try { id = decodeURIComponent(id); } catch { /* оставляем как есть */ }
-  $("gift").hidden = true;
+  $("gift").hidden = $("hall").hidden = true; hall.leave();
   if (id.startsWith("dlya=") && id.length > 5) { if ($("card").open) $("card").close(); return unwrap(id.slice(5).replaceAll("+", " ").trim().slice(0, 30)); }
   if (id.startsWith("moi=")) { // полку открыли с иконки, в адресе приехали страницы
     if ($("card").open) return; const l = phone.luggage(id.slice(4), store.all);
@@ -550,16 +556,18 @@ async function route() {
   }
   const b = catalog.find(x => x.id === id);
   if ($("card").open) $("card").close();
+  if ("#" + id === hall.HASH) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("hall").hidden = false; scrollTo(0, 0); return hall.show(); }
   if (!b) { $("wait").hidden = true; $("book").hidden = true; $("shelf").hidden = false; delete $("card").dataset.book; drawShelf(); return; }
   if (book?.id !== id) {
     $("shelf").hidden = true; $("wait").hidden = false; $("wait").textContent = "Открываю книгу…";
-    try { [book, looks] = await Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]); } catch { book = null; $("wait").textContent = "Книга не загрузилась. Проверь интернет и обнови страницу."; return; }
+    try { [book, looks] = await fetchBook(id); } catch { book = null; $("wait").textContent = "Книга не загрузилась. Проверь интернет и обнови страницу."; return; }
     text = null; tab = "now"; sel = []; focus = null; web = full = false; kind = null; spots = null; cams = {}; steps = []; step = -1; back = null; twin = null; useKinds(book.kinds); own()?.fresh();
   }
   $("book").dataset.book = $("card").dataset.book = id;
   $("wait").hidden = true; $("shelf").hidden = true; $("book").hidden = false; $("title").textContent = book.short; $("msg").textContent = ""; let was = null; try { was = JSON.parse(sessionStorage.getItem("place")); sessionStorage.removeItem("place"); } catch { /* места нет */ }
   if (was?.id === id && Date.now() - was.at < 6e4 && views[was.tab]) ({ tab, web, kind, focus } = was); else was = null;
-  draw(true); if (was) scrollTo(0, was.y); motion.settled().then(maybeRecall);
+  const who = guest?.id === id ? guest.who : null; guest = null; if (who) { tab = "people"; was = null; }
+  draw(true); if (who) return openCard(who); if (was) scrollTo(0, was.y); motion.settled().then(maybeRecall);
 }
 
 /* ---------- События ---------- */
@@ -609,7 +617,7 @@ $("view").addEventListener("input", e => {
 });
 $("card").addEventListener("click", e => {
   const f = e.target.closest("[data-fav]");
-  if (f) { const s = cur(), id = f.dataset.fav; store.set(book.id, { ...s, fav: loved(id) ? s.fav.filter(x => x !== id) : [...(s.fav || []), id] }); f.setAttribute("aria-pressed", loved(id)); f.innerHTML = `${heart(loved(id))}<span>${loved(id) ? "В любимых" : "В любимые"}</span>`; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
+  if (f) { const id = f.dataset.fav, on = hall.toggle(`${book.id}/${id}`); f.setAttribute("aria-pressed", on); f.innerHTML = `${heart(on)}<span>${on ? "В любимых" : "В любимые"}</span>`; f.nextElementSibling.hidden = !on; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
   const h = e.target.closest("[data-hub]"); if (h) return showHub(h.dataset.hub);
   const w = e.target.closest("[data-who]"); if (w) openCard(w.dataset.who); else if (e.target === $("card") ? !motion.fresh() : e.target.closest(".x, [data-shut]")) $("card").close(); });
 motion.pull($("card"));

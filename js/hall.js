@@ -1,4 +1,4 @@
-// Комната «Любимые герои»: стена с портретами из всех книг. Кто на стене, записано у каждой книги (fav), а порядок и подписи отдельно, в записи wall.
+// Комната «Любимые герои»: стена с портретами из всех книг. Кто на стене, записано у каждой книги (fav), а порядок и заметки отдельно, в записи wall.
 // Имя, лицо и роль всегда берутся на странице читателя в той книге, откуда герой, поэтому лишнего стена не показывает.
 import { flying } from "./macondo.js";
 
@@ -36,10 +36,10 @@ const vacant = main => framed({ frame: "gilt", art: BLANK, tint: "#7a1636" }, ma
 
 const PLUS = '<svg class="fr" viewBox="0 0 260 362" aria-hidden="true"><circle cx="130" cy="9" r="5" fill="#ffe08a"/><path d="M130 10L60 58M130 10L200 58" stroke="#f3d9a4" stroke-width="2.2" opacity=".6"/><rect x="16" y="58" width="228" height="284" rx="4" fill="#0002" stroke="#f3d9a4" stroke-width="3" stroke-dasharray="10 9"/><path d="M130 168v64M98 200h64" stroke="#f3d9a4" stroke-width="7" stroke-linecap="round"/></svg>';
 
-export function setup({ $, esc, plural, store, shelf, open, as, known, tint, face, nameOf, shortOf, role, groups, pic, visit }) {
+export function setup({ $, esc, plural, store, shelf, open, as, known, tint, face, nameOf, shortOf, role, groups, pic, dossier, visit }) {
   const HASH = "#lyubimye", calm = matchMedia("(prefers-reduced-motion:reduce)");
   let swap = null, timer = 0, list = [];
-  const wall = () => ({ order: [], why: {}, ...store.get("wall") });
+  const wall = () => ({ order: [], why: {}, notes: {}, ...store.get("wall") });
   const favs = b => store.get(b)?.fav || [];
   // порядок: сначала как развесил читатель, потом те, кого отметили раньше, чем появилась стена
   const keys = () => { const all = shelf().flatMap(b => favs(b.id).map(id => `${b.id}/${id}`)), o = wall().order, n = k => { const i = o.indexOf(k); return i < 0 ? 1e6 : i; }; return all.sort((a, b) => n(a) - n(b)); };
@@ -54,20 +54,45 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   async function gather(ids = [...new Set(keys().map(k => k.split("/")[0]))]) {
     const got = new Map(await Promise.all(ids.map(async id => [id, await open(id)])));
     return { got, items: keys().map(key => { const [b, id] = key.split("/"), B = got.get(b); if (!B) return null; const c = shelf().find(x => x.id === b);
-      return as(B, pos => { const p = known(pos).find(p => p.id === id), s = store.get(b); return p && { key, b, id, frame: c.frame, spine: c.spine, book: B[0].short, page: s.done ? "книга прочитана" : `страница ${s.page} из ${s.total}`, name: nameOf(p, pos), short: shortOf(p, pos), role: role(p, pos), tint: tint(p), art: face(p, pos), pic: pic(p, pos) }; }); }).filter(Boolean) };
+      return as(B, pos => { const p = known(pos).find(p => p.id === id), s = store.get(b); return p && { key, b, id, frame: c.frame, spine: c.spine, book: B[0].short, page: s.done ? "книга прочитана" : `страница ${s.page} из ${s.total}`, name: nameOf(p, pos), short: shortOf(p, pos), role: role(p, pos), tint: tint(p), art: face(p, pos), pic: pic(p, pos), bio: dossier(p, pos) }; }); }).filter(Boolean) };
   }
 
-  /* ---------- На полке: маленькие рамки над книгами ---------- */
-  async function strip() {
-    const box = $("fame"), n = keys().length, put = (l, all) => { box.innerHTML = `<span class="say"><b>Любимые герои</b><span>${all ? `${all} на стене` : "Повесь портрет первого"}</span></span><span class="minis">${l}</span><svg class="go2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
-    const few = innerWidth < 360 ? 2 : innerWidth < 640 ? 3 : innerWidth < 1000 ? 5 : 7;
-    if (!n) return put(vacant(), 0);
-    if (!box.querySelector(".fr")) put(`<svg class="fr" viewBox="0 0 260 362"></svg>`.repeat(Math.min(few, n)), n);
-    try { const { items } = await gather(); put(items.length ? items.slice(0, few).map(m => framed(m)).join("") : vacant(), items.length); } catch { /* без портретов ссылка всё равно работает */ }
+  /* ---------- Заметки: сколько угодно, каждая помнит страницу и день. why: единственная подпись из первой версии, она становится заметкой ---------- */
+  const listOf = key => { const w = wall(); return w.notes[key] || (w.why[key] ? [{ t: w.why[key] }] : []); };
+  const write = (key, l) => { const w = wall(), why = { ...w.why }; delete why[key]; store.set("wall", { ...w, why, notes: { ...w.notes, [key]: l } }); };
+  const hung = key => { const l = listOf(key); return l.find(n => n.pin) || l.at(-1); }; // какая висит под портретом: выбранная, а если не выбирал, последняя
+  const draft = { get() { try { return JSON.parse(localStorage.getItem("note-draft") || "{}"); } catch { return {}; } }, set(key, t) { try { t ? localStorage.setItem("note-draft", JSON.stringify({ key, t })) : localStorage.removeItem("note-draft"); } catch { /* останется в поле */ } } };
+  const stamp = n => [n.end ? "Книга прочитана" : n.p ? `Страница ${n.p}` : "", n.d ? new Date(n.d).toLocaleDateString("ru", { day: "numeric", month: "long", ...(new Date(n.d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) }) : ""].filter(Boolean).join(", ");
+  let edit = -1, gone = null;
+  function notes(key) {
+    const l = listOf(key), d = draft.get(), top = hung(key), act = (k, i, name, word = name) => `<button data-act="${k}" data-i="${i}" aria-label="${name}">${word}</button>`;
+    const item = (n, i) => i === edit ? `<li class="editing"><textarea id="edit" rows="3" maxlength="600" aria-label="Текст заметки">${esc(n.t)}</textarea><button class="go" data-act="save" data-i="${i}">Сохранить</button></li>`
+      : `<li${n === top ? ' class="onwall"' : ""}><p>${esc(n.t)}</p><small>${esc(stamp(n))}${n === top ? `${stamp(n) ? ". " : ""}Висит под портретом` : ""}</small><span>${n === top ? "" : act("pin", i, "Повесить под портрет", "Под портрет")}${act("edit", i, "Править")}${act("del", i, "Удалить")}</span></li>`;
+    const rows = l.map(item); if (gone?.key === key) rows.splice(gone.i, 0, `<li class="gone2"><p>Заметка удалена</p><button data-act="back">Вернуть</button></li>`);
+    return `<div class="notes" data-notes="${esc(key)}"><label for="note">Новая заметка</label><textarea id="note" rows="2" maxlength="600" placeholder="Что думаешь о герое сейчас?">${d.key === key ? esc(d.t) : ""}</textarea><button class="go" data-act="add">Прикрепить</button>${rows.length ? `<ul>${rows.reverse().join("")}</ul>` : '<p class="dim">Пока пусто. Заметок может быть сколько угодно, и каждая запомнит твою страницу.</p>'}</div>`;
+  }
+  const tidy = s => s.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  function commit() { // дописанное не теряется, даже если карточку просто смахнули
+    const box = $("card").querySelector("[data-notes]"); if (!box) return false; const key = box.dataset.notes, neu = box.querySelector("#note"), old = box.querySelector("#edit"), l = [...listOf(key)]; let did = false;
+    if (old && l[edit] && tidy(old.value) && tidy(old.value) !== l[edit].t) { l[edit] = { ...l[edit], t: tidy(old.value) }; did = true; } edit = -1;
+    if (tidy(neu.value)) { const s = store.get(key.split("/")[0]); l.push({ t: tidy(neu.value), d: Date.now(), ...(s?.done ? { end: true } : s && { p: s.page }) }); neu.value = ""; draft.set(); did = true; }
+    if (did) write(key, l); return did;
+  }
+  const redo = key => { $("card").querySelector("[data-notes]").outerHTML = notes(key); const n = $("card").querySelector("[data-n]"); if (n) n.textContent = listOf(key).length || ""; };
+  function act(b) {
+    const key = b.closest("[data-notes]").dataset.notes, i = +b.dataset.i, k = b.dataset.act;
+    if (k === "add" && !tidy($("note").value)) return $("note").focus();
+    const was = listOf(key).length; if (k !== "back") { commit(); if (k !== "add" || listOf(key).length > was) gone = null; }
+    const l = [...listOf(key)];
+    if (k === "edit") edit = i; if (k === "pin") write(key, l.map((n, j) => { const { pin, ...m } = n; return j === i ? { ...m, pin: true } : m; }));
+    if (k === "del") { gone = { key, i, n: l[i] }; l.splice(i, 1); write(key, l); }
+    if (k === "back" && gone) { commit(); const now = [...listOf(key)]; now.splice(gone.i, 0, gone.n); write(key, now); gone = null; }
+    redo(key); if (k === "edit") { const e = $("edit"); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
   }
 
   /* ---------- Сама комната ---------- */
-  const card = (m, i, fresh) => `<button class="por${i ? "" : " main"}${swap === m.key ? " held" : ""}${fresh ? " fresh" : ""}" data-por="${esc(m.key)}" aria-label="${esc(m.name)}, «${esc(m.book)}»">${framed(m, !i)}<span class="plate"><b>${esc(m.short)}</b><span>${esc(m.book)}</span></span>${wall().why[m.key] ? `<span class="slip">${esc(wall().why[m.key])}</span>` : ""}</button>`;
+  const slip = key => { const n = listOf(key).length; return n ? `<span class="slip${n > 1 ? " many" : ""}"><q>${esc(hung(key).t)}</q></span>${n > 1 ? `<span class="morenotes">и ещё ${n - 1} ${plural(n - 1, "заметка", "заметки", "заметок")}</span>` : ""}` : ""; };
+  const card = (m, i, fresh) => `<button class="por${i ? "" : " main"}${swap === m.key ? " held" : ""}${fresh ? " fresh" : ""}" data-por="${esc(m.key)}" aria-label="${esc(m.name)}, «${esc(m.book)}»">${framed(m, !i)}<span class="plate"><b>${esc(m.short)}</b><span>${esc(m.book)}</span></span>${slip(m.key)}</button>`;
   const seen = { get() { try { return JSON.parse(localStorage.getItem("wall-seen") || "[]"); } catch { return []; } }, set(l) { try { localStorage.setItem("wall-seen", JSON.stringify(l)); } catch { /* качнётся ещё раз */ } } };
   async function draw(glide) {
     const room = $("room"), rects = glide && !calm.matches ? new Map([...room.querySelectorAll("[data-por]")].map(e => [e.dataset.por, e.getBoundingClientRect()])) : new Map();
@@ -87,17 +112,18 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   }
   function show() { swap = null; bye(); return draw(); }
 
-  /* ---------- Карточка портрета ---------- */
-  function about(key) {
+  /* ---------- Карточка портрета: сверху действия, ниже «О герое» и «Заметки» ---------- */
+  const ICON = { visit: "M12 6.5C9.5 4.7 6.5 4.3 3 4.5V18.5C6.5 18.3 9.5 18.7 12 20.5C14.5 18.7 17.5 18.3 21 18.5V4.5C17.5 4.3 14.5 4.7 12 6.5ZM12 6.5V20.5", top: "M3.5 8L7.5 12L12 5L16.5 12L20.5 8L18.5 18.5H5.5Z", swap: "M4 9H19M15 5L19 9L15 13M20 15H5M9 11L5 15L9 19", off: "M12 20C5 15 3 12 3 8.6A4.6 4.6 0 0 1 12 7A4.6 4.6 0 0 1 21 8.6C21 12 19 15 12 20ZM4 3.5L20.5 21" };
+  function about(key, part = "bio") {
     const m = list.find(x => x.key === key), i = list.indexOf(m), c = $("card"); if (!m) return;
-    c.dataset.book = m.b;
+    commit(); edit = -1; gone = null; c.dataset.book = m.b;
+    const n = listOf(key).length, acts = [["visit", "Открыть в книге"], i && ["top", "Сделать главным"], list.length > 1 && ["swap", "Поменять местами"], ["off", "Убрать из любимых"]].filter(Boolean), seg = (k, name) => `<button data-part="${k}" data-key="${esc(key)}" aria-pressed="${k === part}">${name}</button>`;
     c.innerHTML = `<div class="hero" style="--c:${m.tint}">${m.pic}<div><h2>${esc(m.name)}</h2><p>${esc(m.role)}</p></div><button class="x" aria-label="Закрыть">×</button></div><div class="in porcard">
       <p class="dim">«${esc(m.book)}», ${esc(m.page)}</p>
-      <label for="why"><b>За что в любимых</b></label><textarea id="why" maxlength="70" rows="2" placeholder="Пара слов, они повиснут под портретом" data-why="${esc(key)}">${esc(wall().why[key] || "")}</textarea>
-      <button class="go" data-visit="${esc(key)}">Открыть в книге</button>
-      ${i ? `<button class="ghost" data-top="${esc(key)}">Сделать главным</button>` : ""}${list.length > 1 ? `<button class="ghost" data-swap="${esc(key)}">Поменять местами</button>` : ""}
-      <button class="ghost" data-off="${esc(key)}">Убрать из любимых</button></div>`;
-    if (!c.open) c.showModal(); c.scrollTop = 0; c.focus?.();
+      <div class="acts">${acts.map(([k, name]) => `<button data-${k}="${esc(key)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${name}</button>`).join("")}</div>
+      <div class="seg">${seg("bio", "О герое")}${seg("notes", `Заметки <i data-n>${n || ""}</i>`)}</div>
+      <div class="part">${part === "notes" ? notes(key) : m.bio}</div></div>`;
+    if (!c.open) { c.showModal(); c.scrollTop = 0; }
   }
 
   /* ---------- Кого повесить ---------- */
@@ -114,7 +140,7 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   const bye = () => { clearTimeout(timer); $("undo").hidden = true; };
   function off(key) {
     const m = list.find(x => x.key === key), order = keys(); toggle(key); $("card").close(); draw(true);
-    $("undo").innerHTML = `<span>Портрет снят: ${esc(m.short)}</span><button>Вернуть</button>`; $("undo").hidden = false;
+    $("undo").innerHTML = `<span>Портрет снят: ${esc(m.short)}${listOf(key).length ? "<br><small>Заметки останутся</small>" : ""}</span><button>Вернуть</button>`; $("undo").hidden = false;
     $("undo").lastChild.onclick = () => { if (!has(key)) toggle(key); keepOrder(order); bye(); draw(true); $("room").querySelector(`[data-por="${CSS.escape(key)}"]`)?.focus(); };
     clearTimeout(timer); timer = setTimeout(bye, 9000);
   }
@@ -129,15 +155,17 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
     swap = null; draw(true);
   });
   const c = $("card"), room = () => !$("hall").hidden;
-  c.addEventListener("input", e => { const k = e.target.dataset?.why; if (!k) return; const w = wall(), t = e.target.value.replace(/\s+/g, " ").trimStart(); store.set("wall", { ...w, why: { ...w.why, [k]: t } }); });
-  c.addEventListener("close", () => { if (room() && c.querySelector("[data-why],[data-pick]")) draw(true); });
+  c.addEventListener("input", e => { if (e.target.id === "note") draft.set(e.target.closest("[data-notes]").dataset.notes, tidy(e.target.value)); });
+  c.addEventListener("close", () => { commit(); if (room() && !c.open && c.querySelector(".porcard,[data-pick]")) draw(true); });
+  c.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b) act(b); });
   c.addEventListener("click", e => {
     if (!room()) return; const on = k => e.target.closest(`[data-${k}]`)?.dataset[k];
     if (on("pick")) { const b = e.target.closest("[data-pick]"); return b.setAttribute("aria-pressed", toggle(on("pick"))); }
+    if (on("part")) return about(on("key"), on("part"));
     if (on("visit")) return visit(...on("visit").split("/"));
     if (on("top")) { const k = on("top"); keepOrder([k, ...keys().filter(x => x !== k)]); c.close(); scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); return; }
     if (on("swap")) { swap = on("swap"); return c.close(); }
     if (on("off")) return off(on("off"));
   });
-  return { HASH, strip, show, toggle, has, leave: bye };
+  return { HASH, show, toggle, has, notes, commit, leave: bye };
 }

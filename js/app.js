@@ -54,7 +54,7 @@ const store = {
         if (far && (!near || far.saved > near.saved)) {
           this.all[b.id] = { ...far }; this.dirty.delete(b.id);
           try { localStorage.setItem("shelf", JSON.stringify(this.all)); } catch { /* не страшно */ }
-          if (!$("page").matches(":focus") && !$("total").matches(":focus") && !$("card").querySelector("#why:focus")) route();
+          if (!$("page").matches(":focus") && !$("total").matches(":focus") && !$("card").querySelector("textarea:focus")) route();
         } else if (near && (!far || near.saved > far.saved)) this.dirty.add(b.id);
       }
       this.ready = true; this.flush();
@@ -130,6 +130,9 @@ const tiesOf = (id, pos) => pairs(pos).filter(t => t.a === id || t.b === id).map
 const mixed = (list, pos) => list.some(e => !isNew(e, pos));
 const log = (list, pos) => `<ul class="log">${list.map(e => `<li${isNew(e, pos) ? ' class="new"' : ""}>${isNew(e, pos) && mixed(list, pos) ? "<b>Новое.</b> " : ""}${esc(e.text)}</li>`).join("")}</ul>`;
 
+// отрезки книги до этой страницы, где герой участвует в сцене
+const scenesOf = (p, pos) => book.scenes.flatMap((sc, i) => sc.who.filter(w => w.id === p.id).map(w => [w.at ?? sc.at, Math.min(w.to ?? 1, book.scenes[i + 1]?.at ?? 1, pos)])).filter(([a, b]) => b > a);
+
 /* ---------- Вкладки ---------- */
 const views = {
   now(pos) {
@@ -167,7 +170,7 @@ const views = {
   past(pos) {
     const ch = book.chapters.filter(c => c.at <= pos), end = i => book.chapters[i + 1]?.at ?? 1;
     const parts = ch.map((c, i) => ({ ...c, ev: book.events.filter(e => e.at <= pos && e.at >= c.at && (e.at < end(i) || end(i) === 1)) }));
-    const spans = known(pos).map(p => ({ p, s: book.scenes.flatMap((sc, i) => sc.who.filter(w => w.id === p.id).map(w => [w.at ?? sc.at, Math.min(w.to ?? 1, book.scenes[i + 1]?.at ?? 1, pos)])).filter(([a, b]) => b > a) })).map(x => ({ ...x, sum: x.s.reduce((n, [a, b]) => n + b - a, 0) })).filter(x => x.sum > 0).sort((a, b) => b.sum - a.sum).slice(0, 14);
+    const spans = known(pos).map(p => ({ p, s: scenesOf(p, pos) })).map(x => ({ ...x, sum: x.s.reduce((n, [a, b]) => n + b - a, 0) })).filter(x => x.sum > 0).sort((a, b) => b.sum - a.sum).slice(0, 14);
     const pct = Math.floor(pos * 100);
     return `<section><h2>Прочитано ${pct}%</h2><div class="track" role="img" aria-label="Прочитано ${pct}% книги">${book.chapters.map((c, i) => `<i style="flex:${end(i) - c.at}"><b style="width:${Math.min(100, Math.max(0, (pos - c.at) / (end(i) - c.at) * 100))}%"></b></i>`).join("")}</div><p class="dim">Каждый кусочек полосы это глава. Чем он длиннее, тем длиннее глава.</p></section>
       <section><h2>По главам</h2>${parts.length ? parts.map((c, i) => `${c.part !== parts[i - 1]?.part ? `<p class="dim" style="margin-top:12px">${esc(c.part)}</p>` : ""}<details class="chap"${i === parts.length - 1 || c.ev.some(e => isNew(e, pos)) ? " open" : ""}><summary>${esc(c.name)}</summary>${c.ev.length ? log(c.ev, pos) : '<p class="dim">Важных событий здесь пока не было.</p>'}</details>`).join("") : '<p class="dim">Книга только началась.</p>'}</section>
@@ -398,12 +401,21 @@ const loved = id => hall.has(`${book.id}/${id}`);
 // Комната «Любимые герои» смотрит в несколько книг сразу: as на миг открывает нужную и считает всё на её странице
 const library = new Map(), fetchBook = id => { if (!library.has(id)) library.set(id, Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]).catch(e => { library.delete(id); throw e; })); return library.get(id); };
 const as = (b, look) => { const was = [book, looks]; [book, looks] = b; try { return look(place()); } finally { [book, looks] = was; } };
+// Всё, что известно о герое на этой странице: для карточки в комнате любимых
+function dossier(p, pos) {
+  const want = last(p.want, pos)?.text, facts = p.facts.filter(f => f.at <= pos), old = facts.length > 6 ? facts.slice(0, -4) : [], ties = tiesOf(p.id, pos).map(([o, t]) => [person(o), t]), s = scenesOf(p, pos);
+  return `${want ? `<h3>Чего хочет</h3><p>${esc(want)}</p>` : ""}${facts.length ? `<h3>Что уже известно</h3>${old.length ? `<details><summary>С самого начала: ещё ${old.length}</summary>${log(old, pos)}</details>` : ""}${log(facts.slice(old.length), pos)}` : '<p class="dim">Пока об этом герое почти ничего не сказано.</p>'}
+    ${ties.length ? `<h3>Кто вокруг</h3><div class="rel">${ties.map(([o, t]) => `<button data-visit="${book.id}/${o.id}" style="--k:var(--${t.type})"><span class="ava">${pic(o, pos)}</span><span><b>${esc(nameOf(o, pos))}</b><br>${esc(t.text)}</span></button>`).join("")}</div>` : ""}
+    ${s.length ? `<h3>Где появлялся на страницах</h3><div class="heat solo"><div>${s.map(([a, b]) => `<i style="left:${a / pos * 100}%;width:${(b - a) / pos * 100}%"></i>`).join("")}</div></div><p class="dim">Слева начало книги, справа твоя страница.</p>` : ""}`.replace("Где появлялся", p.female ? "Где появлялась" : "Где появлялся");
+}
 let guest = null; // герой, к которому идём со стены
-const hall = setup({ $, esc, plural, store, shelf: () => catalog, open: fetchBook, as, known, tint, face, nameOf, shortOf, pic, role: (p, pos) => last(p.names, pos).role, groups: () => book.groups.map(g => ({ has: p => groupOf(p) === g.id })), visit: (id, who) => { guest = { id, who }; location.hash = id; } });
+const hall = setup({ $, esc, plural, store, shelf: () => catalog, open: fetchBook, as, known, tint, face, nameOf, shortOf, pic, role: (p, pos) => last(p.names, pos).role, dossier, groups: () => book.groups.map(g => ({ has: p => groupOf(p) === g.id })), visit: (id, who) => { guest = { id, who }; location.hash = id; } });
 function openCard(id) {
+  hall.commit();
   const pos = place(), p = book.people.find(x => x.id === id), n = last(p.names, pos), facts = p.facts.filter(f => f.at <= pos), want = last(p.want, pos)?.text;
   const list = tiesOf(id, pos).map(([o, t]) => [book.people.find(x => x.id === o), t]);
   $("card").innerHTML = `<div class="hero" style="--c:${tint(p)}">${pic(p, pos)}<div><h2>${esc(n.name)}</h2><p>${esc(n.role)}</p><button class="fav" data-fav="${id}" aria-pressed="${loved(id)}">${heart(loved(id))}<span>${loved(id) ? "В любимых" : "В любимые"}</span></button><a class="tolook" href="${hall.HASH}"${loved(id) ? "" : " hidden"}>Посмотреть на стене</a></div><button class="x" aria-label="Закрыть">×</button></div><div class="in">
+    <details class="mine"${loved(id) ? "" : " hidden"}><summary>Мои заметки</summary>${hall.notes(`${book.id}/${id}`)}</details>
     ${want ? `<h3>Чего хочет</h3><p>${esc(want)}</p>` : ""}${facts.length ? `<h3>Что уже известно</h3>${log(facts, pos)}` : '<p class="dim">Пока об этом герое почти ничего не сказано.</p>'}
     ${list.length ? `<h3>Связи</h3><button class="ghost" data-hub="${id}" style="margin:2px 0 10px">Показать на карте</button><div class="rel">${rel(list, pos, "who")}</div>` : ""}</div>`;
   if (!$("card").open) $("card").showModal();
@@ -543,7 +555,7 @@ function drawShelf() {
   const cells = [...books, `<div class="slot"><p class="free">Здесь встанет следующая книга</p>${THINGS[1]()}</div>`]; let k = 2;
   while (cells.length < (n === 2 ? 6 : 8) || cells.length % n) { cells.push(`<div class="slot">${THINGS[k++ % THINGS.length]()}</div>`); }
   let html = ""; for (let i = 0; i < cells.length; i += n) html += `<div class="row" style="--n:${n}">${cells.slice(i, i + n).join("")}</div><div class="plank"></div>`;
-  $("rows").innerHTML = html; hall.strip(); const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
+  $("rows").innerHTML = html; const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
 }
 async function route() {
   let id = location.hash.slice(1); try { id = decodeURIComponent(id); } catch { /* оставляем как есть */ }
@@ -617,7 +629,7 @@ $("view").addEventListener("input", e => {
 });
 $("card").addEventListener("click", e => {
   const f = e.target.closest("[data-fav]");
-  if (f) { const id = f.dataset.fav, on = hall.toggle(`${book.id}/${id}`); f.setAttribute("aria-pressed", on); f.innerHTML = `${heart(on)}<span>${on ? "В любимых" : "В любимые"}</span>`; f.nextElementSibling.hidden = !on; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
+  if (f) { const id = f.dataset.fav, on = hall.toggle(`${book.id}/${id}`); f.setAttribute("aria-pressed", on); f.innerHTML = `${heart(on)}<span>${on ? "В любимых" : "В любимые"}</span>`; f.nextElementSibling.hidden = $("card").querySelector(".mine").hidden = !on; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
   const h = e.target.closest("[data-hub]"); if (h) return showHub(h.dataset.hub);
   const w = e.target.closest("[data-who]"); if (w) openCard(w.dataset.who); else if (e.target === $("card") ? !motion.fresh() : e.target.closest(".x, [data-shut]")) $("card").close(); });
 motion.pull($("card"));

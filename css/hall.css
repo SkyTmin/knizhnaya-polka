@@ -1,8 +1,6 @@
 /* Комната «Любимые герои»: вишнёвая стена, портреты в рамах, лампа над главным */
-#fame{max-width:1100px;margin:16px auto 0;padding:0 20px;display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--wallink);min-height:92px}
-#fame .say{flex:1;line-height:1.2;font-weight:500;font-size:15px}#fame .say b{display:block;font:400 21px/1.05 "Yeseva One",Georgia,serif;margin-bottom:5px}
-.minis{display:flex;gap:8px;flex:none}.minis .fr{width:58px;aspect-ratio:260/362}.go2{width:22px;flex:none;margin-left:-4px}
-@media(min-width:640px){.minis .fr{width:84px}#fame .say b{font-size:28px}#fame .say{flex:0 1 auto;margin-right:12px}}
+#fame{display:inline-flex;align-items:center;gap:9px;min-height:48px;margin-top:14px;padding:0 20px 0 15px;border-radius:24px;background:#8f1d40;color:#fff;text-decoration:none;font-weight:700;font-size:16.5px;box-shadow:0 3px 0 #0003}#fame svg{width:23px;color:#ffd23f}
+body:has(#shelf:not([hidden])){background:var(--wall)}body:has(#hall:not([hidden])){background:light-dark(#8f1d40,#451023)}
 
 #hall{--cherry:light-dark(#8f1d40,#451023);--deep2:light-dark(#6f1430,#310a18);min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;color:#fff;overflow-x:clip;
 background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='104' viewBox='0 0 76 104'%3E%3Cg fill='%23fff' fill-opacity='.055'%3E%3Cpath id='a' d='M38 40C26 32 21 26 21 19A8.500 8.500 0 0 1 38 16A8.500 8.500 0 0 1 55 19C55 26 50 32 38 40ZM38 46C33 58 24 60 16 57C22 52 30 50 38 46ZM38 46C43 58 52 60 60 57C54 52 46 50 38 46Z'/%3E%3Cg transform='translate(-38 52)'%3E%3Cpath d='M38 40C26 32 21 26 21 19A8.500 8.500 0 0 1 38 16A8.500 8.500 0 0 1 55 19C55 26 50 32 38 40ZM38 46C43 58 52 60 60 57C54 52 46 50 38 46Z'/%3E%3C/g%3E%3Cg transform='translate(38 52)'%3E%3Cpath d='M38 40C26 32 21 26 21 19A8.500 8.500 0 0 1 38 16A8.500 8.500 0 0 1 55 19C55 26 50 32 38 40ZM38 46C33 58 24 60 16 57C22 52 30 50 38 46Z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 50% 0,var(--cherry)}
@@ -16,6 +14,7 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' wid
 .plate{margin-top:7px;max-width:100%;padding:6px 14px 7px;border-radius:4px;background:linear-gradient(120deg,#ffe9ab,#e2ac3c 60%,#f6cd6a);color:#34170a;line-height:1.15;font-size:13.5px;font-weight:500;box-shadow:0 3px 0 #0004}
 .plate b{display:block;font:400 17.5px/1.08 "Yeseva One",Georgia,serif;overflow-wrap:break-word;hyphens:manual}.plate b+span{display:block;margin-top:3px}.main .plate{padding:8px 22px 9px;font-size:14.5px}.main .plate b{font-size:24px}
 .slip{margin-top:9px;max-width:min(100%,250px);padding:7px 11px 8px;background:#fffaf0;color:#34170a;font-size:14.5px;line-height:1.28;font-weight:500;transform:rotate(-1.4deg);box-shadow:2px 3px 0 #0004;overflow-wrap:anywhere}.por:nth-child(even) .slip{transform:rotate(1.2deg)}
+.slip q{quotes:none;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.slip.many{box-shadow:3px 4px 0 -1px #e9d9b8,4px 5px 0 -1px #0005,7px 8px 0 -2px #d8c49c,8px 9px 0 -2px #0004}.morenotes{margin-top:13px;font-size:14px;font-weight:600;color:#ffe0a6}
 .more .plate{background:none;color:#ffe0a6;box-shadow:none}
 .por:focus-visible{outline-color:#ffe08a;outline-offset:4px}
 .none .hint{grid-column:1/-1;text-align:center;max-width:40ch;margin:4px auto 0}.hint p{margin:8px 0 18px;font-size:17px}#hall .go{display:inline-flex;align-items:center;justify-content:center;min-height:50px;background:#ffd23f;color:#3a1420;text-decoration:none;font-size:17px;padding-inline:24px}
@@ -28,14 +27,21 @@ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' wid
 #undo{position:fixed;z-index:30;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:480px;margin:auto;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 18px;border-radius:18px;background:var(--bg);color:var(--ink);box-shadow:0 4px 22px #0007;font-size:15.5px;font-weight:600;line-height:1.25}#undo span{flex:1}#undo button{min-height:46px;padding:0 18px;border-radius:14px;background:var(--yellow);color:#3a1420;font-weight:700}
 
 /* карточка портрета и выбор */
-.porcard{display:grid;gap:10px}.porcard label{margin-top:6px}.porcard textarea{width:100%;font:inherit;font-size:17px;line-height:1.35;color:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);resize:none}.porcard .ghost{margin:0}.porcard .go{min-height:50px}
-[data-book=slaboe] .porcard textarea{border-radius:3px;font-family:var(--type);font-size:18px}
+#card:focus{outline:none}
+.acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:12px 0 14px}.acts button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px 8px;border-radius:14px;background:var(--panel);font-size:13.5px;font-weight:600;line-height:1.15}.acts svg{width:25px;fill:none;stroke:var(--pink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#card .porcard .seg{max-width:none;margin:0 0 18px}.seg [data-n]{font-style:normal;opacity:.8}.porcard .part>h3:first-child{margin-top:0}.porcard .rel{grid-template-columns:1fr;margin-top:6px}.porcard .rel .ava{background:var(--panel)}.heat.solo{display:block;max-width:none;margin:10px 0 6px}.heat.solo div{height:22px}.porcard details .log{margin-top:0}
+.notes label{display:block;font-weight:700;margin-bottom:6px}.notes textarea{width:100%;font:inherit;font-size:17px;line-height:1.35;color:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);resize:vertical;display:block}.notes .go{margin:8px 0 14px;width:100%}
+#card .notes ul{margin:4px 0 0;display:grid;gap:12px}.notes li{padding:11px 14px 4px;background:#fffaf0;color:#34170a;box-shadow:2px 3px 0 #0003;border-radius:2px}.notes li p{white-space:pre-line;overflow-wrap:anywhere;font-size:17px;line-height:1.36}.notes small{display:block;margin-top:5px;font-size:13.5px;color:#7a5a45}.notes li.onwall{background:#ffe9ab}.notes li.onwall small{color:#6b4417}
+.notes li>span{display:flex;gap:18px;flex-wrap:wrap}.notes li [data-act]:not(.go){min-height:44px;padding:0;font-size:14.5px;font-weight:700;color:#8f1d40;text-decoration:underline;text-underline-offset:3px}.notes li.editing{padding-bottom:0}.notes .editing textarea{background:#fff;color:#34170a;border-color:#d9b98a}
+.notes .gone2{display:flex;align-items:center;justify-content:space-between;background:none;color:inherit;box-shadow:none;border:2px dashed var(--line);padding:2px 14px}.notes li.gone2 [data-act]:not(.go){color:var(--pink)}
+#card .mine{background:var(--panel);border-radius:14px;padding:2px 14px;margin-bottom:16px}#card .mine[open]{padding-bottom:14px}#card .mine+h3{margin-top:0}
+[data-book=slaboe] :is(.acts button,.notes textarea,.mine){border-radius:3px}[data-book=slaboe] .notes textarea{font-family:var(--type);font-size:18px}#undo small{font-weight:500}
 .pickers .faces4 [data-pick]{position:relative}.hh{position:absolute;left:50%;top:44px;margin-left:14px;width:28px;height:28px;border-radius:50%;background:#e2264f;color:#fff;font-size:16px;line-height:29px;font-style:normal;box-shadow:0 0 0 3px var(--bg);transform:scale(0);transition:transform .18s cubic-bezier(.3,1.6,.6,1)}[data-pick][aria-pressed=true] .hh{transform:none}
 .pickers .done{position:sticky;bottom:0;margin:18px -18px -26px;padding:12px 18px calc(16px + env(safe-area-inset-bottom));background:var(--bg);box-shadow:0 -8px 16px -8px #0003}.done .go{width:100%;min-height:50px}
 .tolook{display:inline-flex;align-items:center;min-height:44px;margin-left:4px;font-weight:700;font-size:15px;text-underline-offset:3px}#card .hero .tolook[hidden]{display:none}
 
 /* движение */
-#hall .wl,#hall .wr,#fame .wl,#fame .wr{animation-duration:1.7s}
+#hall .wl,#hall .wr{animation-duration:1.7s}
 @media(prefers-reduced-motion:no-preference){
 .fresh .fr{animation:hang 1.9s cubic-bezier(.3,.6,.4,1) both}@keyframes hang{0%{transform:rotate(-9deg)}22%{transform:rotate(7deg)}44%{transform:rotate(-4.5deg)}64%{transform:rotate(2.6deg)}82%{transform:rotate(-1.2deg)}to{transform:none}}
 .main.fresh .fr{animation:none}#hall .lamp{animation:lit .9s .15s both}@keyframes lit{0%,18%,34%{opacity:0}10%,26%{opacity:.7}60%,to{opacity:1}}

@@ -11,7 +11,7 @@ export function luggage(hash, all) { // достать страницы из а�
   try {
     const { shelf, name } = unpack(hash), fresh = {};
     for (const [id, s] of Object.entries(shelf || {})) if (/^[\w-]+$/.test(id) && s && s.page > 0 && s.total > 1 && s.page <= s.total && Array.isArray(s.marks) && !(all[id]?.saved >= s.saved)) fresh[id] = { ...s, page: +s.page, total: +s.total };
-    const w = shelf?.wall; if (w && Array.isArray(w.order) && w.why && !(all.wall?.saved >= w.saved)) fresh.wall = { order: w.order.filter(k => typeof k === "string"), why: Object.fromEntries(Object.entries(w.why).filter(([, t]) => typeof t === "string").map(([k, t]) => [k, t.slice(0, 70)])), saved: w.saved }; // стена любимых: порядок и подписи
+    const w = shelf?.wall; if (w && Array.isArray(w.order) && !(all.wall?.saved >= w.saved)) fresh.wall = { order: w.order.filter(k => typeof k === "string"), why: Object.fromEntries(Object.entries(w.why || {}).filter(([, t]) => typeof t === "string")), notes: Object.fromEntries(Object.entries(w.notes || {}).filter(([, l]) => Array.isArray(l)).map(([k, l]) => [k, l.filter(n => typeof n?.t === "string").map(n => ({ t: n.t, ...(n.p > 0 && { p: +n.p }), ...(n.d > 0 && { d: +n.d }), ...(n.end && { end: true }), ...(n.pin && { pin: true }) }))])), saved: w.saved }; // стена любимых: порядок и заметки
     return { shelf: { ...all, ...fresh }, name: typeof name === "string" ? name.slice(0, 30) : "" };
   } catch { return null; }
 }

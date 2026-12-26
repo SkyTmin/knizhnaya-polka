@@ -4,6 +4,7 @@ import { find, flying } from "./macondo.js";
 import "./village.js";
 import * as desk from "./desk.js";
 import * as candle from "./candle.js";
+import * as cameo from "./cameo.js";
 import { layout, draw as drawTree, kinship, flower, coin, heart as mark } from "./tree.js";
 import { mount } from "./map.js";
 import * as phone from "./phone.js";
@@ -21,7 +22,7 @@ const FAMILY = [["now", "Сейчас"], ["tree", "Древо"], ["people", "Г�
 const TINT = { family: "#ffd97a", house: "#f7b3c6", guests: "#a9d8f2", servants: "#b9e08a", past: "#d5cbe6" };
 
 // Книга со своим видом (поле skin): свои вкладки, портреты, экраны. Чего в нём нет, берётся общее
-const SKINS = { desk, candle };
+const SKINS = { desk, candle, cameo };
 const own = () => SKINS[book?.skin], planted = () => !!(book.tree || own()?.grove); // есть ли у книги древо: родовое или своё
 const ctx = pos => ({ book, pos, got: new Set(cur().got || []), isNew: x => isNew(x, pos) });
 let catalog = [], book = null, looks = {}, text = null, tab = "now", pending = null, sel = [], focus = null, web = false, full = false, map = null, kind = null, wish = null, spots = null, cams = {}, steps = [], step = -1, stepsOf = "", back = null;
@@ -597,6 +598,10 @@ const open = pics => { const s = cur(); store.set(book.id, { ...s, got: [...new 
 $("view").addEventListener("click", e => {
   const near = s => e.target.closest(s), w = near("[data-who]"), box = near("[data-find].shut"), stage = near(".stage");
   if (stage && !w && own()?.blot) return calm.matches ? null : own().blot(stage, e);
+  if (near("[data-mark]")) { // отметка читателя: знак и ключ. Второе нажатие снимает её, другой знак заменяет
+    const m = near("[data-mark]").dataset.mark, s = cur(), was = s.got || [], y = scrollY; store.set(book.id, { ...s, got: [...was.filter(x => x.slice(1) !== m.slice(1)), ...(was.includes(m) ? [] : [m])] });
+    draw(); [...document.querySelectorAll("[data-mark]")].find(b => b.dataset.mark === m)?.focus({ preventScroll: true }); return scrollTo(0, y);
+  }
   if (own()?.click?.(e)) { const y = scrollY; draw(); return scrollTo(0, y); }
   if (stage && !w && book.air && !calm.matches && outside(stage.querySelector(".air")?.dataset.air)) { const r = stage.getBoundingClientRect(); for (let i = 0; i < 5; i++) butterfly(stage.querySelector(".air") || stage, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100, true); return; }
   if (box) { open([box.dataset.find]); const y = scrollY; draw(); scrollTo(0, y); return; }

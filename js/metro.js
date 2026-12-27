@@ -56,8 +56,8 @@ function pathfinder(box, solid, used) {
 
 export function setup({ $, esc, plural, store, shelf, load, open, city, pic, visit }) {
   const HASH = "#metro", root = $("metro");
-  let data = null, world = null, map = null, sel = null, view = null, card = null;
-  const memo = () => ({ open: store.get("metro")?.open || null }), keep = o => store.set("metro", { ...memo(), ...o });
+  let data = null, world = null, map = null, sel = null, view = null, card = null, low = false, bare = false; // low: спрятан низ, bare: спрятано всё, кроме карты
+  const memo = () => ({ open: store.get("metro")?.open || null, low: !!store.get("metro")?.low }), keep = o => store.set("metro", { ...memo(), ...o });
 
   /* ---------- Древо: схема книги, а под ней те, кто в семейное древо не вошёл ---------- */
   function town(b, C) {
@@ -215,29 +215,53 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
       <div class="acts2">${act("card", "Карточка героя", "book", 1)}</div>`);
   }
   function pick(k) { sel = k; light(k); if (!k) return idle(); if (k[0] === "@") return cityCard(cityBy(k.slice(1))); heroCard(k); const [x, y] = world.spot(k); if (view.k < .5) map.look(x, y, .66, 520); else map.reveal(x, y, 110); }
-  const flyTo = c => { map.box({ x: c.x - 30, y: c.y - HUB - 40, w: c.w + 60, h: c.h + HUB + (flat.matches ? 60 : 190) }); }; // снизу запас под кнопки масштаба
+  const flyTo = c => { map.box({ x: c.x - 30, y: c.y - HUB - 40, w: c.w + 60, h: c.h + HUB + 60 }); };
 
   /* ---------- Дочитанная книга: древо раскрывается сверху ---------- */
   function birth(c) {
     const g = [...root.querySelectorAll(`.wiring[data-book="${c.id}"],.stops[data-book="${c.id}"],.cap[data-book="${c.id}"]`)], n = c.t.by.size;
-    flyTo(c); panel(`<div class="mcard"><div><b>Открыто древо «${esc(c.t.short)}»</b><p>${count(n, HEROES)} и ${count(c.t.twos.length, TIES)}. Древо видно целиком.</p></div>${shutBtn}</div><div class="acts2">${act("close", "Посмотреть", "", 1)}</div>`);
+    hide(false, false, false); flyTo(c); panel(`<div class="mcard"><div><b>Открыто древо «${esc(c.t.short)}»</b><p>${count(n, HEROES)} и ${count(c.t.twos.length, TIES)}. Древо видно целиком.</p></div>${shutBtn}</div><div class="acts2">${act("close", "Посмотреть", "", 1)}</div>`);
     if (calm.matches) return; const far = Math.hypot(c.w / 2 + 200, c.h + 200), t0 = performance.now(), svg = root.querySelector(".board"); let clip = svg.querySelector("#birth"); if (!clip) { svg.insertAdjacentHTML("afterbegin", '<clipPath id="birth" clipPathUnits="userSpaceOnUse"><circle/></clipPath>'); clip = svg.querySelector("#birth"); }
     const o = clip.firstChild; o.setAttribute("cx", c.hub[0]); o.setAttribute("cy", c.hub[1]); o.setAttribute("r", 0); g.forEach(e => e.setAttribute("clip-path", "url(#birth)"));
     const go = t => { const p = clamp((t - t0 - 350) / 1700, 0, 1); o.setAttribute("r", n1(far * (1 - (1 - p) ** 2))); if (p < 1 && !root.hidden) requestAnimationFrame(go); else g.forEach(e => e.removeAttribute("clip-path")); }; requestAnimationFrame(go);
   }
 
+  /* ---------- Спрятать низ или вообще всё: остаётся одна карта ---------- */
+  function dress() {
+    root.classList.toggle("low", low || bare); root.classList.toggle("bare", bare);
+    const f = root.querySelector("[data-m=fold]"), b = root.querySelector("[data-m=bare]"); f.setAttribute("aria-label", low ? "Показать низ" : "Спрятать низ"); b.setAttribute("aria-label", bare ? "Показать всё" : "Спрятать всё");
+  }
+  const insets = () => { const top = root.querySelector(".enamel"); return { top: bare ? 14 : top.offsetTop + top.offsetHeight + 4, bottom: bare ? 14 : (flat.matches || low ? 10 : root.querySelector("#mpanel").offsetHeight) + 62 }; }; // 62: ряд кнопок, карту он не закрывает
+  function hide(l, b, save = true) {
+    if (l === low && b === bare) return; const btn = root.querySelector(".mbtn"), was = btn.getBoundingClientRect(), r = root.querySelector(".board").getBoundingClientRect(), i = insets(), w = world.bounds, at = (x, y) => [x * view.k + view.x, y * view.k + view.y], [x0, y0] = at(w.x, w.y), [x1, y1] = at(w.x + w.w, w.y + w.h);
+    const full = map && x0 > -12 && x1 < r.width + 12 && y0 > i.top - 12 && y1 < r.height - i.bottom + 12; // карта была видна целиком: пусть займёт освободившееся место
+    if (l !== low && save) keep({ low: l }); low = l; bare = b; dress(); const now = btn.getBoundingClientRect();
+    if (!calm.matches) btn.animate([{ transform: `translate(${was.right - now.right}px,${was.bottom - now.bottom}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.3,.8,.4,1)" });
+    if (full) map.whole();
+  }
+  let pull = null, pulled = 0; // низ можно смахнуть пальцем
+  root.addEventListener("pointerdown", e => { const p = e.target.closest?.("#mpanel"); pull = p && e.isPrimary && !e.button && !flat.matches ? { p, id: e.pointerId, x: e.clientX, y: e.clientY, on: false } : null; });
+  root.addEventListener("pointermove", e => {
+    if (!pull || e.pointerId !== pull.id) return; const dx = e.clientX - pull.x, dy = e.clientY - pull.y;
+    if (!pull.on) { if (Math.abs(dx) > 10 && Math.abs(dx) > dy) return void (pull = null); if (dy < 10) return; pull.on = true; pull.p.setPointerCapture(pull.id); pull.p.style.transition = "none"; }
+    pull.p.style.transform = `translateY(${Math.max(0, dy)}px)`;
+  });
+  for (const t of ["pointerup", "pointercancel"]) root.addEventListener(t, e => { const q = pull; if (!q || e.pointerId !== q.id) return; pull = null; if (!q.on) return; pulled = performance.now(); q.p.getBoundingClientRect(); q.p.style.transition = q.p.style.transform = ""; if (t === "pointerup" && e.clientY - q.y > 50) hide(true, false); });
+  root.addEventListener("click", e => { if (performance.now() - pulled < 120) { e.stopPropagation(); e.preventDefault(); } else if (e.target.id === "mpanel" && e.clientY < e.target.getBoundingClientRect().top + 22) hide(true, false); }, true);
+  addEventListener("keydown", e => { if (e.key === "Escape" && bare && !root.hidden && !$("card").open) hide(low, false); });
+
   /* ---------- Экран ---------- */
   const tally = () => { $("mcount").textContent = known().length ? "Все мои книги и герои" : "Ни одна книга пока не начата"; };
   async function show(id) {
-    if (!root.querySelector(".board")) root.innerHTML = `<div class="sea"><svg class="board" role="group" aria-label="Карта всех книг"><g class="cam"></g></svg></div><header class="enamel"><a href="#" class="back" aria-label="Полка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Полка</span></a><div><h1>Метро</h1><p id="mcount" role="status"></p></div></header><div class="mfoot"><div class="mbtn"><button data-m="plus" aria-label="Крупнее"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button data-m="minus" aria-label="Мельче"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button data-m="fit" aria-label="Вся карта"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z"/></svg></button></div><div id="mpanel"></div></div>`;
+    if (!root.querySelector(".board")) root.innerHTML = `<div class="sea"><svg class="board" role="group" aria-label="Карта всех книг"><g class="cam"></g></svg></div><header class="enamel"><a href="#" class="back" aria-label="Полка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Полка</span></a><div><h1>Метро</h1><p id="mcount" role="status"></p></div></header><div class="mfoot"><div class="mbtn"><button data-m="plus" aria-label="Крупнее"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button data-m="minus" aria-label="Мельче"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button data-m="fit" aria-label="Вся карта"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z"/></svg></button><button data-m="fold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button><button data-m="bare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12C5 7.800 8.200 5.700 12 5.700S19 7.800 21.500 12C19 16.200 15.800 18.300 12 18.300S5 16.200 2.500 12ZM12 9.200A2.800 2.800 0 1 0 12 14.800A2.800 2.800 0 1 0 12 9.200"/><path class="slash" d="M4.500 4L19.500 20"/></svg></button></div><div id="mpanel"></div></div>`;
     document.body.classList.add("locked"); const mine = card = {}; let cities; try { cities = await gather(); } catch (e) { console.error(e); $("mcount").textContent = "Карта не загрузилась. Проверь интернет и открой её ещё раз."; return; } if (card !== mine || root.hidden) return;
     const box = root.querySelector(".board").getBoundingClientRect(), key = JSON.stringify([innerWidth > innerHeight, cities.map(c => [c.id, c.state, c.page?.page, c.page?.total, c.page?.done])]), same = key === show.key && view; show.key = key;
-    world = arrange(cities, box.width, box.height - (flat.matches ? 80 : 240)); world.legs = tracks(world); network(world); sel = null; map?.destroy(); paint(); idle(); tally();
-    map = mount(root.querySelector(".board"), { bounds: () => world.bounds, inset: () => ({ top: root.querySelector(".enamel").offsetTop + root.querySelector(".enamel").offsetHeight + 4, bottom: flat.matches ? 8 : root.querySelector("#mpanel").offsetHeight + 8 }), view: same ? view : null, onTap, onView }); fill();
+    world = arrange(cities, box.width, box.height - (flat.matches ? 130 : 300)); world.legs = tracks(world); network(world); sel = null; map?.destroy(); low = memo().low; dress(); paint(); idle(); tally();
+    map = mount(root.querySelector(".board"), { bounds: () => world.bounds, inset: insets, view: same ? view : null, onTap, onView }); fill();
     const m = memo(), done = cities.filter(c => c.state === "done" && c.t), news = done.filter(c => !(m.open || []).includes(c.id)), want = cities.find(c => c.id === id); if (news.length) keep({ open: [...new Set([...(m.open || []), ...done.map(c => c.id)])] });
     if (want && news.includes(want)) return birth(want); if (want) { cityCard(want); return flyTo(want); } if (m.open && news.length) return setTimeout(() => !root.hidden && card === mine && birth(news.at(-1)), 700);
   }
-  function leave() { card = null; if (root.hidden || !map) return; map.destroy(); map = null; document.body.classList.remove("locked"); }
+  function leave() { card = null; bare = false; if (root.hidden || !map) return; map.destroy(); map = null; document.body.classList.remove("locked"); }
   let last = [0, 0]; root.addEventListener("pointerdown", e => { if (e.target.closest?.(".board")) { last = [e.clientX, e.clientY]; } }, true);
   function onTap(id, key) {
     if (id?.[0] === "@") { const c = cityBy(id.slice(1)); light(null); sel = null; cityCard(c); return flyTo(c); }
@@ -248,7 +272,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
   }
   root.addEventListener("click", e => {
     const t = e.target.closest("[data-m],.purse [data-city]"); if (!t) return; const v = t.dataset.v, c = t.dataset.city && cityBy(t.dataset.city); if (c) { cityCard(c); return flyTo(c); }
-    ({ plus: () => map.zoom(1.45), minus: () => map.zoom(1 / 1.45), fit: () => map.whole(),
+    ({ plus: () => map.zoom(1.45), minus: () => map.zoom(1 / 1.45), fit: () => map.whole(), fold: () => hide(!low, false), bare: () => hide(low, !bare),
       close: () => pick(null), sum: () => summary(), book: () => { location.hash = v; }, card: () => { const [b, i] = sel.split("/"); visit(b, i); }, hop: () => pick(v) })[t.dataset.m]?.();
   });
   let turned = innerWidth > innerHeight; addEventListener("resize", () => { if (turned !== innerWidth > innerHeight) { turned = !turned; if (!root.hidden) show(); } });

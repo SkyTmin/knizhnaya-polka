@@ -169,9 +169,10 @@ export function stage(cam, o) { // o: person(id) => {html, name, words, fresh}, 
         if (!spots) { // людей много: отодвигаем героя на свободное место и собираем вокруг него полный круг; одно место в круге оставляем под линию назад
           const back = Math.atan2(from.y - m.y, from.x - m.x), n = sats.length, turn = (back + Math.PI * 2.75) % (2 * Math.PI), at = Math.round(turn / 2 / Math.PI * (n + 1)) % (n + 1), order = Array.from({ length: n + 1 }, (_, i) => (i - at + n + 1) % (n + 1) - 1); // -1: место под линию
           const L = stars.get(key) || orbit(order.map(i => i < 0 ? { w: 30, lines: 0 } : { w: Math.max(px(size[i].text), wide(size[i].word, 12.5)), lines: size[i].text.length, role: true }), { w: px(m.text), lines: m.text.length }, W, H); stars.set(key, L); const [gx, gy] = L.pts[at], g = Math.hypot(gx, gy); rr = L.r;
-          const pts = []; order.forEach((i, k) => { if (i >= 0) pts[i] = L.pts[k]; }); const others = walls.filter(u => u !== m.wall); let d = L.R + from.r + 60, x, y;
-          for (; d < 6000; d += 20) { x = from.x - gx / g * d; y = from.y - gy / g * d; const b = [L.box.x + x + 8, L.box.x + L.box.w + x - 8, L.box.y + y + 4, L.box.y + L.box.h + y - 4]; if (others.every(u => apart(u, b) >= 0)) break; }
-          m = { ...m, star: true, x, y, r: L.R, role: "", along: 0 }; const q = seat(wide(m.word, 12.5), from, m, m.to, others); if (q) m.along = q.out; else m.role = m.word; m.wall = wall(m, !q); plan.node.set(key, m);
+          const pts = []; order.forEach((i, k) => { if (i >= 0) pts[i] = L.pts[k]; }); const others = walls.filter(u => u !== m.wall); let d = L.R + from.r + 60, x, y, q = null, first = 0;
+          for (; d < 6000; d += 20) { x = from.x - gx / g * d; y = from.y - gy / g * d; const b = [L.box.x + x + 8, L.box.x + L.box.w + x - 8, L.box.y + y + 4, L.box.y + L.box.h + y - 4]; if (first && d > first + 260) { d = first - 20; first = Infinity; continue; } if (!others.every(u => apart(u, b) >= 0)) continue;
+            if (first === Infinity) break; first ||= d; q = seat(wide(m.word, 12.5), from, { ...m, x, y, r: L.R }, m.to, others); if (q) break; } // длинное слово не влезло на линию: отодвигаем ещё, под портретом ему тесно
+          m = { ...m, star: true, x, y, r: L.R, role: "", along: 0 }; if (q) m.along = q.out; else m.role = m.word; m.wall = wall(m, !q); plan.node.set(key, m);
           walls = [...others, m.wall]; spots = pts.map(([px, py]) => ({ x: x + px, y: y + py }));
         }
         const fan = spots.map((p, i) => { const s = size[i], k = own.some(b => b.id === s.id) ? s.id : key + ">" + s.id; return { ...s, key: k, to: s.to === s.id ? k : s.to ? key : null, x: p.x, y: p.y, r: rr, kind: s.type, up: key, along: 0, role: s.word }; });

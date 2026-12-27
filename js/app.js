@@ -5,6 +5,7 @@ import "./village.js";
 import * as desk from "./desk.js";
 import * as candle from "./candle.js";
 import * as cameo from "./cameo.js";
+import * as etch from "./etch.js";
 import { layout, draw as drawTree, kinship, flower, coin, heart as mark } from "./tree.js";
 import { mount } from "./map.js";
 import * as phone from "./phone.js";
@@ -22,7 +23,7 @@ const FAMILY = [["now", "Сейчас"], ["tree", "Древо"], ["people", "Г�
 const TINT = { family: "#ffd97a", house: "#f7b3c6", guests: "#a9d8f2", servants: "#b9e08a", past: "#d5cbe6" };
 
 // Книга со своим видом (поле skin): свои вкладки, портреты, экраны. Чего в нём нет, берётся общее
-const SKINS = { desk, candle, cameo };
+const SKINS = { desk, candle, cameo, etch };
 const own = () => SKINS[book?.skin], planted = () => !!(book.tree || own()?.grove); // есть ли у книги древо: родовое или своё
 const ctx = pos => ({ book, pos, got: new Set(cur().got || []), isNew: x => isNew(x, pos) });
 let catalog = [], book = null, looks = {}, text = null, tab = "now", pending = null, sel = [], focus = null, web = false, full = false, map = null, kind = null, wish = null, spots = null, cams = {}, steps = [], step = -1, stepsOf = "", back = null;

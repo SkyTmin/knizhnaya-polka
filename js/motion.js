@@ -41,7 +41,8 @@ export function slide(tabs, view, was, map) {
   const b = tabs.querySelector("[aria-pressed=true]"); if (calm.matches || !was || !b || was.key === b.dataset.tab) return;
   const dx = was.x - b.offsetLeft;
   b.querySelector("i").animate([{ transform: `translateX(${dx}px) scaleX(${was.w / b.offsetWidth})` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(.3,.9,.3,1)" });
-  view.animate([{ opacity: 0, transform: map ? "none" : `translateX(${dx < 0 ? 26 : -26}px)` }, { opacity: 1, transform: "none" }], { duration: 220, easing: "ease-out" }); // карту не сдвигаем: она меряет себя по экрану
+  // двигаем новое содержимое, а не саму рамку: у неё после анимации браузер иногда переставал замечать касания
+  for (const e of view.children) e.animate([{ opacity: 0, transform: map ? "none" : `translateX(${dx < 0 ? 26 : -26}px)` }, { opacity: 1, transform: "none" }], { duration: 220, easing: "ease-out" }); // карту не сдвигаем: она меряет себя по экрану
 }
 
 /* ---------- Карточка: потянул вниз от самого верха, она идёт за пальцем ---------- */

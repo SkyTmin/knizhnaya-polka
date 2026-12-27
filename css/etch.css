@@ -1,0 +1,93 @@
+/* «Униженные и оскорблённые»: журнал 1861 года. Серая газетная бумага, тушь, жёлтый свет окон, сургуч. Краски меняются вместе с местом (data-mood). */
+@font-face{font-family:"Gazette";font-weight:500 900;font-display:swap;src:url(../fonts/display-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Gazette";font-weight:500 900;font-display:swap;src:url(../fonts/display-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+
+/* обложка на полке: шапка журнала, под ней дом в дождь */
+.vol.etch{background:#7c8b8f}
+.vol.etch .t{background:#eef0ec;color:#1b2530;padding:10px 7px 8px;border-bottom:3px double #1b2530;box-shadow:inset 0 0 0 3px #eef0ec,inset 0 0 0 4px #1b2530}
+.vol.etch .t b{font:800 clamp(18px,5.6vw,30px)/.98 "Gazette",Georgia,serif;letter-spacing:-.01em;hyphens:none;white-space:normal}
+.vol.etch .t span{display:block;margin-top:5px;padding-top:4px;border-top:1px solid #1b2530;font-size:clamp(11.5px,3.1vw,13.5px)}
+.vol.etch .p{background:#1b2530}.vol.etch .p i{background:#e3b528}
+@media(min-width:640px){.vol.etch .t b{font-size:clamp(17px,2.75vw,30px)}.vol.etch .t span{font-size:13px}}
+
+[data-book=unizhennye]{--serif:"Gazette",Georgia,serif;--yellow:#e3b528;--paper:#f7f5ee;--type:#1b2530;--sheet:#e4e2d6;--plate:light-dark(#d5d3c5,#c9c6b6);--wallc:light-dark(#b9b196,#4a4c48);--wallk:light-dark(#1b2530,#f0ede0);
+--bg:light-dark(#eef0ec,#12181d);--ink:light-dark(#1b2530,#e9ece8);--dim:light-dark(#505c64,#aab6ba);--panel:light-dark(#dfe3de,#1e272e);--line:light-dark(#a9b3b2,#43525c);--green:light-dark(#22303a,#090d10);--pink:light-dark(#a03826,#ff9d88);--pinkbg:#a03826;
+--kin:light-dark(#2b6540,#86cf9d);--love:light-dark(#b3244f,#ff8fae);--care:light-dark(#00696b,#6fd3cf);--friend:light-dark(#2a5f95,#8dc3f2);--power:light-dark(#6d4390,#cda6ee);--plan:light-dark(#7a5a00,#edc552);--foe:light-dark(#a8402e,#ff9c84)}
+[data-book=unizhennye][data-mood=rain]{--bg:light-dark(#e6ebec,#10181e);--panel:light-dark(#d3dbdd,#1b2830);--line:light-dark(#9babaf,#3f5562);--green:light-dark(#2c4552,#081016)}
+[data-book=unizhennye][data-mood=lamp]{--bg:light-dark(#f3f1e6,#17171a);--panel:light-dark(#e6e2cf,#26262a);--line:light-dark(#b9b397,#53524f);--green:light-dark(#3a3a35,#0c0c0e)}
+[data-book=unizhennye][data-mood=land]{--bg:light-dark(#eef2e4,#121a14);--panel:light-dark(#dbe4c8,#1e2a20);--line:light-dark(#a5b58a,#475c49);--green:light-dark(#3a4f32,#0a100b)}
+[data-book=unizhennye][data-mood=hall]{--bg:light-dark(#edf2ee,#111a19);--panel:light-dark(#d6e2db,#1c2927);--line:light-dark(#9cb3a8,#425a54);--green:light-dark(#2f4a43,#081010)}
+[data-book=unizhennye][data-mood=wine]{--bg:light-dark(#f5eeeb,#1d1314);--panel:light-dark(#ecdad4,#302021);--line:light-dark(#c4a298,#66464a);--green:light-dark(#5a2a28,#10090a)}
+#book[data-book=unizhennye]{min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){#book[data-book=unizhennye],[data-book=unizhennye] :is(.bar,.top){transition:background-color .9s}}
+[data-book=unizhennye] :is(h2,h3,dt,.place b,.chap summary){font-family:var(--serif)}
+/* волосные линии у этой гарнитуры очень тонкие: на экране подкрепляем их обводкой */
+[data-book=unizhennye] :is(h1,h2,h3,dt,.place b,.pc b,.wnd b,.tablet,.addr,.spots b,.chap summary),.vol.etch .t b{-webkit-text-stroke:.35px currentColor}
+[data-book=unizhennye] h2{font-size:34px;font-weight:800;letter-spacing:-.01em;line-height:1;padding-bottom:8px;border-bottom:3px double var(--ink)}[data-book=unizhennye] h3{font-size:23px;font-weight:700;line-height:1.08}
+[data-book=unizhennye] .top h1{font:700 21px/1.05 var(--serif)}[data-book=unizhennye] .lead{font-size:19.5px}[data-book=unizhennye] section>h2+.dim{margin-top:10px!important}
+[data-book=unizhennye] #tabs button{font-size:clamp(13px,3.8vw,16px);flex:0 1 auto;min-width:0;padding-inline:clamp(3px,1.7vw,18px)}
+[data-book=unizhennye] :is(.go,.ghost,.fit,.seg,.seg button,.find input,#who,#show,#pageform input,dl div,.acts button,.notes textarea,.mine,.kin){border-radius:3px}[data-book=unizhennye] #pageform #total{background:#d9dedb}[data-book=unizhennye] :is(#minus,#plus,#show,.seg [aria-pressed=true],#msg button){color:#1b2530}
+[data-book=unizhennye] .seg.two{margin:14px 0 0;max-width:320px}
+
+/* сцена: подпись как заголовок в журнале, люди вырезаны из листа */
+[data-book=unizhennye] .stage{background:#7f8a8c;min-height:420px}
+[data-book=unizhennye] .stage .place{z-index:1;margin:0;align-self:stretch;border-radius:0;padding:9px 16px 10px;background:var(--paper);color:var(--type);font-size:14.5px;border-bottom:4px double var(--type)}
+[data-book=unizhennye] .place b{font-size:26px;font-weight:800;line-height:1;margin-bottom:3px}
+[data-book=unizhennye] .stage .bg{top:58px;height:calc(100% - 58px)}[data-book=unizhennye] .stage[style] .bg{top:0;height:100%}
+[data-book=unizhennye] .fig svg{filter:none}[data-book=unizhennye] .fig span{border-radius:0;background:var(--paper);color:var(--type);box-shadow:0 0 0 1.5px var(--type);font-weight:600;padding:2px 3px 3px;letter-spacing:-.02em;max-width:88px}[data-book=unizhennye] :is(.fig.few,.fig.many) span{max-width:none}
+[data-book=unizhennye] .crowd{padding-top:180px;row-gap:12px}
+.wet,.moth,.seed,.ring3,.spark3{position:absolute;pointer-events:none}
+.wet{width:1.8px;height:30px;background:#f4f6f3;opacity:.75;animation:wet 1s linear infinite}@keyframes wet{to{transform:translate(-46px,640px)}}
+.moth{width:5px;height:4px;border-radius:50%;background:#fff3bf;animation:moth 8s ease-in-out infinite}@keyframes moth{0%,to{opacity:0;transform:none}20%{opacity:1;transform:translate(26px,-22px)}45%{transform:translate(-18px,-40px)}70%{opacity:1;transform:translate(34px,-12px)}}
+.seed{width:5px;height:5px;border-radius:50%;background:#fff;opacity:.9;animation:seed 10s linear infinite}@keyframes seed{0%{opacity:0}20%{opacity:.9}to{opacity:0;transform:translate(110px,-60px)}}
+.ring3 b{position:absolute;left:-44px;top:-15px;width:88px;height:30px;border:2.4px solid #fbfaf5;border-radius:50%;opacity:0;animation:ring3 1.3s ease-out}.ring3 b:nth-child(2){animation-delay:.18s}.ring3 b:nth-child(3){animation-delay:.36s}@keyframes ring3{0%{transform:scale(.1);opacity:1}to{transform:scale(1);opacity:0}}
+.spark3{width:120px;margin:-60px 0 0 -60px;animation:spark3 1.5s ease-out forwards}@keyframes spark3{0%{transform:scale(.2);opacity:0}25%{transform:scale(1);opacity:1}to{transform:scale(1.15) rotate(8deg);opacity:0}}
+
+/* люди: столбцы журнала */
+[data-book=unizhennye] .group h3{border-bottom:1px solid var(--ink);padding-bottom:5px}
+[data-book=unizhennye] .cards{gap:14px 26px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+[data-book=unizhennye] .pc{overflow:visible;border-radius:0;background:none;display:grid;grid-template-columns:92px 1fr;align-items:center;gap:14px}
+[data-book=unizhennye] .pc .pic{width:92px;height:106px;background:var(--plate);box-shadow:inset 0 -5px 0 var(--c);overflow:hidden}[data-book=unizhennye] .pc .pic svg{width:86px;margin:2px auto 0}
+[data-book=unizhennye] .pc .tx{padding:0;font-size:16px;line-height:1.32}[data-book=unizhennye] .pc b{font:700 21px/1.04 var(--serif);margin-bottom:4px}
+[data-book=unizhennye] .ava{background:var(--plate)!important}[data-book=unizhennye] .ask li{border-radius:0;background:none;color:var(--ink);font-weight:500;padding:4px 0 4px 14px;border-left:3px solid var(--pink);flex:1 1 260px}
+[data-book=unizhennye] :is(.log li,.trail li:not(.here))::before{background:var(--yellow)}
+#card[data-book=unizhennye]{border-radius:0}#card[data-book=unizhennye] .hero{background:var(--plate);color:#1b2530;border-bottom:4px double #1b2530}#card[data-book=unizhennye] .hero h2{border:0;padding:0;font-weight:800;font-size:29px}#card[data-book=unizhennye] .x{background:#1b2530;color:#f7f5ee}
+
+/* кто кому кто */
+[data-book=unizhennye] .map{--field:light-dark(color-mix(in oklab,var(--bg),#fff 45%),color-mix(in oklab,var(--bg),#000 25%));--line2:var(--ink)}
+[data-book=unizhennye] .mn .disc{fill:#d5d3c5}[data-book=unizhennye] .mn .ring{stroke-width:2}[data-book=unizhennye] .bead{fill:none;stroke:var(--field);stroke-width:4}[data-book=unizhennye] .mn.sel .ring{stroke-width:6}
+[data-book=unizhennye] .mn text.sign{font:500 17px "Golos Text",sans-serif;text-anchor:middle;fill:var(--ink);paint-order:stroke;stroke:var(--field);stroke-width:5px;stroke-linejoin:round}[data-book=unizhennye] .mn .sign .nm{font:700 17.5px "Golos Text",sans-serif;letter-spacing:-.02em}
+[data-book=unizhennye] .bond{stroke-width:3.4;stroke-dasharray:none}[data-book=unizhennye] .bond.kin{stroke-width:4}[data-book=unizhennye] .bond.foe{stroke-dasharray:11 7}[data-book=unizhennye] .bond.power{stroke-dasharray:18 5 3 5}[data-book=unizhennye] .bond.plan{stroke-dasharray:1 7;stroke-width:4.2}[data-book=unizhennye] .bond.friend{stroke-width:2.4}
+[data-book=unizhennye] :is(.bond,.tie,.glow).care{stroke:var(--care)}
+[data-book=unizhennye] :is(.ray,.pin).care{--k:var(--care);--ray:light-dark(#a9d8d3,#175c59)}[data-book=unizhennye] .mbtn [data-cam=fit]{background:var(--yellow);color:#1b2530}
+
+/* дом из глав */
+.facade{position:relative;max-width:560px;margin:18px auto 0;background:var(--wallc);color:var(--wallk);border:3px solid #1b2530;border-width:0 3px 3px}
+.facade .roof{display:block;width:calc(100% + 30px);margin:0 -15px;height:92px}.facade .street{display:block;width:calc(100% + 6px);margin:6px -3px -3px}
+.attic{position:absolute;left:0;right:0;top:20px;display:flex;justify-content:center}.attic .wnd{width:58px;padding:0}.attic .wnd>svg{border:3px solid #1b2530;border-radius:50% 50% 0 0;background:#cbc4ab}.attic+.sheet{margin-top:12px}
+.floor{border-top:3px solid #1b2530;padding:0 8px 10px;background:repeating-linear-gradient(0deg,#0000 0 21px,#1b253018 21px 22.5px)}.tablet{display:table;margin:-3px auto 8px;padding:4px 16px 6px;background:var(--paper);color:var(--type);border:2px solid #1b2530;font:800 19px/1 var(--serif)}
+.tier{display:grid;grid-template-columns:repeat(var(--n),minmax(0,64px));justify-content:space-evenly;gap:4px;padding:5px 0}
+.wnd{position:relative;display:flex;flex-direction:column;align-items:center;min-height:44px;padding:2px 0 0;color:inherit}.wnd>svg{width:min(100%,60px);display:block;overflow:visible}.wnd b{font:700 16px/1.1 var(--serif);margin-top:1px}.wnd>i{position:absolute;right:1px;top:-3px;width:15px;height:15px;border-radius:50%;background:#a03826;border:2.5px solid var(--paper)}
+.wnd.open b{background:#1b2530;color:#ffd75e;padding:1px 9px 2px}
+@media(prefers-reduced-motion:no-preference){.wnd.now>svg{animation:litwin 3.6s ease-in-out infinite}}@keyframes litwin{50%{filter:brightness(1.12)}}
+.sheet{margin:6px 0 10px;padding:14px 14px 12px;background:var(--paper);color:var(--type);border:2px solid #1b2530;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px #1b2530;font-size:16.5px;line-height:1.42}.sheet .dim{color:#505c64;margin-top:3px}.sheet .tag,.riddle .tag,.letter .tag{color:#a03826}
+.sheet ol{list-style:none;margin:10px 0 0;padding:0}.sheet li{padding:6px 0;border-top:1px solid #1b253040}.sheet small{display:block;font-size:14px;color:#505c64}
+.folk{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:10px 4px;margin-top:10px}.folk button{max-width:110px;width:100%;padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;font-weight:600;font-size:13.5px;line-height:1.12;overflow-wrap:break-word}.folk svg{width:66px;height:72px;display:block}.folk small{display:block;font-weight:400;font-size:12.5px;color:#505c64;margin-top:2px;line-height:1.15}
+
+/* город */
+.city{margin-top:14px;height:min(56vh,430px);overflow:auto;border:3px solid #1b2530;background:var(--sheet);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.city svg{display:block}
+.city text{font:600 8.5px "Golos Text",sans-serif;fill:#1b2530;paint-order:stroke;stroke:#e2e0d2;stroke-width:2.4px;stroke-linejoin:round}.city text.water{stroke:#8fa8ae;font-size:9.5px}
+.flag{cursor:pointer}.flag circle+circle{fill:#1b2530;stroke:#fbfaf5;stroke-width:1.4}.city .flag text{fill:#fbfaf5;stroke:none;font-weight:700}.flag.on circle+circle{fill:#a03826}
+.credit{font-size:13px!important;margin-top:4px}.credit a{color:inherit}
+.spots{list-style:none;margin:8px 0 0;padding:0;max-width:760px}.spots li{border-top:1px solid var(--line)}.spots li>*{display:flex;gap:12px;width:100%;min-height:56px;padding:9px 0;text-align:left;line-height:1.35}.spots i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 14px/28px "Golos Text",sans-serif;text-align:center}.spots div i{width:10px;height:10px;margin:8px 9px 0}.spots .on i{background:var(--pinkbg);color:#fff}.spots b{display:block;font:700 19px/1.12 var(--serif)}
+
+/* тайны и письма */
+.riddle{max-width:760px;margin-top:14px;padding:16px 16px 14px;background:var(--paper);color:var(--type);border-left:7px solid #a03826}.riddle.out{border-left-color:#7f8a8c}
+.riddle h4{margin:14px 0 0;font:600 14px/1.2 "Golos Text",sans-serif;color:#505c64}.riddle h4+.folk{margin-top:6px}.riddle .how{margin-top:6px}
+.folk.dark{background:#1b2530;margin-inline:-16px -16px;padding:10px 16px 12px;color:#f7f5ee}.riddle .folk.dark{margin-inline:-16px}.folk.dark:last-child{margin-bottom:-14px}.folk.dark svg{opacity:.5}.folk.dark small{color:#c3ccd0}
+.mail{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
+.letter{position:relative;padding:14px 16px 16px;background:var(--paper) linear-gradient(135deg,#0000 calc(100% - 20px),#a03826 0);color:var(--type);border:2px solid #1b2530;line-height:1.4}
+.stamp{display:flex;align-items:center;gap:8px;margin-bottom:8px}.stamp button,.nobody{width:52px;height:52px;padding:0;border-radius:50%;overflow:hidden;background:#d5d3c5;border:2px solid #1b2530;flex:none}.stamp button svg{width:52px;height:60px;display:block;margin:-2px 0 0 -2px}.stamp>svg{width:40px;flex:none}.nobody{display:grid;place-items:center;font:800 26px/1 var(--serif)}
+.addr{display:flex;flex-wrap:wrap;gap:0 8px;font:700 19px/1.15 var(--serif);margin-bottom:5px}.addr b+b::before{content:"→ ";font-weight:500}
+@media(max-width:359px){.floor{padding-inline:4px}.wnd b{font-size:14px}.folk{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}}
+@media(min-width:900px){[data-book=unizhennye] .stage{min-height:min(74vh,680px)}}

@@ -144,7 +144,7 @@ const views = {
     const fresh = ev.filter(e => isNew(e, pos)), show = fresh.length > 3 ? fresh.slice(-8) : ev.slice(-3), q = book.questions.filter(x => x.at <= pos && x.to > pos);
     return `<div class="stage">${backdrop(sc.bg)}<div class="place"><b>${esc(sc.place)}</b>${esc(sc.time)}</div><div class="air" data-air="${esc(sc.bg)}"></div>
       <div class="crowd">${who.map(p => `<button class="fig${who.length < 4 ? " few" : who.length > 8 ? " many" : ""}" data-who="${p.id}">${pic(p, pos)}<span>${esc(shortOf(p, pos))}</span></button>`).join("")}</div></div>
-      <section><p class="lead">${esc(sc.text)}</p>${who.length ? '<p class="dim">Нажми на героя, чтобы вспомнить, кто это.</p>' : ""}${ev.length > 1 && !s.done ? `<button class="ghost" id="recall">Напомнить, что было</button>` : ""}${s.done ? `<a class="tolook" href="#metro=${esc(book.id)}">Город этой книги на карте метро</a>` : ""}${gift(pos)}</section>
+      <section><p class="lead">${esc(sc.text)}</p>${who.length ? '<p class="dim">Нажми на героя, чтобы вспомнить, кто это.</p>' : ""}${ev.length > 1 && !s.done ? `<button class="ghost" id="recall">Напомнить, что было</button>` : ""}${s.done ? `<a class="tolook" href="#metro=${esc(book.id)}">Древо этой книги на карте метро</a>` : ""}${gift(pos)}</section>
       ${own()?.extra?.(ctx(pos)) || ""}
       ${show.length ? `<section><h2>${fresh.length ? "Что нового" : "Что было только что"}</h2>${log(show, pos)}</section>` : ""}
       ${q.length ? `<section><h2>Пока непонятно</h2><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul></section>` : ""}

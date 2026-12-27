@@ -11,6 +11,7 @@ import { mount } from "./map.js";
 import * as phone from "./phone.js";
 import * as motion from "./motion.js";
 import { setup } from "./hall.js";
+import { setup as underground } from "./metro.js";
 import { stage, icon, label, KINDS, useKinds } from "./links.js";
 
 const $ = id => document.getElementById(id);
@@ -50,7 +51,7 @@ const store = {
       if (!db || !user) return;
       this.uid = await user.id(); this.db = db;
       if (!this.uid) return;
-      for (const b of [...catalog, { id: "wall" }]) { // wall: порядок и подписи на стене любимых
+      for (const b of [...catalog, { id: "wall" }, { id: "metro" }]) { // wall: порядок и подписи на стене любимых, metro: где читатель уже ездил
         const snap = await db.doc(`data/users/${this.uid}/${b.id}`).get();
         if (snap.metadata?.fromCache && !snap.exists) return;
         const far = snap.exists ? snap.data() : null, near = this.all[b.id];
@@ -143,7 +144,7 @@ const views = {
     const fresh = ev.filter(e => isNew(e, pos)), show = fresh.length > 3 ? fresh.slice(-8) : ev.slice(-3), q = book.questions.filter(x => x.at <= pos && x.to > pos);
     return `<div class="stage">${backdrop(sc.bg)}<div class="place"><b>${esc(sc.place)}</b>${esc(sc.time)}</div><div class="air" data-air="${esc(sc.bg)}"></div>
       <div class="crowd">${who.map(p => `<button class="fig${who.length < 4 ? " few" : who.length > 8 ? " many" : ""}" data-who="${p.id}">${pic(p, pos)}<span>${esc(shortOf(p, pos))}</span></button>`).join("")}</div></div>
-      <section><p class="lead">${esc(sc.text)}</p>${who.length ? '<p class="dim">Нажми на героя, чтобы вспомнить, кто это.</p>' : ""}${ev.length > 1 && !s.done ? `<button class="ghost" id="recall">Напомнить, что было</button>` : ""}${gift(pos)}</section>
+      <section><p class="lead">${esc(sc.text)}</p>${who.length ? '<p class="dim">Нажми на героя, чтобы вспомнить, кто это.</p>' : ""}${ev.length > 1 && !s.done ? `<button class="ghost" id="recall">Напомнить, что было</button>` : ""}${s.done ? `<a class="tolook" href="#metro=${esc(book.id)}">Город этой книги на карте метро</a>` : ""}${gift(pos)}</section>
       ${own()?.extra?.(ctx(pos)) || ""}
       ${show.length ? `<section><h2>${fresh.length ? "Что нового" : "Что было только что"}</h2>${log(show, pos)}</section>` : ""}
       ${q.length ? `<section><h2>Пока непонятно</h2><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul></section>` : ""}
@@ -413,6 +414,15 @@ function dossier(p, pos) {
 }
 let guest = null; // герой, к которому идём со стены
 const hall = setup({ $, esc, plural, store, shelf: () => catalog, open: fetchBook, as, known, tint, face, nameOf, shortOf, pic, role: (p, pos) => last(p.names, pos).role, dossier, groups: () => book.groups.map(g => ({ has: p => groupOf(p) === g.id })), visit: (id, who) => { guest = { id, who }; location.hash = id; } });
+// Схема «кто кому кто» для карты-метро: те же места, линии и подписи, что в самой книге на странице читателя
+function plot(pos) {
+  useKinds(book.kinds); const all = known(pos), ties = pairs(pos), grown = own()?.grove, who = new Map(all.map(p => [p.id, { name: nameOf(p, pos), short: shortOf(p, pos).replaceAll("\u00ad", ""), role: last(p.names, pos).role, tint: tint(p) }]));
+  const B = book, G = grown && own().grove(all.map(p => p.id), ties, { name: id => who.get(id).short, face: () => "", fresh: () => false }), L = !grown && book.tree && treeOf(pos);
+  return { pos, who, ties, early: (a, b) => B.ties.find(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))?.at ?? 1, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])), short: book.short, by: (G || L)?.by || new Map(), bounds: (G || L)?.bounds, tag: G?.tag, blood: L?.blood || [],
+    html: G ? G.html : L ? drawTree(L, { face: () => "", words: id => words(id, pos).map(esc), name: id => esc(nameOf(person(id), pos)), tint: id => tint(person(id)), isNew: () => false, dead: id => person(id).dead <= pos }) : "" };
+}
+const metro = underground({ $, esc, plural, store, load, shelf: () => catalog, open: fetchBook, visit: (id, who) => { guest = { id, who }; location.hash = id; }, pic: (k, t) => svg(t.face(k.split("/")[1]), esc(t.who.get(k.split("/")[1]).name)),
+  city: B => { try { return { ...as(B, plot), face: id => as(B, pos => face(person(id), pos)) }; } finally { useKinds(book?.kinds); } } });
 function openCard(id) {
   hall.commit();
   const pos = place(), p = book.people.find(x => x.id === id), n = last(p.names, pos), facts = p.facts.filter(f => f.at <= pos), want = last(p.want, pos)?.text;
@@ -549,7 +559,7 @@ function air() {
 const reader = () => { try { return localStorage.getItem("reader") || ""; } catch { return ""; } };
 function unwrap(name) {
   const to = catalog.find(b => b.id === "sto-let"); try { localStorage.setItem("reader", name); } catch { /* имя просто не запомнится */ }
-  $("wait").hidden = $("shelf").hidden = $("book").hidden = $("hall").hidden = true; $("gift").hidden = false; $("gift").className = "";
+  $("wait").hidden = $("shelf").hidden = $("book").hidden = $("hall").hidden = $("metro").hidden = true; $("gift").hidden = false; $("gift").className = "";
   $("gift").innerHTML = `<div class="air"></div><h1>${esc(name)}, это тебе</h1><button id="unwrap" aria-label="Открыть подарок"><span class="inside">${backdrop(to.cover, "bg", to.fit || "YMax")}<b>${esc(to.title)}</b></span><span class="paper l"></span><span class="paper r"></span><span class="tape"></span><svg class="bow" viewBox="-70 -46 140 100" aria-hidden="true"><path d="M0 0C-20 -50 -74 -44 -62 -8C-54 20 -20 14 0 0ZM0 0C20 -50 74 -44 62 -8C54 20 20 14 0 0Z" fill="#cf2a63"/><path d="M0 0L-34 48L-16 44L-8 54L4 6ZM0 0L34 48L16 44L8 54L-4 6Z" fill="#a81d4d"/><circle r="13" fill="#ff7f9d"/></svg></button><p id="hint">Нажми на подарок</p><div id="after" hidden><p>Теперь у твоей книги есть семейное древо, сундук с находками и портреты всех, кто уже встретился на страницах. Дальше твоей страницы сайт не заглядывает.</p><a class="go" href="#${esc(to.id)}">Открыть книгу</a></div>`;
   $("unwrap").onclick = () => { if ($("gift").className) return; $("gift").className = "open"; $("hint").hidden = true; const box = $("gift").querySelector(".air"); if (!calm.matches) for (let i = 0; i < 26; i++) setTimeout(() => butterfly(box, 50, 50, true), i * 60); setTimeout(() => { $("after").hidden = false; if (!calm.matches) for (let i = 0; i < 4; i++) butterfly(box, 8 + Math.random() * 80, 8 + Math.random() * 70); }, calm.matches ? 0 : 900); };
 }
@@ -559,11 +569,12 @@ function drawShelf() {
   const cells = [...books, `<div class="slot"><p class="free">Здесь встанет следующая книга</p>${THINGS[1]()}</div>`]; let k = 2;
   while (cells.length < (n === 2 ? 6 : 8) || cells.length % n) { cells.push(`<div class="slot">${THINGS[k++ % THINGS.length]()}</div>`); }
   let html = ""; for (let i = 0; i < cells.length; i += n) html += `<div class="row" style="--n:${n}">${cells.slice(i, i + n).join("")}</div><div class="plank"></div>`;
+  $("under").innerHTML = catalog.map((b, i) => { const s = store.get(b.id); return `<i style="--c:${esc(b.spine)}"${s ? s.done ? ' class="done"' : ' class="part"' : ""}></i>`; }).join("");
   $("rows").innerHTML = html; $("intro").hidden = catalog.some(b => store.get(b.id)); const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
 }
 async function route() {
   let id = location.hash.slice(1); try { id = decodeURIComponent(id); } catch { /* оставляем как есть */ }
-  $("gift").hidden = $("hall").hidden = true; hall.leave();
+  $("gift").hidden = $("hall").hidden = true; hall.leave(); metro.leave(); $("metro").hidden = true;
   if (id.startsWith("dlya=") && id.length > 5) { if ($("card").open) $("card").close(); return unwrap(id.slice(5).replaceAll("+", " ").trim().slice(0, 30)); }
   if (id.startsWith("moi=")) { // полку открыли с иконки, в адресе приехали страницы
     if ($("card").open) return; const l = phone.luggage(id.slice(4), store.all);
@@ -573,6 +584,7 @@ async function route() {
   const b = catalog.find(x => x.id === id);
   if ($("card").open) $("card").close();
   if ("#" + id === hall.HASH) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("hall").hidden = false; scrollTo(0, 0); return hall.show(); }
+  if (/^metro(=|$)/.test(id)) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("metro").hidden = false; return metro.show(id.slice(6)); }
   if (!b) { $("wait").hidden = true; $("book").hidden = true; $("shelf").hidden = false; delete $("card").dataset.book; drawShelf(); return; }
   if (book?.id !== id) {
     $("shelf").hidden = true; $("wait").hidden = false; $("wait").textContent = "Открываю книгу…";

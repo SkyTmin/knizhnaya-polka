@@ -60,12 +60,15 @@ export function mount(svg, o) { // o: bounds() размеры рисунка, in
   on(window, "pointerup", up); on(window, "pointercancel", up);
   on(svg, "wheel", e => { e.preventDefault(); still(); touched = true; v = about(...local(e), v.k * Math.exp(-e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .01 : .0018))); show(); }, { passive: false });
   for (const t of ["touchmove", "gesturestart"]) on(svg, t, e => e.preventDefault(), { passive: false });
-  on(svg, "keydown", e => { const g = e.target.closest?.("[data-id]"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); o.onTap(g.dataset.id); } });
+  on(svg, "keydown", e => { const g = e.target.closest?.("[data-id]"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); o.onTap(g.dataset.id, true); } });
   const watch = new ResizeObserver(() => { if (!touched) { v = home(); show(); } }); watch.observe(svg);
   v ||= home(); show();
   return {
     zoom: f => { touched = true; const r = free(); glide(about(r.w / 2, r.top + r.h / 2, v.k * f), 220); },
     whole: () => { touched = true; glide(whole()); },
+    look(x, y, k, ms) { touched = true; const to = centre(x, y, lim(k)); if (ms) glide(to, ms); else { v = to; show(); } }, // навести на точку: ms без него сразу
+    centre: () => { const f = free(); return { x: (f.w / 2 - v.x) / v.k, y: (f.top + f.h / 2 - v.y) / v.k }; },
+    box(b, max = 1.1, ms = 620) { touched = true; const f = free(); glide(centre(b.x + b.w / 2, b.y + b.h / 2, Math.min(f.w / b.w, f.h / b.h, max)), ms); }, // показать целиком кусок рисунка
     frame(l, low = .4, pad = 60) { // показать героя вместе с соседями; первый в списке остаётся на экране в любом случае
       const f = free(), xs = l.map(p => p.x), ys = l.map(p => p.y), x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad + 6, y1 = Math.max(...ys) + pad + 32, k = clamp(Math.min(f.w / (x1 - x0), f.h / (y1 - y0)), low, 1.1);
       const mid = (a, b, c, room) => { const s = Math.max(0, room / 2 / k - 70); return (b - a) * k <= room ? (a + b) / 2 : clamp((a + b) / 2, c - s, c + s); };

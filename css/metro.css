@@ -1,10 +1,9 @@
-/* Карта-метро: древа всех книг на спокойном фоне, каждое на листе своего цвета. Цвета берутся из книги (data-book). */
-#metro{position:fixed;inset:0;z-index:15;overflow:hidden;--ground:light-dark(#e4e7ea,#0b0f14);--navy:light-dark(#14305c,#dfe9f7);--enamel:light-dark(#ffffff,#13212f);color:var(--navy);background:var(--ground)}
+/* Карта-метро: древа всех книг на одном общем фоне. Цвета линий и подписей берутся из книги (data-book). */
+#metro{position:fixed;inset:0;z-index:15;overflow:hidden;--ground:light-dark(#f3f5f7,#0b0f14);--navy:light-dark(#14305c,#dfe9f7);--enamel:light-dark(#ffffff,#13212f);color:var(--navy);background:var(--ground)}
 #metro .sea{position:absolute;inset:0}#metro .board{font-family:"Golos Text",sans-serif}#metro .board text{text-rendering:geometricPrecision}
-#metro .page{fill:var(--field)}#metro .shut .page{fill:none;stroke:light-dark(#8a9299,#5d6871);stroke-width:5;stroke-dasharray:4 17;stroke-linecap:round}
+#metro [data-book],#metro .map{--field:var(--ground)}/* фон один на всех: и под линиями, и вокруг подписей */
 
 /* пути */
-#metro .ferry path{fill:none;stroke:#e79a00;stroke-width:7;stroke-dasharray:1 19;stroke-linecap:round;opacity:.75}#metro .jump{fill:none;stroke:#e79a00;stroke-width:9;stroke-dasharray:1 17;stroke-linecap:round;pointer-events:none}
 #metro .rails path{fill:none;stroke-linecap:round;stroke-linejoin:round}#metro .bed{stroke:var(--ground);stroke-width:40}#metro .rail{stroke-width:24}#metro .boat{stroke:light-dark(#7d8790,#7d8a94);stroke-width:12;stroke-dasharray:36 26}
 #metro .hub{cursor:pointer}#metro .hub:focus{outline:none}#metro .dot{fill:light-dark(#fff,#13212f);stroke-width:22}#metro .hub:focus-visible .dot{stroke:#ffb400!important}#metro .hub .yr{font:800 calc(var(--ts)*.7px) "Golos Text",sans-serif;fill:light-dark(#14305c,#dfe9f7);stroke:var(--ground);stroke-width:12px;paint-order:stroke;letter-spacing:.01em}
 #metro .cap .name{font:400 calc(var(--ts)*1px)/1 var(--serif,"Yeseva One"),Georgia,serif;fill:var(--ink);stroke:none;text-anchor:middle}#metro .cap[data-book=slaboe] .name{font-family:"Great Vibes","Yeseva One",cursive;font-size:calc(var(--ts)*1.25px)}#metro .cap[data-book=unizhennye] .name{font-weight:800}#metro .cap.shut .name,#metro .soon{fill:light-dark(#4b555d,#a9b4bd)}#metro .cap[data-book].shut .name{font:700 calc(var(--ts)*1px)/1 "Golos Text",sans-serif}

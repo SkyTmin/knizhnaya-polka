@@ -82,12 +82,12 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
       wires = wires.includes('<g class="threads">') ? wires.replace('<g class="threads">', `${lines.join("")}<g class="threads">`) : wires + lines.join("");
     }
     if (!wires.includes('class="threads"')) wires += '<g class="threads"></g>';
-    const BAND = /<rect class="band"[^>]*>|<g class="specks">.*?<\/g>/gs, bands = (wires.match(BAND) || []).join(""); wires = wires.replace(BAND, ""); // полосы поколений, как в книге, кладём прямо на лист
+    const BAND = /<rect class="band"[^>]*>|<g class="specks">.*?<\/g>/gs; wires = wires.replace(BAND, ""); // полосы и крапинки остаются в книге: на карте у всех древ общий фон
     // линии между ними в древе нет: при выборе героя её рисуют дугой
     const thin = (x, y) => !edge.has(key2(x, y)) && !edge.has("b:" + key2(x, y)) && ![[x, y], [y, x]].some(([p, c]) => C.blood?.some(l => l.id === c && (l.a === p || l.b === p)) && edge.has("f:" + c));
     const deg = k => C.ties.filter(t => t.a === k || t.b === k).length, core = [...by.keys()].sort((p, q) => deg(q) - deg(p))[0];
     const twos = [...C.ties.reduce((m, t) => m.has(key2(t.a, t.b)) ? m : m.set(key2(t.a, t.b), t), new Map()).values()]; // для счёта: каждая пара героев один раз, даже если они и родня, и друзья
-    return { ...C, twos, id, by, wires, bands, nodes, bounds, tie, word, thin, core, tie2: (x, y) => tie(x, y), mates: k => C.ties.filter(t => (t.a === k || t.b === k) && by.has(t.a) && by.has(t.b)).map(t => t.a === k ? t.b : t.a), tagOf: (k, hub) => C.tag && !by.get(k).out && !by.get(hub)?.out ? C.tag(k, hub || null) : null, base: says };
+    return { ...C, twos, id, by, wires, nodes, bounds, tie, word, thin, core, tie2: (x, y) => tie(x, y), mates: k => C.ties.filter(t => (t.a === k || t.b === k) && by.has(t.a) && by.has(t.b)).map(t => t.a === k ? t.b : t.a), tagOf: (k, hub) => C.tag && !by.get(k).out && !by.get(hub)?.out ? C.tag(k, hub || null) : null, base: says };
   }
 
   /* ---------- Мир: листы по порядку лет, ряды змейкой, ширина подбирается под экран ---------- */
@@ -137,11 +137,10 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
   const known = () => world.cities.filter(c => c.t), sum = f => known().reduce((n, c) => n + f(c), 0), leaves = c => Math.max(0, c.state === "done" ? c.page.total - c.t.lead - c.t.tail : c.page.page - c.t.lead); // страницы самой книги, без обложки и примечаний
   function paint() {
     const W = world;
-    const link = l => bow(W.spot(l.a), W.spot(l.b), .1), swap = new Set(W.links.flatMap(l => [l.a, l.b]));
+    const swap = new Set(W.links.flatMap(l => [l.a, l.b]));
     const hub = c => { const col = data.lines[c.author]?.color || "#d3202c", [x, y] = c.hub, shut = c.state === "shut"; return `<g class="hub${shut ? " shut" : ""}" data-id="@${c.id}" tabindex="0" role="button" aria-label="Книга «${esc(c.name.join(" "))}»" transform="translate(${n1(x)} ${n1(y)})"><circle r="${HUB}" class="dot" style="stroke:${shut ? "#8a9299" : col}"/><circle r="100" fill="transparent"/><text class="yr" x="${HUB + 24}" y="-22">${c.year}</text></g>`; };
-    root.querySelector(".cam").innerHTML = `<g class="ferry">${W.links.map(l => `<path d="${link(l)}"/>`).join("")}</g>      ${W.cities.map(c => `<g data-book="${c.id}" class="land ${c.state}" data-city="${c.id}"><g class="map" transform="translate(${n1(c.x)} ${n1(c.y)})"><rect class="page" width="${n1(c.w)}" height="${n1(c.h)}" rx="26"/>${c.t?.bands ? `<clipPath id="pg-${c.id}"><rect width="${n1(c.w)}" height="${n1(c.h)}" rx="26"/></clipPath><g clip-path="url(#pg-${c.id})"><g transform="translate(${n1(c.dx)} ${n1(c.dy)})">${c.t.bands}</g></g>` : ""}</g></g>`).join("")}
-      <g class="rails">${W.legs.map(l => l.ferry ? `<path class="boat" d="${l.d}"/>` : `<path class="bed" d="${l.d}"/><path class="rail" d="${l.d}" style="stroke:${l.line?.color || "#d3202c"}"/>`).join("")}</g>
-      ${W.cities.map(c => c.t ? cityG(c, c.t.wires, "wiring") : "").join("")}<g class="over"></g>
+    root.querySelector(".cam").innerHTML = `<g class="rails">${W.legs.map(l => l.ferry ? `<path class="boat" d="${l.d}"/>` : `<path class="bed" d="${l.d}"/><path class="rail" d="${l.d}" style="stroke:${l.line?.color || "#d3202c"}"/>`).join("")}</g>
+      ${W.cities.map(c => c.t ? cityG(c, c.t.wires, "wiring") : "").join("")}
       ${W.cities.map(c => `<g data-book="${c.id}" class="cap ${c.state}"><text class="name" transform="translate(${n1(c.x + c.w / 2)} ${n1(c.y + HUB + 24)})">${c.name.map((t, i) => `<tspan x="0" dy="${i ? .98 : .86}em">${esc(t)}</tspan>`).join("")}</text><text class="soon" x="${n1(c.x + c.w / 2)}" y="${n1(c.y + c.head + (c.t ? -34 : 34))}">${c.t ? `${count(c.t.by.size, HEROES)} · ${count(c.t.twos.length, TIES)}` : c.page ? "Героев пока нет" : "Ещё не начата"}</text></g>`).join("")}
       ${W.cities.map(c => c.t ? cityG(c, c.t.nodes, "stops") : "").join("")}${W.cities.map(hub).join("")}`;
     for (const k of swap) { const n = nodeOf(k); n?.classList.add("swap"); n?.insertAdjacentHTML("beforeend", '<g class="chg" transform="translate(33 -33)"><circle r="15"/><path d="M-6.500 -3H5M1.500 -6.800L5.500 -3L1.500 .8M6.500 4H-5M-1.500 .2L-5.500 4L-1.500 7.800"/></g>'); }
@@ -164,14 +163,14 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
 
   /* ---------- Выбранный герой: кто ему кто и на кого похож в других книгах ---------- */
   function light(k) {
-    for (const e of root.querySelectorAll(".cam .off,.cam .hot,.cam .sel")) e.classList.remove("off", "hot", "sel"); for (const g of root.querySelectorAll(".threads")) g.innerHTML = ""; root.querySelector(".over").innerHTML = "";
+    for (const e of root.querySelectorAll(".cam .off,.cam .hot,.cam .sel")) e.classList.remove("off", "hot", "sel"); for (const g of root.querySelectorAll(".threads")) g.innerHTML = "";
     for (const c of world.cities) if (c.t && c.lit) { relabel(c, null); c.lit = false; }
     if (!k || k[0] === "@") return; const [b, i] = k.split("/"), c = cityBy(b), t = c.t, near = new Set([i, ...t.mates(i)]); c.lit = true;
     const has = e => { const [p, id] = e.split(/:(.*)/s); if (id === undefined) return e.split(",").includes(i); return p === "b" ? id.split(",").includes(i) : t.blood.some(l => l.id === id && [l.id, l.a, l.b].includes(i)); };
     for (const n of root.querySelectorAll(`.stops[data-book="${b}"] .mn`)) { const x = n.dataset.id.split("/")[1]; n.classList.toggle("off", !near.has(x)); n.classList.toggle("sel", x === i); }
     for (const e of root.querySelectorAll(`[data-book="${b}"] [data-edge]`)) { const on = has(e.dataset.edge); e.classList.toggle("off", !on); e.classList.toggle("hot", on); }
     root.querySelector(`.wiring[data-book="${b}"] .threads`).innerHTML = t.mates(i).filter(m => t.thin(i, m)).map(m => { const A = t.by.get(i), B = t.by.get(m); return `<path class="bond ${t.tie(i, m).type} hot" d="${Math.abs(A.y - B.y) < 2 && Math.abs(A.x - B.x) < 100 ? `M${A.x} ${A.y}L${B.x} ${B.y}` : arc([A.x, A.y], [B.x, B.y])}"/>`; }).join("");
-    relabel(c, i); root.querySelector(".over").innerHTML = world.links.filter(l => l.a === k || l.b === k).map(l => `<path class="jump" d="${bow(world.spot(l.a), world.spot(l.b), .1)}"/>`).join("");
+    relabel(c, i);
   }
   function relabel(c, hub) {
     for (const n of root.querySelectorAll(`.stops[data-book="${c.id}"] .mn`)) {
@@ -220,7 +219,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
 
   /* ---------- Дочитанная книга: древо раскрывается сверху ---------- */
   function birth(c) {
-    const g = [...root.querySelectorAll(`.land[data-book="${c.id}"],.wiring[data-book="${c.id}"],.stops[data-book="${c.id}"],.cap[data-book="${c.id}"]`)], n = c.t.by.size;
+    const g = [...root.querySelectorAll(`.wiring[data-book="${c.id}"],.stops[data-book="${c.id}"],.cap[data-book="${c.id}"]`)], n = c.t.by.size;
     flyTo(c); panel(`<div class="mcard"><div><b>Открыто древо «${esc(c.t.short)}»</b><p>${count(n, HEROES)} и ${count(c.t.twos.length, TIES)}. Древо видно целиком.</p></div>${shutBtn}</div><div class="acts2">${act("close", "Посмотреть", "", 1)}</div>`);
     if (calm.matches) return; const far = Math.hypot(c.w / 2 + 200, c.h + 200), t0 = performance.now(), svg = root.querySelector(".board"); let clip = svg.querySelector("#birth"); if (!clip) { svg.insertAdjacentHTML("afterbegin", '<clipPath id="birth" clipPathUnits="userSpaceOnUse"><circle/></clipPath>'); clip = svg.querySelector("#birth"); }
     const o = clip.firstChild; o.setAttribute("cx", c.hub[0]); o.setAttribute("cy", c.hub[1]); o.setAttribute("r", 0); g.forEach(e => e.setAttribute("clip-path", "url(#birth)"));

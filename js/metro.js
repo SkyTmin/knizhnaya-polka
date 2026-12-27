@@ -1,6 +1,6 @@
-// Карта-метро: схемы «кто кому кто» всех книг на одной карте. Древо каждой книги стоит целиком, таким же, как в самой книге. Герой это станция, связь это линия.
+// Карта-метро: схемы «кто кому кто» всех книг на одной карте. Древо каждой книги стоит целиком, таким же, как в самой книге. Карта только для просмотра.
 // Прочитанная книга открыта целиком, начатая до страницы читателя, не начатая закрыта. Всё о героях берётся из книги на странице читателя (city в app.js).
-// Поезд едет только по связям из книг, а между книгами по линии писателя или по пересадкам из sources/metro/source.py.
+// Книги одного писателя стоят на одной линии по годам, похожих героев из разных книг соединяют пары из sources/metro/source.py.
 import { mount } from "./map.js";
 
 const calm = matchMedia("(prefers-reduced-motion:reduce)"), n1 = v => +v.toFixed(1), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), key2 = (a, b) => [a, b].sort().join();
@@ -9,7 +9,7 @@ const flat = matchMedia("(max-height:500px) and (min-width:600px)"); // теле
 const HUB = 46, GAP = 90, ROW = 190, LINE = 98, PAD = 56; // станция книги, расстояния между листами, высота строки названия, поля листа
 
 /* ---------- Линии: чертёж в точки и обратно ---------- */
-export function trace(d) { // путь из M L H V Q C в точки
+function trace(d) { // путь из M L H V Q C в точки
   const out = []; let x = 0, y = 0;
   for (const [, c, s] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
     const v = (s.match(/-?\d*\.?\d+(?:e-?\d+)?/g) || []).map(Number), step = { M: 2, L: 2, H: 1, V: 1, Q: 4, C: 6 }[c]; if (!step) continue;
@@ -56,10 +56,8 @@ function pathfinder(box, solid, used) {
 
 export function setup({ $, esc, plural, store, shelf, load, open, city, pic, visit }) {
   const HASH = "#metro", root = $("metro");
-  let data = null, world = null, map = null, trip = null, sel = null, from = null, lod = "", view = null, seenOf = "", fillAt = 0, card = null, faces = new Map();
-  const memo = () => ({ been: {}, trips: 0, open: null, voice: false, ...store.get("metro") }), keep = o => store.set("metro", { ...memo(), ...o });
-  const been = k => { const [b, i] = k.split("/"); return (memo().been[b] || "").split(" ").includes(i); };
-  const ride_ = ks => { const m = { ...memo().been }; for (const k of ks) { const [b, i] = k.split("/"); const l = (m[b] || "").split(" ").filter(Boolean); if (!l.includes(i)) m[b] = [...l, i].join(" "); } return m; };
+  let data = null, world = null, map = null, sel = null, view = null, card = null;
+  const memo = () => ({ open: store.get("metro")?.open || null }), keep = o => store.set("metro", { ...memo(), ...o });
 
   /* ---------- Древо: схема книги, а под ней те, кто в семейное древо не вошёл ---------- */
   function town(b, C) {
@@ -84,11 +82,12 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
       wires = wires.includes('<g class="threads">') ? wires.replace('<g class="threads">', `${lines.join("")}<g class="threads">`) : wires + lines.join("");
     }
     if (!wires.includes('class="threads"')) wires += '<g class="threads"></g>';
-    const BAND = /<rect class="band"[^>]*>/g, bands = (wires.match(BAND) || []).join(""); wires = wires.replace(BAND, ""); // полосы поколений, как в книге, кладём прямо на лист
-    // линия между двумя героями: нарисованная, а если её нет, дугой
-    const way = (x, y) => { const A = by.get(x), B = by.get(y); let d = edge.get(key2(x, y)) || edge.get("b:" + key2(x, y)), thin = false; const kid = [[x, y], [y, x]].find(([p, c]) => C.blood?.some(l => l.id === c && (l.a === p || l.b === p))); if (!d && kid) d = edge.get("f:" + kid[1]); if (!d) { d = Math.abs(A.y - B.y) < 2 && Math.abs(A.x - B.x) < 100 ? `M${A.x} ${A.y}L${B.x} ${B.y}` : arc([A.x, A.y], [B.x, B.y]); thin = true; } let p = trace(d); if (Math.hypot(p[0][0] - A.x, p[0][1] - A.y) > Math.hypot(p.at(-1)[0] - A.x, p.at(-1)[1] - A.y)) p = p.reverse(); return { pts: [[A.x, A.y], ...p, [B.x, B.y]], thin }; };
+    const BAND = /<rect class="band"[^>]*>|<g class="specks">.*?<\/g>/gs, bands = (wires.match(BAND) || []).join(""); wires = wires.replace(BAND, ""); // полосы поколений, как в книге, кладём прямо на лист
+    // линии между ними в древе нет: при выборе героя её рисуют дугой
+    const thin = (x, y) => !edge.has(key2(x, y)) && !edge.has("b:" + key2(x, y)) && ![[x, y], [y, x]].some(([p, c]) => C.blood?.some(l => l.id === c && (l.a === p || l.b === p)) && edge.has("f:" + c));
     const deg = k => C.ties.filter(t => t.a === k || t.b === k).length, core = [...by.keys()].sort((p, q) => deg(q) - deg(p))[0];
-    return { ...C, id, by, wires, bands, nodes, bounds, tie, word, way, core, tie2: (x, y) => tie(x, y), mates: k => C.ties.filter(t => (t.a === k || t.b === k) && by.has(t.a) && by.has(t.b)).map(t => t.a === k ? t.b : t.a), tagOf: (k, hub) => C.tag && !by.get(k).out && !by.get(hub)?.out ? C.tag(k, hub || null) : null, base: says };
+    const twos = [...C.ties.reduce((m, t) => m.has(key2(t.a, t.b)) ? m : m.set(key2(t.a, t.b), t), new Map()).values()]; // для счёта: каждая пара героев один раз, даже если они и родня, и друзья
+    return { ...C, twos, id, by, wires, bands, nodes, bounds, tie, word, thin, core, tie2: (x, y) => tie(x, y), mates: k => C.ties.filter(t => (t.a === k || t.b === k) && by.has(t.a) && by.has(t.b)).map(t => t.a === k ? t.b : t.a), tagOf: (k, hub) => C.tag && !by.get(k).out && !by.get(hub)?.out ? C.tag(k, hub || null) : null, base: says };
   }
 
   /* ---------- Мир: листы по порядку лет, ряды змейкой, ширина подбирается под экран ---------- */
@@ -97,7 +96,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
     data ||= await load("books/metro.json"); const list = shelf(), order = [...new Set(list.map(b => b.author))];
     const cities = await Promise.all(list.map(async b => {
       const s = store.get(b.id), C = s ? city(await open(b.id)) : null, t = C && town(b, C), year = data.years[b.id] || 0, name = titled(t?.short || b.title), wide = Math.max(...name.map(x => x.length)) * 47 + 150, lines = name.length;
-      const base = { id: b.id, book: b, author: b.author, year, name, state: !s ? "shut" : s.done ? "done" : "part", page: s, head: HUB + 24 + lines * LINE + 84 };
+      const base = { id: b.id, book: b, author: b.author, year, name, state: !s ? "shut" : s.done ? "done" : "part", page: s, head: HUB + 24 + lines * LINE + (t?.by.size ? 164 : 84) };
       if (!t?.by.size) return { ...base, t: null, w: Math.max(480, wide + 110), h: base.head + 90 };
       const w = Math.max(wide, t.bounds.w) + PAD * 2, h = base.head + t.bounds.h + PAD; return { ...base, t, w, h, dx: (w - t.bounds.w) / 2 - t.bounds.x, dy: base.head - t.bounds.y };
     }));
@@ -127,60 +126,43 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
     return legs;
   }
 
-  /* ---------- Дороги: по чему можно ехать ---------- */
-  function network(W) {
-    const net = new Map(), add = (a, b, o) => { for (const [x, y] of [[a, b], [b, a]]) { if (!net.has(x)) net.set(x, []); net.get(x).push({ to: y, ...o }); } }, spot = k => { const [b, i] = k.split("/"), c = W.cities.find(c => c.id === b), n = c?.t?.by.get(i); return n && [n.x + c.dx + c.x, n.y + c.dy + c.y]; };
-    W.spot = k => k[0] === "@" ? W.cities.find(c => c.id === k.slice(1)).hub : spot(k);
-    for (const c of W.cities) if (c.t) { for (const t of c.t.ties) if (c.t.by.has(t.a) && c.t.by.has(t.b)) add(`${c.id}/${t.a}`, `${c.id}/${t.b}`, { kind: "tie", c, t, w: c.t.way(t.a, t.b).thin ? 1.7 : 1 }); add("@" + c.id, `${c.id}/${c.t.core}`, { kind: "hub", c, w: 1.2 }); }
+  function network(W) { // похожие герои из разных книг: пара видна, когда читатель знает обоих
+    W.spot = k => { const [b, i] = k.split("/"), c = W.cities.find(c => c.id === b), n = c?.t?.by.get(i); return n && [n.x + c.dx + c.x, n.y + c.dy + c.y]; };
     W.links = data.links.filter(l => [[l.a, l.ga], [l.b, l.gb]].every(([k, at]) => { const c = W.cities.find(c => c.id === k.split("/")[0]); return c?.t && at <= c.t.pos && c.t.by.has(k.split("/")[1]); }));
-    for (const l of W.links) add(l.a, l.b, { kind: "link", l, w: 1.1 });
-    for (const l of W.legs) add("@" + l.a.id, "@" + l.b.id, { kind: l.ferry ? "ferry" : "line", leg: l, w: 1 });
-    W.net = net;
-  }
-  function route(a, b) { // кратчайшая дорога
-    const best = new Map([[a, 0]]), prev = new Map(), todo = new Set([a]);
-    while (todo.size) { let k = null; for (const x of todo) if (k === null || best.get(x) < best.get(k)) k = x; if (k === b) break; todo.delete(k); for (const e of world.net.get(k) || []) { const w = best.get(k) + e.w; if (w < (best.get(e.to) ?? 1e9) - 1e-9) { best.set(e.to, w); prev.set(e.to, [k, e]); todo.add(e.to); } } }
-    if (!prev.has(b)) return null; const out = []; for (let k = b; k !== a;) { const [p, e] = prev.get(k); out.unshift({ from: p, ...e }); k = p; } return out;
   }
 
   /* ---------- Рисунок ---------- */
   const cityG = (c, inner, cls = "") => `<g data-book="${c.id}" class="${cls}"><g class="map" transform="translate(${n1(c.x + c.dx)} ${n1(c.y + c.dy)})">${inner}</g></g>`;
-  const total = () => world.cities.reduce((n, c) => n + (c.t?.by.size || 0), 0), passed = () => world.cities.reduce((n, c) => n + (c.t ? [...c.t.by.keys()].filter(i => been(`${c.id}/${i}`)).length : 0), 0);
-  const starred = c => c.state === "done" && c.t && [...c.t.by.keys()].every(i => been(`${c.id}/${i}`));
+  const BOOKS = ["книга", "книги", "книг"], PAGES = ["страница", "страницы", "страниц"], HEROES = ["герой", "героя", "героев"], TIES = ["связь", "связи", "связей"], EVENTS = ["событие", "события", "событий"], count = (n, w) => `${n.toLocaleString("ru")} ${plural(n, ...w)}`;
+  const known = () => world.cities.filter(c => c.t), sum = f => known().reduce((n, c) => n + f(c), 0), leaves = c => Math.max(0, c.state === "done" ? c.page.total - c.t.lead - c.t.tail : c.page.page - c.t.lead); // страницы самой книги, без обложки и примечаний
   function paint() {
     const W = world;
     const link = l => bow(W.spot(l.a), W.spot(l.b), .1), swap = new Set(W.links.flatMap(l => [l.a, l.b]));
     const hub = c => { const col = data.lines[c.author]?.color || "#d3202c", [x, y] = c.hub, shut = c.state === "shut"; return `<g class="hub${shut ? " shut" : ""}" data-id="@${c.id}" tabindex="0" role="button" aria-label="Книга «${esc(c.name.join(" "))}»" transform="translate(${n1(x)} ${n1(y)})"><circle r="${HUB}" class="dot" style="stroke:${shut ? "#8a9299" : col}"/><circle r="100" fill="transparent"/><text class="yr" x="${HUB + 24}" y="-22">${c.year}</text></g>`; };
     root.querySelector(".cam").innerHTML = `<g class="ferry">${W.links.map(l => `<path d="${link(l)}"/>`).join("")}</g>      ${W.cities.map(c => `<g data-book="${c.id}" class="land ${c.state}" data-city="${c.id}"><g class="map" transform="translate(${n1(c.x)} ${n1(c.y)})"><rect class="page" width="${n1(c.w)}" height="${n1(c.h)}" rx="26"/>${c.t?.bands ? `<clipPath id="pg-${c.id}"><rect width="${n1(c.w)}" height="${n1(c.h)}" rx="26"/></clipPath><g clip-path="url(#pg-${c.id})"><g transform="translate(${n1(c.dx)} ${n1(c.dy)})">${c.t.bands}</g></g>` : ""}</g></g>`).join("")}
       <g class="rails">${W.legs.map(l => l.ferry ? `<path class="boat" d="${l.d}"/>` : `<path class="bed" d="${l.d}"/><path class="rail" d="${l.d}" style="stroke:${l.line?.color || "#d3202c"}"/>`).join("")}</g>
-      ${W.cities.map(c => c.t ? cityG(c, c.t.wires, "wiring") : "").join("")}<g class="way"></g><g class="over"></g><g class="train"></g>
-      ${W.cities.map(c => `<g data-book="${c.id}" class="cap ${c.state}"><text class="name" transform="translate(${n1(c.x + c.w / 2)} ${n1(c.y + HUB + 24)})">${c.name.map((t, i) => `<tspan x="0" dy="${i ? .98 : .86}em">${esc(t)}</tspan>`).join("")}</text>${c.t ? "" : `<text class="soon" x="${n1(c.x + c.w / 2)}" y="${n1(c.y + c.head + 34)}">${c.page ? "Станций пока нет" : "Ещё не начата"}</text>`}</g>`).join("")}
+      ${W.cities.map(c => c.t ? cityG(c, c.t.wires, "wiring") : "").join("")}<g class="over"></g>
+      ${W.cities.map(c => `<g data-book="${c.id}" class="cap ${c.state}"><text class="name" transform="translate(${n1(c.x + c.w / 2)} ${n1(c.y + HUB + 24)})">${c.name.map((t, i) => `<tspan x="0" dy="${i ? .98 : .86}em">${esc(t)}</tspan>`).join("")}</text><text class="soon" x="${n1(c.x + c.w / 2)}" y="${n1(c.y + c.head + (c.t ? -34 : 34))}">${c.t ? `${count(c.t.by.size, HEROES)} · ${count(c.t.twos.length, TIES)}` : c.page ? "Героев пока нет" : "Ещё не начата"}</text></g>`).join("")}
       ${W.cities.map(c => c.t ? cityG(c, c.t.nodes, "stops") : "").join("")}${W.cities.map(hub).join("")}`;
     for (const k of swap) { const n = nodeOf(k); n?.classList.add("swap"); n?.insertAdjacentHTML("beforeend", '<g class="chg" transform="translate(33 -33)"><circle r="15"/><path d="M-6.500 -3H5M1.500 -6.800L5.500 -3L1.500 .8M6.500 4H-5M-1.500 .2L-5.500 4L-1.500 7.800"/></g>'); }
     for (const n of root.querySelectorAll(".stops .hang")) { const [b_, i] = n.parentNode.dataset.id.split("/"), c = cityBy(b_), h = c.t.tagOf(i); if (h) n.innerHTML = h; }
     for (const n of root.querySelectorAll(".stops .mn")) if (!n.querySelector(".hang")) n.dataset.name = n.querySelector(":scope>text").innerHTML;
-    faces = new Map(); lod = ""; seenOf = "";
   }
   const nodeOf = k => root.querySelector(`.stops [data-id="${CSS.escape(k)}"]`), cityBy = id => world.cities.find(c => c.id === id), hero = k => cityBy(k.split("/")[0])?.t?.who.get(k.split("/")[1]);
   const nameOf = k => k[0] === "@" ? `«${cityBy(k.slice(1)).name.join(" ")}»` : hero(k).short, townOf = k => cityBy(k[0] === "@" ? k.slice(1) : k.split("/")[0]);
 
-  /* ---------- Вид: лица видны всегда, имена появляются, когда их можно прочесть ---------- */
+  /* ---------- Вид: рисунок одинаковый на любом расстоянии, ничего не прячем и не утолщаем ---------- */
   function onView(v) {
-    view = v; const now = v.k < .25 ? "far" : v.k < .34 ? "mid" : "near", q = Math.round(Math.log(v.k) / Math.log(1.14)), svg = root.querySelector(".board");
-    if (now !== lod) { svg.classList.remove("far", "mid", "near"); svg.classList.add(lod = now); }
-    if (q !== svg.q) { svg.q = q; const k = 1.14 ** q; svg.style.setProperty("--lw", n1(clamp(1.7 / k, 3.4, 9))); svg.style.setProperty("--ts", n1(clamp(17 / k, 62, 98))); svg.style.setProperty("--fs", 16.5); }
-    const W = innerWidth, H = innerHeight; for (const c of world.cities) { // книги за краем экрана не рисуем совсем: телефону легче
+    view = v; const W = innerWidth, H = innerHeight; for (const c of world.cities) { // книги за краем экрана не рисуем совсем: телефону легче
       const off = (c.x + c.w + 260) * v.k + v.x < 0 || (c.x - 260) * v.k + v.x > W || (c.y + c.h + 260) * v.k + v.y < 0 || (c.y - 260) * v.k + v.y > H; if (off !== c.off) { c.off = off; c.els ||= root.querySelectorAll(`.cam>[data-book="${c.id}"]`); for (const e of c.els) e.style.display = off ? "none" : ""; } }
-    if (performance.now() - fillAt > 130) fill(); else { clearTimeout(fill.t); fill.t = setTimeout(fill, 150); }
   }
-  function fill() { // портреты рисуем только тем, кто на экране
-    fillAt = performance.now(); if (!world || root.hidden || !view) return; const r = root.querySelector(".board").getBoundingClientRect(), pad = 60, show = new Set();
-    for (const c of world.cities) if (c.t) for (const [i, n] of c.t.by) { const x = (n.x + c.dx + c.x) * view.k + view.x, y = (n.y + c.dy + c.y) * view.k + view.y; if (x > -pad && y > -pad && x < r.width + pad && y < r.height + pad) show.add(`${c.id}/${i}`); }
-    let n = 0; for (const k of show) if (!faces.has(k)) { if (n++ > 6) { clearTimeout(fill.t); fill.t = setTimeout(fill, 24); break; } const g = nodeOf(k)?.querySelector(".fc"); if (g) { g.innerHTML = cityBy(k.split("/")[0]).t.face(k.split("/")[1]); faces.set(k, g); } }
-    if (faces.size > 90) for (const [k, g] of faces) if (!show.has(k)) { g.innerHTML = ""; faces.delete(k); }
+  function fill() { // портреты рисуем один раз, порциями, сначала тем, кто на экране, и больше не стираем
+    const mine = world, r = root.querySelector(".board").getBoundingClientRect(), seen = k => { const [x, y] = mine.spot(k), X = x * view.k + view.x, Y = y * view.k + view.y; return X > -60 && Y > -60 && X < r.width + 60 && Y < r.height + 60; };
+    const todo = mine.cities.flatMap(c => c.t ? [...c.t.by.keys()].map(i => `${c.id}/${i}`) : []).map(k => [k, seen(k)]).sort((a, b) => b[1] - a[1]).map(a => a[0]);
+    (function next() { if (world !== mine || root.hidden || !map) return; const t0 = performance.now(); while (todo.length && performance.now() - t0 < 9) { const k = todo.shift(), g = nodeOf(k)?.querySelector(".fc"); if (g) g.innerHTML = cityBy(k.split("/")[0]).t.face(k.split("/")[1]); } if (todo.length) setTimeout(next, 0); })();
   }
 
-  /* ---------- Выбранная станция: кто ему кто и куда пересесть ---------- */
+  /* ---------- Выбранный герой: кто ему кто и на кого похож в других книгах ---------- */
   function light(k) {
     for (const e of root.querySelectorAll(".cam .off,.cam .hot,.cam .sel")) e.classList.remove("off", "hot", "sel"); for (const g of root.querySelectorAll(".threads")) g.innerHTML = ""; root.querySelector(".over").innerHTML = "";
     for (const c of world.cities) if (c.t && c.lit) { relabel(c, null); c.lit = false; }
@@ -188,7 +170,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
     const has = e => { const [p, id] = e.split(/:(.*)/s); if (id === undefined) return e.split(",").includes(i); return p === "b" ? id.split(",").includes(i) : t.blood.some(l => l.id === id && [l.id, l.a, l.b].includes(i)); };
     for (const n of root.querySelectorAll(`.stops[data-book="${b}"] .mn`)) { const x = n.dataset.id.split("/")[1]; n.classList.toggle("off", !near.has(x)); n.classList.toggle("sel", x === i); }
     for (const e of root.querySelectorAll(`[data-book="${b}"] [data-edge]`)) { const on = has(e.dataset.edge); e.classList.toggle("off", !on); e.classList.toggle("hot", on); }
-    root.querySelector(`.wiring[data-book="${b}"] .threads`).innerHTML = t.mates(i).filter(m => t.way(i, m).thin).map(m => { const A = t.by.get(i), B = t.by.get(m); return `<path class="bond ${t.tie(i, m).type} hot" d="${Math.abs(A.y - B.y) < 2 && Math.abs(A.x - B.x) < 100 ? `M${A.x} ${A.y}L${B.x} ${B.y}` : arc([A.x, A.y], [B.x, B.y])}"/>`; }).join("");
+    root.querySelector(`.wiring[data-book="${b}"] .threads`).innerHTML = t.mates(i).filter(m => t.thin(i, m)).map(m => { const A = t.by.get(i), B = t.by.get(m); return `<path class="bond ${t.tie(i, m).type} hot" d="${Math.abs(A.y - B.y) < 2 && Math.abs(A.x - B.x) < 100 ? `M${A.x} ${A.y}L${B.x} ${B.y}` : arc([A.x, A.y], [B.x, B.y])}"/>`; }).join("");
     relabel(c, i); root.querySelector(".over").innerHTML = world.links.filter(l => l.a === k || l.b === k).map(l => `<path class="jump" d="${bow(world.spot(l.a), world.spot(l.b), .1)}"/>`).join("");
   }
   function relabel(c, hub) {
@@ -202,139 +184,74 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
   }
 
   /* ---------- Нижняя панель ---------- */
-  const ICO = { go: "M5 12h13M12.500 5.500L19 12l-6.500 6.500", dice: "M5 5h14v14H5ZM9 9v.01M15 15v.01M12 12v.01M15 9v.01M9 15v.01", back: "M19 12H6M11.500 5.500L5 12l6.500 6.500", swap: "M4 9H19M15 5L19 9L15 13M20 15H5M9 11L5 15L9 19", book: "M12 6.5C9.5 4.7 6.5 4.3 3 4.5V18.5C6.5 18.3 9.5 18.7 12 20.5C14.5 18.7 17.5 18.3 21 18.5V4.5C17.5 4.3 14.5 4.7 12 6.5ZM12 6.5V20.5", skip: "M5 5.500l8 6.500l-8 6.500ZM14 5.500V18.500M18.500 5.500V18.500", off: "M6 6l12 12M18 6L6 18" };
+  const ICO = { swap: "M4 9H19M15 5L19 9L15 13M20 15H5M9 11L5 15L9 19", book: "M12 6.5C9.5 4.7 6.5 4.3 3 4.5V18.5C6.5 18.3 9.5 18.7 12 20.5C14.5 18.7 17.5 18.3 21 18.5V4.5C17.5 4.3 14.5 4.7 12 6.5ZM12 6.5V20.5" };
   const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`, act = (k, name, icon, main, extra = "") => `<button class="act${main ? " main" : ""}" data-m="${k}" ${extra}>${icon ? ico(icon) : ""}${name}</button>`, ava = k => `<span class="ava" style="background:${hero(k).tint}">${pic(k, cityBy(k.split("/")[0]).t)}</span>`, shutBtn = '<button class="x" data-m="close" aria-label="Закрыть">×</button>';
   const panel = html => { root.querySelector("#mpanel").innerHTML = html; };
-  const dot = c => `<i class="stop" style="--p:${c.state === "part" ? Math.round(c.t ? c.t.pos * 100 : 0) : 100}%">${starred(c) ? "★" : ""}</i>`;
+  const figure = (n, w) => `<span class="tot"><b>${n.toLocaleString("ru")}</b>${plural(n, ...w)}</span>`;
   function idle() {
-    const m = memo(), on = world.cities.filter(c => c.t).length;
-    panel(`<div class="purse" role="group" aria-label="Книги">${world.cities.map((c, i) => `<button data-city="${c.id}" class="${c.state}" style="--c:${data.lines[c.author]?.color || "#d3202c"}${world.cities[i + 1] && world.cities[i + 1].author !== c.author ? ";--n:none" : ""}">${dot(c)}<span>${esc((c.t?.short || c.book.title).split(" ").slice(0, 3).join(" ").replace(/ .{1,2}$/, ""))}</span></button>`).join("")}</div>${on ? `<div class="acts2">${act("plan", "Маршрут", "swap")}${act("lucky", m.trips ? "Ещё прокатиться" : "Поехали!", "go", 1)}</div>` : '<p class="note">Открой книгу и впиши страницу: на карте появятся первые станции.</p>'}`);
+    const done = known().filter(c => c.state === "done").length, on = known().length;
+    panel(`${on ? `<button class="tots" data-m="sum" aria-haspopup="dialog">${figure(done || on, done ? BOOKS : ["книга начата", "книги начаты", "книг начато"])}${figure(sum(leaves), PAGES)}${figure(sum(c => c.t.by.size), HEROES)}${figure(sum(c => c.t.twos.length), TIES)}<span class="more">Подробнее</span></button>` : ""}<div class="purse" role="group" aria-label="Книги">${world.cities.map((c, i) => `<button data-city="${c.id}" class="${c.state}" style="--c:${data.lines[c.author]?.color || "#d3202c"}${world.cities[i + 1] && world.cities[i + 1].author !== c.author ? ";--n:none" : ""}"><i class="stop" style="--p:${c.state === "part" ? Math.round(c.t ? c.t.pos * 100 : 0) : 100}%"></i><span>${esc((c.t?.short || c.book.title).split(" ").slice(0, 3).join(" ").replace(/ .{1,2}$/, ""))}</span></button>`).join("")}</div>${on ? "" : '<p class="note">Открой книгу и впиши страницу: здесь начнёт расти её древо.</p>'}`);
   }
   function cityCard(c) {
-    const n = c.t?.by.size || 0, got = c.t ? [...c.t.by.keys()].filter(i => been(`${c.id}/${i}`)).length : 0, used = c.t ? [...new Set(c.t.ties.map(t => t.type))] : [];
-    panel(`<div class="mcard"><div><b>${esc(c.t?.short || c.book.title)}</b><p>${c.state === "shut" ? "Книга ещё не начата. Впиши страницу, и здесь начнёт расти её древо." : `${c.state === "done" ? "Прочитана, древо открыто целиком." : "Древо растёт вместе со страницами."} ${n ? `Станций ${n}, пройдено ${got}.` : ""}`}</p></div>${shutBtn}</div>${used.length ? `<div class="keys" data-book="${c.id}">${used.map(k => `<span><i style="background:var(--${k})"></i>${esc(c.t.kinds[k] || k)}</span>`).join("")}</div>` : ""}<div class="acts2">${act("book", c.state === "shut" ? "Начать книгу" : "Открыть книгу", "book", !n, `data-v="${c.id}"`)}${n > 1 ? act("tour", "Прокатиться", "go", 1, `data-v="${c.id}"`) : ""}</div>`);
+    const t = c.t, used = t ? [...new Set(t.ties.map(t => t.type))] : [];
+    panel(`<div class="mcard"><div><b>${esc(t?.short || c.book.title)}</b><p>${c.state === "shut" ? "Книга ещё не начата. Впиши страницу, и здесь начнёт расти её древо." : c.state === "done" ? "Прочитана, древо открыто целиком." : `Прочитано ${Math.round((t?.pos || 0) * 100)}%, древо растёт вместе со страницами.`}</p></div>${shutBtn}</div>${t?.by.size ? `<div class="tots">${figure(leaves(c), PAGES)}${figure(t.by.size, HEROES)}${figure(t.twos.length, TIES)}${figure(t.events, EVENTS)}</div>` : ""}${used.length ? `<div class="keys" data-book="${c.id}">${used.map(k => `<span><i style="background:var(--${k})"></i>${esc(t.kinds[k] || k)}</span>`).join("")}</div>` : ""}<div class="acts2">${act("book", c.state === "shut" ? "Начать книгу" : "Открыть книгу", "book", 1, `data-v="${c.id}"`)}</div>`);
   }
-  function heroCard(k) {
-    const p = hero(k), c = cityBy(k.split("/")[0]), l = world.links.filter(l => l.a === k || l.b === k);
-    panel(`<div class="mcard"><button data-m="card" aria-label="Карточка: ${esc(p.name)}">${ava(k)}</button><div><b>${esc(p.name)}</b><p>${esc(p.role)}</p><small>${esc(c.t.short)}</small></div>${shutBtn}</div>
-      ${l.length ? `<div class="jumps">${l.map(x => { const o = x.a === k ? x.b : x.a; return `<button data-m="hop" data-v="${o}"><b>${ico("swap")}${esc(x.name)}</b><span>${esc(hero(o).short)}, «${esc(cityBy(o.split("/")[0]).t.short)}». ${esc(x.text)}</span></button>`; }).join("")}</div>` : ""}
-      <div class="acts2">${act("card", "Карточка", "book")}${from && from !== k ? act("arrive", "Приехать сюда", "go", 1) : act("depart", from === k ? "Теперь нажми, куда" : "Поехать отсюда", from === k ? "" : "go", 1)}</div>`);
-  }
-  function pick(k) { sel = k; light(k); if (!k) { from = null; return idle(); } if (k[0] === "@") return cityCard(cityBy(k.slice(1))); heroCard(k); const [x, y] = world.spot(k); if (view.k < .5) map.look(x, y, .66, 520); else map.reveal(x, y, 110); }
-  const flyTo = c => { map.box({ x: c.x - 30, y: c.y - HUB - 40, w: c.w + 60, h: c.h + HUB + (flat.matches ? 60 : 190) }); }; // снизу запас под кнопки масштаба
-
-  /* ---------- Поездка ---------- */
-  const say = t => { if (!memo().voice || !("speechSynthesis" in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "ru-RU"; u.rate = 1.02; const v = speechSynthesis.getVoices().find(v => v.lang.startsWith("ru")); if (v) u.voice = v; speechSynthesis.speak(u); };
-  let audio = null; const chime = () => { if (!memo().voice) return; try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); [[659, 0], [523, .26]].forEach(([f, d]) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + d; o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .7); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .75); }); } catch { /* без звоночка */ } };
-  const up = s => s[0].toUpperCase() + s.slice(1);
-  function describe(e) { // что написать на табло
-    if (e.kind === "tie") return { line: `Линия «${e.c.t.kinds[e.t.type]}»`, k: e.t.type, scope: e.c.id, why: up(e.t.text) };
-    if (e.kind === "link") return { line: `Пересадка «${e.l.name}»`, col: "#e79a00", why: e.l.text, ask: `Переход в книгу «${townOf(e.to).name.join(" ")}»` };
-    if (e.kind === "hub") return { line: e.to[0] === "@" ? "Выход из книги" : "Вход в книгу", col: "#5b7780", why: e.to[0] === "@" ? "Дальше между книгами" : `Книга «${e.c.name.join(" ")}»` };
-    if (e.kind === "ferry") return { line: "Другой писатель", col: "#1f8fa6", why: "Книги стоят на одной полке" };
-    const to = cityBy(e.to.slice(1)); return { line: e.leg.line?.name || "Линия писателя", col: e.leg.line?.color, why: to.state === "shut" ? "Книга ещё не начата, проезжаем без остановки" : `Книга ${to.year} года` };
-  }
-  function geometry(e) {
-    if (e.kind === "tie") { const [, a] = e.from.split("/"), [, b] = e.to.split("/"); return e.c.t.way(a, b).pts.map(([x, y]) => [x + e.c.dx + e.c.x, y + e.c.dy + e.c.y]); }
-    if (e.kind === "line" || e.kind === "ferry") { const p = trace(e.leg.d); return "@" + e.leg.a.id === e.from ? p : p.reverse(); }
-    return trace(e.kind === "link" ? (e.l.a === e.from ? bow(world.spot(e.l.a), world.spot(e.l.b), .1) : bow(world.spot(e.l.b), world.spot(e.l.a), -.1)) : bow(world.spot(e.from), world.spot(e.to), .05));
-  }
-  function start(a, b) {
-    const path = a !== b && route(a, b); if (!path) { panel(`<div class="mcard"><div><b>Дороги пока нет</b><p>До станции «${esc(nameOf(b))}» линию ещё не проложили. Она появится, когда герои встретятся в книге.</p></div>${shutBtn}</div>`); return; }
-    stop(); sel = from = null; light(null); let len = 0; const pts = [], legs = path.map(e => { const g = geometry(e), d0 = len; g.forEach((p, i) => { if (i) len += Math.hypot(p[0] - g[i - 1][0], p[1] - g[i - 1][1]); pts.push([len, ...p]); }); return { ...e, d0, d1: len, g, ...describe(e), pass: e.to[0] === "@" && cityBy(e.to.slice(1)).state === "shut" }; });
-    root.querySelector(".way").innerHTML = legs.map(l => { const d = "M" + l.g.map(p => p.map(n1).join(" ")).join("L"), s = l.k ? `var(--${l.k})` : l.col; return `<g data-book="${l.scope || ""}"><path class="glow0" d="${d}"/><path class="glow1" d="${d}" style="stroke:${s}"/></g>`; }).join("");
-    root.querySelector(".train").innerHTML = [2, 1, 0].map(i => `<g class="wag"><rect x="-44" y="-21" width="88" height="42" rx="${i ? 9 : 15}" class="body"/><rect x="-44" y="-21" width="88" height="11" rx="6" class="roof"/>${[-32, -8, 16].map(x => `<rect x="${x}" y="-7" width="17" height="15" rx="3" class="win"/>`).join("")}${i ? "" : '<circle cx="40" cy="-9" r="5.500" class="lampa"/><circle cx="40" cy="11" r="5.500" class="lampa"/>'}</g>`).join("");
-    trip = { a, b, legs, pts, i: 0, d: 0, phase: "look", t0: performance.now(), follow: true, last: performance.now(), n: 0 }; root.classList.add("riding");
-    const box = pts.reduce((m, p) => [Math.min(m[0], p[1]), Math.min(m[1], p[2]), Math.max(m[2], p[1]), Math.max(m[3], p[2])], [1e9, 1e9, -1e9, -1e9]); board(); map.box({ x: box[0] - 120, y: box[1] - 120, w: box[2] - box[0] + 240, h: box[3] - box[1] + 270 }, .8); place(0);
-    if (calm.matches) { trip.phase = "hand"; trip.i = -1; return step(); }
-    trip.raf = requestAnimationFrame(tick);
-  }
-  const point = d => { const p = trip.pts; let a = 0, b = p.length - 1; while (b - a > 1) { const m = (a + b) >> 1; p[m][0] <= d ? a = m : b = m; } const s = (d - p[a][0]) / (p[b][0] - p[a][0] || 1); return [p[a][1] + (p[b][1] - p[a][1]) * s, p[a][2] + (p[b][2] - p[a][2]) * s]; };
-  function place(d) { [...root.querySelectorAll(".wag")].reverse().forEach((w, i) => { const q = d - i * 96, hide = q < -1; w.style.opacity = hide ? 0 : 1; if (hide) return; const c = Math.max(0, q), [x, y] = point(c), a = point(Math.max(0, c - 14)), b = point(Math.min(trip.pts.at(-1)[0], c + 14)); let r = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; w.setAttribute("transform", `translate(${n1(x)} ${n1(y)}) rotate(${n1(r)})${Math.abs(r) > 90 ? " scale(1 -1)" : ""}`); }); }
-  function tick(t) {
-    const T = trip; if (!T) return; const dt = Math.min(60, t - T.last); T.last = t; const l = T.legs[T.i], size = root.querySelector(".board").getBoundingClientRect(), room = Math.min(size.width, size.height - (flat.matches ? 70 : 230));
-    if (T.phase === "look") { if (t - T.t0 > 1500) { T.phase = "stop"; T.t0 = t; chime(); say(`Осторожно, двери закрываются. Следующая станция ${nameOf(l.to)}`); } }
-    else {
-      let k = .78;
-      if (T.phase === "go") {
-        const L = l.d1 - l.d0, p = clamp((t - T.t0) / (T.fast ? 420 : l.ms), 0, 1), e = p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2; T.d = l.d0 + L * e; place(T.d); k = clamp(room / Math.max(520, L * .75), .17, .74);
-        if (p >= 1) { T.i++; T.fast = false; arrive(l.to); if (T.i >= T.legs.length) return finish(); T.phase = "stop"; T.t0 = t; T.wait = l.pass ? 60 : 1900; board(); if (!l.pass) { chime(); } const n = T.legs[T.i]; say(l.pass ? `Следующая станция ${nameOf(n.to)}` : `${nameOf(l.to)}. ${n.kind === "link" ? `Переход на станцию ${nameOf(n.to)}` : `Следующая станция ${nameOf(n.to)}`}`); }
-      } else if (t - T.t0 > (T.fast ? 80 : T.wait || 1700)) { T.phase = "go"; T.t0 = t; l.ms = clamp(800 + (l.d1 - l.d0) * 1.5, 1500, 5200); }
-      if (T.follow && T.phase !== "look") { const [x, y] = point(T.d), v = map.view, c = map.centre(), s = 1 - Math.exp(-dt / 300), q = 1 - Math.exp(-dt / 520), nk = Math.exp(Math.log(v.k) + (Math.log(k) - Math.log(v.k)) * q); map.look(c.x + (x - c.x) * s, c.y + (y - c.y) * s, nk); }
-    }
-    T.raf = requestAnimationFrame(tick);
-  }
-  function step() { // без движения: станции по кнопке
-    const T = trip; if (!T) return; if (T.i >= 0) arrive(T.legs[T.i].to); T.i++; if (T.i >= T.legs.length) return finish(); const k = T.legs[T.i].from, [x, y] = world.spot(k); place(T.legs[T.i].d0); map.look(x, y, .72); board();
-  }
-  const arrive = k => { for (const e of root.querySelectorAll(".stops .here")) e.classList.remove("here"); nodeOf(k)?.classList.add("here"); trip.n++; };
-  function board() {
-    const T = trip, l = T.legs[Math.max(0, T.i)], at = l.from, dots = T.legs.map((e, i) => `<i class="${i < T.i ? "was" : i === T.i ? "now" : ""}" style="--d:${e.k ? `var(--${e.k})` : e.col}"${e.scope ? ` data-book="${e.scope}"` : ""}></i>`).join("");
-    panel(`<div class="tablo" data-book="${l.scope || ""}" style="--d:${l.k ? `var(--${l.k})` : l.col}"><p class="ln"><i></i>${esc(l.line)}</p><p class="at">${T.i > 0 ? "Станция" : "Отправление"}: ${esc(nameOf(at))}</p><p class="nx" aria-live="polite">${l.ask ? esc(l.ask) : l.pass ? "Проезжаем" : "Следующая станция"}<b>${esc(nameOf(l.to))}</b></p><p class="why">${esc(l.why)}</p><div class="dots">${dots}</div></div><div class="acts2">${act("stop", "Выйти", "off")}${act("skip", "Дальше", "skip", 1)}</div>`);
-  }
-  function finish() {
-    const T = trip, first = T.legs[0].from, l = [first, ...T.legs.map(e => e.to)], st = l.filter(k => k[0] !== "@"), towns = new Set(st.map(k => k.split("/")[0])).size, fresh = st.filter(k => !been(k)).length; cancelAnimationFrame(T.raf); trip = null; root.classList.remove("riding");
-    const was = world.cities.filter(starred).length; keep({ been: ride_(st), trips: memo().trips + 1 }); const star = world.cities.filter(starred).length > was; tally(); root.querySelector(".train").innerHTML = ""; say(`${nameOf(T.b)}. Конечная. Поезд дальше не идёт.`);
-    const box = T.pts.reduce((m, p) => [Math.min(m[0], p[1]), Math.min(m[1], p[2]), Math.max(m[2], p[1]), Math.max(m[3], p[2])], [1e9, 1e9, -1e9, -1e9]);
-    panel(`<div class="ticket"><p class="nx">Конечная<b>${esc(nameOf(T.b))}</b></p>${shutBtn}<p class="why">${st.length} ${plural(st.length, "станция", "станции", "станций")}${towns > 1 ? `, ${towns} ${plural(towns, "книга", "книги", "книг")}` : ""}${fresh ? `. Новых для тебя: ${fresh}` : ""}.${star ? " Книга объезжена вся, теперь у неё звезда!" : ""}</p>
-      <ol class="chain">${T.legs.map((e, i) => `${i ? "" : `<li><button data-m="hop" data-v="${e.from}">${esc(nameOf(e.from))}</button></li>`}<li${e.scope ? ` data-book="${e.scope}"` : ""}><em style="--d:${e.k ? `var(--${e.k})` : e.col}">${esc(e.kind === "tie" ? e.why : e.line)}</em><button data-m="hop" data-v="${e.to}">${esc(nameOf(e.to))}</button></li>`).join("")}</ol></div><div class="acts2">${act("again", "Обратно", "back", 0, `data-v="${T.b}|${T.a}"`)}${act("lucky", "Ещё поездка", "go", 1)}</div>`);
-    map.box({ x: box[0] - 120, y: box[1] - 120, w: box[2] - box[0] + 240, h: box[3] - box[1] + 270 }, .8);
-  }
-  function stop() { if (trip) { cancelAnimationFrame(trip.raf); trip = null; } if ("speechSynthesis" in window) speechSynthesis.cancel(); root.classList.remove("riding"); if (world) { root.querySelector(".way").innerHTML = root.querySelector(".train").innerHTML = ""; for (const e of root.querySelectorAll(".here")) e.classList.remove("here"); } }
-  function lucky(only) { // наугад: подальше, лучше через другую книгу и там, где ещё не был
-    const all = world.cities.filter(c => c.t && (!only || c.id === only)).flatMap(c => [...c.t.by.keys()].map(i => `${c.id}/${i}`)), r = l => l[Math.floor(Math.random() * l.length)]; let best = null, score = -1;
-    for (let i = 0; i < 46; i++) { const a = r(all), b = r(all), p = a !== b && route(a, b); if (!p || (only && p.some(e => e.kind !== "tie"))) continue; const st = [a, ...p.map(e => e.to)].filter(k => k[0] !== "@"), v = Math.min(p.length, 9) - Math.max(0, p.length - 9) * 2 + st.filter(k => !been(k)).length * 1.2 + (new Set(st.map(k => k.split("/")[0])).size - 1) * 3 + p.filter(e => e.kind === "link").length * 1.5 + Math.random() * 2; if (v > score) { score = v; best = [a, b]; } }
-    if (best) start(...best); else panel(`<div class="mcard"><div><b>Пока ехать некуда</b><p>Нужны хотя бы две станции, связанные линией. Загляни через несколько страниц.</p></div>${shutBtn}</div>`);
-  }
-
-  /* ---------- Маршрут из списка ---------- */
-  function chooser(a) {
-    const c = $("card"); delete c.dataset.book; c.dataset.metro = a || "";
-    c.innerHTML = `<div class="in pickers wide3"><button class="x" aria-label="Закрыть">×</button><h2>${a ? "Куда едем?" : "Откуда едем?"}</h2><p class="dim">${a ? `Отправляемся от станции «${esc(nameOf(a))}».` : "Выбери станцию. Потом спрошу, куда ехать."}</p>${world.cities.filter(q => q.t).map(q => `<h3>${esc(q.t.short)}</h3><div class="faces4">${[...q.t.by.keys()].map(i => `${q.id}/${i}`).filter(k => k !== a).map(k => `<button data-stop="${k}" style="--k:${hero(k).tint}">${ava(k)}${esc(hero(k).short)}</button>`).join("")}</div>`).join("")}</div>`;
+  const degree = k => { const [b, i] = k.split("/"); return cityBy(b).t.twos.filter(t => t.a === i || t.b === i).length; };
+  function summary() { // вся коллекция одним листом: только то, что читатель уже знает
+    const c = $("card"), on = known(), all = on.flatMap(q => [...q.t.by.keys()].map(i => `${q.id}/${i}`)).sort((a, b) => degree(b) - degree(a)), sorts = new Map(), done = on.filter(q => q.state === "done");
+    for (const q of on) for (const t of q.t.twos) { const w = q.t.kinds[t.type] || t.type, o = sorts.get(w) || { n: 0, css: t.type, book: q.id }; o.n++; sorts.set(w, o); }
+    const kinds = [...sorts].sort((a, b) => b[1].n - a[1].n), most = kinds[0]?.[1].n || 1, years = done.map(q => q.year).filter(Boolean), span = Math.max(...years) - Math.min(...years);
+    delete c.dataset.book; c.innerHTML = `<div class="in sums"><button class="x" aria-label="Закрыть">×</button><h2>Сколько я уже знаю</h2>
+      <div class="big">${figure(done.length, ["книга прочитана", "книги прочитаны", "книг прочитано"])}${figure(sum(leaves), PAGES)}${figure(all.length, HEROES)}${figure(sum(q => q.t.twos.length), TIES)}${figure(sum(q => q.t.events), EVENTS)}${years.length > 1 && span ? figure(span, ["год между книгами", "года между книгами", "лет между книгами"]) : ""}</div>
+      <h3>По книгам</h3><ul class="per">${on.map(q => { const l = all.filter(k => k.startsWith(q.id + "/")).slice(0, 3); return `<li><button data-goto="@${q.id}"><span class="trio">${l.map(ava).join("")}</span><span><b>${esc(q.t.short)}</b>${count(q.t.by.size, HEROES)}, ${count(q.t.twos.length, TIES)}, ${count(q.t.events, EVENTS)}${q.state === "done" ? "" : `<em style="--p:${Math.round(q.t.pos * 100)}%"></em>`}</span></button></li>`; }).join("")}</ul>
+      ${all.length > 4 ? `<h3>У кого больше всего связей</h3><ol class="leaders">${all.slice(0, 5).map(k => `<li><button data-goto="${k}">${ava(k)}<span><b>${esc(hero(k).short)}</b>${esc(cityBy(k.split("/")[0]).t.short)}</span><i>${degree(k)}</i></button></li>`).join("")}</ol>` : ""}
+      ${kinds.length ? `<h3>Какие это связи</h3><ul class="sorts">${kinds.map(([w, o]) => `<li data-book="${o.book}"><span>${esc(w)}</span><i style="width:${n1(o.n / most * 100)}%;background:var(--${o.css})"></i><b>${o.n}</b></li>`).join("")}</ul>` : ""}</div>`;
     if (!c.open) c.showModal(); c.scrollTop = 0;
   }
-  $("card").addEventListener("click", e => { const b = e.target.closest("[data-stop]"); if (!b || root.hidden) return; e.stopPropagation(); const a = $("card").dataset.metro; if (!a) return chooser(b.dataset.stop); $("card").close(); start(a, b.dataset.stop); });
+  $("card").addEventListener("click", e => { const b = e.target.closest("[data-goto]"); if (!b || root.hidden) return; e.stopPropagation(); $("card").close(); const k = b.dataset.goto; light(null); if (k[0] === "@") { const c = cityBy(k.slice(1)); sel = null; cityCard(c); flyTo(c); } else pick(k); });
+  function heroCard(k) {
+    const p = hero(k), c = cityBy(k.split("/")[0]), l = world.links.filter(l => l.a === k || l.b === k);
+    panel(`<div class="mcard"><button data-m="card" aria-label="Карточка: ${esc(p.name)}">${ava(k)}</button><div><b>${esc(p.name)}</b><p>${esc(p.role)}</p><small>${esc(c.t.short)}, ${count(degree(k), TIES)}</small></div>${shutBtn}</div>
+      ${l.length ? `<div class="jumps">${l.map(x => { const o = x.a === k ? x.b : x.a; return `<button data-m="hop" data-v="${o}"><b>${ico("swap")}${esc(x.name)}</b><span>${esc(hero(o).short)}, «${esc(cityBy(o.split("/")[0]).t.short)}». ${esc(x.text)}</span></button>`; }).join("")}</div>` : ""}
+      <div class="acts2">${act("card", "Карточка героя", "book", 1)}</div>`);
+  }
+  function pick(k) { sel = k; light(k); if (!k) return idle(); if (k[0] === "@") return cityCard(cityBy(k.slice(1))); heroCard(k); const [x, y] = world.spot(k); if (view.k < .5) map.look(x, y, .66, 520); else map.reveal(x, y, 110); }
+  const flyTo = c => { map.box({ x: c.x - 30, y: c.y - HUB - 40, w: c.w + 60, h: c.h + HUB + (flat.matches ? 60 : 190) }); }; // снизу запас под кнопки масштаба
 
   /* ---------- Дочитанная книга: древо раскрывается сверху ---------- */
   function birth(c) {
-    const g = [...root.querySelectorAll(`.land[data-book="${c.id}"],.wiring[data-book="${c.id}"],.stops[data-book="${c.id}"],.cap[data-book="${c.id}"]`)], n = c.t.by.size, l = world.links.filter(l => [l.a, l.b].some(k => k.startsWith(c.id + "/"))).length;
-    flyTo(c); panel(`<div class="mcard"><div><b>Открыто древо «${esc(c.t.short)}»</b><p>${n} ${plural(n, "станция", "станции", "станций")}${l ? `, ${l} ${plural(l, "пересадка", "пересадки", "пересадок")} в другие книги` : ""}.</p></div>${shutBtn}</div><div class="acts2">${act("close", "Осмотреться")}${act("tour", "Прокатиться", "go", 1, `data-v="${c.id}"`)}</div>`);
+    const g = [...root.querySelectorAll(`.land[data-book="${c.id}"],.wiring[data-book="${c.id}"],.stops[data-book="${c.id}"],.cap[data-book="${c.id}"]`)], n = c.t.by.size;
+    flyTo(c); panel(`<div class="mcard"><div><b>Открыто древо «${esc(c.t.short)}»</b><p>${count(n, HEROES)} и ${count(c.t.twos.length, TIES)}. Древо видно целиком.</p></div>${shutBtn}</div><div class="acts2">${act("close", "Посмотреть", "", 1)}</div>`);
     if (calm.matches) return; const far = Math.hypot(c.w / 2 + 200, c.h + 200), t0 = performance.now(), svg = root.querySelector(".board"); let clip = svg.querySelector("#birth"); if (!clip) { svg.insertAdjacentHTML("afterbegin", '<clipPath id="birth" clipPathUnits="userSpaceOnUse"><circle/></clipPath>'); clip = svg.querySelector("#birth"); }
     const o = clip.firstChild; o.setAttribute("cx", c.hub[0]); o.setAttribute("cy", c.hub[1]); o.setAttribute("r", 0); g.forEach(e => e.setAttribute("clip-path", "url(#birth)"));
     const go = t => { const p = clamp((t - t0 - 350) / 1700, 0, 1); o.setAttribute("r", n1(far * (1 - (1 - p) ** 2))); if (p < 1 && !root.hidden) requestAnimationFrame(go); else g.forEach(e => e.removeAttribute("clip-path")); }; requestAnimationFrame(go);
   }
 
   /* ---------- Экран ---------- */
-  const tally = () => { const n = world.cities.filter(c => c.t).length, s = total(), p = passed(); $("mcount").textContent = n ? `${p ? "" : `${n} ${plural(n, "книга", "книги", "книг")}, `}${s} ${plural(s, "станция", "станции", "станций")}${p ? `, пройдено ${p}` : ""}` : "Ни одна книга пока не начата"; };
-  const voiced = () => { const b = root.querySelector("[data-m=voice]"), v = memo().voice; b.setAttribute("aria-pressed", v); b.setAttribute("aria-label", v ? "Выключить объявления" : "Включить объявления голосом"); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500V14.500H8L13 18.500V5.500L8 9.500Z${v ? "M16.500 9Q18.500 12 16.500 15M19 6.500Q22.500 12 19 17.500" : "M17 9.500L22 14.500M22 9.500L17 14.500"}"/></svg>`; };
+  const tally = () => { $("mcount").textContent = known().length ? "Все мои книги и герои" : "Ни одна книга пока не начата"; };
   async function show(id) {
-    if (!root.querySelector(".board")) root.innerHTML = `<div class="sea"><svg class="board" role="group" aria-label="Карта всех книг"><g class="cam"></g></svg></div><header class="enamel"><a href="#" class="back" aria-label="Полка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Полка</span></a><div><h1>Метро</h1><p id="mcount" role="status"></p></div><button data-m="voice"></button></header><div class="mfoot"><div class="mbtn"><button data-m="plus" aria-label="Крупнее"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button data-m="minus" aria-label="Мельче"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button data-m="fit" aria-label="Вся карта"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z"/></svg></button></div><div id="mpanel"></div></div>`;
-    document.body.classList.add("locked"); voiced(); const mine = card = {}; let cities; try { cities = await gather(); } catch (e) { console.error(e); $("mcount").textContent = "Карта не загрузилась. Проверь интернет и открой её ещё раз."; return; } if (card !== mine || root.hidden) return;
+    if (!root.querySelector(".board")) root.innerHTML = `<div class="sea"><svg class="board" role="group" aria-label="Карта всех книг"><g class="cam"></g></svg></div><header class="enamel"><a href="#" class="back" aria-label="Полка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Полка</span></a><div><h1>Метро</h1><p id="mcount" role="status"></p></div></header><div class="mfoot"><div class="mbtn"><button data-m="plus" aria-label="Крупнее"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button data-m="minus" aria-label="Мельче"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button data-m="fit" aria-label="Вся карта"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z"/></svg></button></div><div id="mpanel"></div></div>`;
+    document.body.classList.add("locked"); const mine = card = {}; let cities; try { cities = await gather(); } catch (e) { console.error(e); $("mcount").textContent = "Карта не загрузилась. Проверь интернет и открой её ещё раз."; return; } if (card !== mine || root.hidden) return;
     const box = root.querySelector(".board").getBoundingClientRect(), key = JSON.stringify([innerWidth > innerHeight, cities.map(c => [c.id, c.state, c.page?.page, c.page?.total, c.page?.done])]), same = key === show.key && view; show.key = key;
-    world = arrange(cities, box.width, box.height - (flat.matches ? 80 : 240)); world.legs = tracks(world); network(world); sel = from = null; map?.destroy(); paint(); idle(); tally();
+    world = arrange(cities, box.width, box.height - (flat.matches ? 80 : 240)); world.legs = tracks(world); network(world); sel = null; map?.destroy(); paint(); idle(); tally();
     map = mount(root.querySelector(".board"), { bounds: () => world.bounds, inset: () => ({ top: root.querySelector(".enamel").offsetTop + root.querySelector(".enamel").offsetHeight + 4, bottom: flat.matches ? 8 : root.querySelector("#mpanel").offsetHeight + 8 }), view: same ? view : null, onTap, onView }); fill();
     const m = memo(), done = cities.filter(c => c.state === "done" && c.t), news = done.filter(c => !(m.open || []).includes(c.id)), want = cities.find(c => c.id === id); if (news.length) keep({ open: [...new Set([...(m.open || []), ...done.map(c => c.id)])] });
     if (want && news.includes(want)) return birth(want); if (want) { cityCard(want); return flyTo(want); } if (m.open && news.length) return setTimeout(() => !root.hidden && card === mine && birth(news.at(-1)), 700);
   }
-  function leave() { card = null; if (root.hidden || !map) return; stop(); map.destroy(); map = null; document.body.classList.remove("locked"); }
-  let last = [0, 0]; root.addEventListener("pointerdown", e => { if (e.target.closest?.(".board")) { last = [e.clientX, e.clientY]; if (trip) trip.touch = true; } }, true);
-  root.addEventListener("pointermove", e => { if (trip?.touch && trip.follow && Math.hypot(e.clientX - last[0], e.clientY - last[1]) > 10) { trip.follow = false; root.classList.add("loose"); } });
-  root.addEventListener("pointerup", () => { if (trip) trip.touch = false; });
+  function leave() { card = null; if (root.hidden || !map) return; map.destroy(); map = null; document.body.classList.remove("locked"); }
+  let last = [0, 0]; root.addEventListener("pointerdown", e => { if (e.target.closest?.(".board")) { last = [e.clientX, e.clientY]; } }, true);
   function onTap(id, key) {
-    if (trip) { trip.follow = true; root.classList.remove("loose"); return; }
-    if (id?.[0] === "@" && lod !== "near") { const c = cityBy(id.slice(1)); light(null); sel = null; cityCard(c); return flyTo(c); }
+    if (id?.[0] === "@") { const c = cityBy(id.slice(1)); light(null); sel = null; cityCard(c); return flyTo(c); }
     const r = root.querySelector(".board").getBoundingClientRect(), x = (last[0] - r.left - view.x) / view.k, y = (last[1] - r.top - view.y) / view.k;
-    if (lod === "far" && !key) { const c = world.cities.find(c => x > c.x - 40 && x < c.x + c.w + 40 && y > c.y - HUB && y < c.y + c.h + 40); if (c) { light(null); sel = null; cityCard(c); return flyTo(c); } return pick(null); }
+    if (view.k < .25 && !key) { const c = world.cities.find(c => x > c.x - 40 && x < c.x + c.w + 40 && y > c.y - HUB && y < c.y + c.h + 40); if (c) { light(null); sel = null; cityCard(c); return flyTo(c); } return pick(null); }
     if (!id) { let m = 40 / view.k; for (const c of world.cities) if (c.t) for (const [i, n] of c.t.by) { const d = Math.hypot(n.x + c.dx + c.x - x, n.y + c.dy + c.y - y); if (d < m) { m = d; id = `${c.id}/${i}`; } } }
-    if (id === sel) id = null; const f = from; pick(id); if (f && id && id[0] !== "@") { from = f; heroCard(id); }
+    pick(id === sel ? null : id);
   }
   root.addEventListener("click", e => {
     const t = e.target.closest("[data-m],.purse [data-city]"); if (!t) return; const v = t.dataset.v, c = t.dataset.city && cityBy(t.dataset.city); if (c) { cityCard(c); return flyTo(c); }
-    ({ plus: () => map.zoom(1.45), minus: () => map.zoom(1 / 1.45), fit: () => { if (trip) trip.follow = false; map.whole(); }, voice: () => { keep({ voice: !memo().voice }); voiced(); if (memo().voice) { chime(); say("Осторожно, двери закрываются"); } else if ("speechSynthesis" in window) speechSynthesis.cancel(); },
-      close: () => { root.querySelector(".way").innerHTML = ""; pick(null); }, plan: () => chooser(), lucky: () => lucky(), tour: () => lucky(v), book: () => { location.hash = v; }, card: () => { const [b, i] = sel.split("/"); visit(b, i); }, hop: () => { root.querySelector(".way").innerHTML = ""; pick(v); },
-      depart: () => { from = sel; heroCard(sel); map.zoom(.8); }, arrive: () => start(from, sel), again: () => start(...v.split("|")), stop: () => { stop(); idle(); }, skip: () => { if (!trip) return; if (trip.phase === "hand") return step(); trip.follow = true; root.classList.remove("loose"); trip.fast = true; if (trip.phase === "look") trip.t0 = 0; } })[t.dataset.m]?.();
+    ({ plus: () => map.zoom(1.45), minus: () => map.zoom(1 / 1.45), fit: () => map.whole(),
+      close: () => pick(null), sum: () => summary(), book: () => { location.hash = v; }, card: () => { const [b, i] = sel.split("/"); visit(b, i); }, hop: () => pick(v) })[t.dataset.m]?.();
   });
-  document.addEventListener("visibilitychange", () => { if (trip && !document.hidden) trip.last = performance.now(); });
-  let turned = innerWidth > innerHeight; addEventListener("resize", () => { if (turned !== innerWidth > innerHeight) { turned = !turned; if (!root.hidden && !trip) show(); } });
-  return root.metro = { HASH, show, leave, start, pick, route, get world() { return world; }, get trip() { return trip; }, get view() { return view; } }; // на root: чтобы проверки видели карту изнутри
+  let turned = innerWidth > innerHeight; addEventListener("resize", () => { if (turned !== innerWidth > innerHeight) { turned = !turned; if (!root.hidden) show(); } });
+  return root.metro = { HASH, show, leave, pick, get world() { return world; }, get view() { return view; } }; // на root: чтобы проверки видели карту изнутри
 }

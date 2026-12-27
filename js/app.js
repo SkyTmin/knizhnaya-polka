@@ -51,7 +51,7 @@ const store = {
       if (!db || !user) return;
       this.uid = await user.id(); this.db = db;
       if (!this.uid) return;
-      for (const b of [...catalog, { id: "wall" }, { id: "metro" }]) { // wall: порядок и подписи на стене любимых, metro: где читатель уже ездил
+      for (const b of [...catalog, { id: "wall" }, { id: "metro" }]) { // wall: порядок и подписи на стене любимых, metro: какие древа уже показаны на карте
         const snap = await db.doc(`data/users/${this.uid}/${b.id}`).get();
         if (snap.metadata?.fromCache && !snap.exists) return;
         const far = snap.exists ? snap.data() : null, near = this.all[b.id];
@@ -418,7 +418,7 @@ const hall = setup({ $, esc, plural, store, shelf: () => catalog, open: fetchBoo
 function plot(pos) {
   useKinds(book.kinds); const all = known(pos), ties = pairs(pos), grown = own()?.grove, who = new Map(all.map(p => [p.id, { name: nameOf(p, pos), short: shortOf(p, pos).replaceAll("\u00ad", ""), role: last(p.names, pos).role, tint: tint(p) }]));
   const B = book, G = grown && own().grove(all.map(p => p.id), ties, { name: id => who.get(id).short, face: () => "", fresh: () => false }), L = !grown && book.tree && treeOf(pos);
-  return { pos, who, ties, early: (a, b) => B.ties.find(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))?.at ?? 1, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])), short: book.short, by: (G || L)?.by || new Map(), bounds: (G || L)?.bounds, tag: G?.tag, blood: L?.blood || [],
+  return { pos, who, ties, early: (a, b) => B.ties.find(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))?.at ?? 1, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])), short: book.short, lead: book.lead || 0, tail: book.tail || 0, events: book.events.filter(e => e.at <= pos).length, by: (G || L)?.by || new Map(), bounds: (G || L)?.bounds, tag: G?.tag, blood: L?.blood || [],
     html: G ? G.html : L ? drawTree(L, { face: () => "", words: id => words(id, pos).map(esc), name: id => esc(nameOf(person(id), pos)), tint: id => tint(person(id)), isNew: () => false, dead: id => person(id).dead <= pos }) : "" };
 }
 const metro = underground({ $, esc, plural, store, load, shelf: () => catalog, open: fetchBook, visit: (id, who) => { guest = { id, who }; location.hash = id; }, pic: (k, t) => svg(t.face(k.split("/")[1]), esc(t.who.get(k.split("/")[1]).name)),

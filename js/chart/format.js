@@ -10,7 +10,7 @@ const own = Object.prototype.hasOwnProperty, BAD = id => id in Object.prototype;
 const S = n => ({ k: "S", n }), I = { k: "I" }, C = { k: "C" }, D = { k: "D" }, N = { k: "N" }, F = { k: "F" }, E = { k: "E" }, B = { k: "B" }, O = o => ({ k: "O", o }), L = (of, max = 4000) => ({ k: "L", of, max }), M = (of, max = 400) => ({ k: "M", of, max });
 const said = n => L(O({ at: E, text: S(n) })), seen = L(O({ id: I, at: E, to: E, text: S(300) })), KIND = { k: "K" };
 export const MAP = O({
-  id: I, title: S(200), short: S(80), author: S(160), year: S(20), lang: S(12), pages: N, lead: N, tail: N, length: N, colors: O({ main: C, soft: C, accent: C }), cover: I, skin: I, paint: I, air: I, search: I, faces: S(600), chest: S(60), kinds: M(KIND, 12), tones: M(L(C, 2), 20),
+  id: I, title: S(200), short: S(80), author: S(160), year: S(20), lang: S(12), pages: N, lead: N, tail: N, length: N, colors: O({ main: C, soft: C, accent: C }), cover: I, skin: I, paint: I, air: I, search: I, tone: C, type: I, tabs: O({ now: S(12), people: S(12), tree: S(12), past: S(12), words: S(12) }), faces: S(600), chest: S(60), kinds: M(KIND, 12), tones: M(L(C, 2), 20),
   recall: O({ title: S(80), before: S(80), near: S(80), asks: S(80), ties: O({ title: S(80), kinds: L(I, 12) }) }),
   chapters: L(O({ at: B, part: S(120), name: S(200) })), groups: L(O({ id: I, name: S(80), tint: C }), 40),
   people: L(O({ id: I, group: I, names: L(O({ at: E, name: S(120), short: S(60), role: S(160) }), 60), alias: S(400), look: E, female: F, facts: said(400), want: said(300), mark: said(200), stages: L(O({ at: E, text: I })), moves: L(O({ at: E, group: I })), seen: E, clan: S(60), dead: E }), 600),
@@ -22,7 +22,7 @@ export const MAP = O({
   secrets: L(O({ id: I, at: E, text: S(300), knows: seen, hide: seen, over: O({ at: E, text: S(300) }) })), letters: L(O({ at: E, a: { ...I, nil: true }, b: { ...I, nil: true }, text: S(300) })),
 });
 export const LOOK = O({ hair: L({ k: "W" }, 3), back: { k: "W" }, w: N, h: N, jaw: N, fat: N, neck: N, my: N, gap: N, browW: N, skin: C, browC: C, eyes: L({ k: "W" }, 3), brow: { k: "W" }, nose: { k: "W" }, mouth: { k: "W" }, beard: L({ k: "W" }, 3), cloth: L({ k: "W" }, 4), extra: L({ k: "W" }, 12) });
-export const FILE = O({ format: S(20), version: N, id: I, title: S(200), author: S(160), year: S(20), lang: S(12), spine: C, frame: I, cover: I, fit: I, made: O({ by: I, name: S(80), date: S(20) }), prints: O({ step: N, length: N, bags: L({ k: "H" }, 60000) }), quotes: L(L({ k: "Q" }, 2), 20000), ok: L(S(400), 2000), apart: L(S(90), 4000), words: M(M(S(2000), 20000), 12) });
+export const FILE = O({ format: S(20), version: N, id: I, title: S(200), author: S(160), year: S(20), lang: S(12), spine: C, frame: I, cover: I, fit: I, upto: N, made: O({ by: I, name: S(80), date: S(20) }), prints: O({ step: N, length: N, bags: L({ k: "H" }, 60000) }), quotes: L(L({ k: "Q" }, 2), 20000), ok: L(S(400), 2000), apart: L(S(90), 4000), words: M(M(S(2000), 20000), 12) });
 /* ---------- Строгое чтение: лишнее выбрасываем, испорченное называем ---------- */
 export function read(v, type, x, path = "") { // x: { bad(путь, что), end(ссылка, путь), begin(…) }
   const no = why => { x.bad(path, why); return undefined; };
@@ -72,6 +72,12 @@ function settle(m, bad) { // то, что build_book.py делает с наши
 export const idOf = (title, author) => { let h = 2166136261; for (const c of (author + "|" + title).toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\p{N}|]/gu, "")) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return "k" + h.toString(36); };
 export function parse(text) { // ответ нейросети часто приходит с пояснениями вокруг: берём то, что между первой и последней скобкой
   if (text.length > MAX) throw Object.assign(new Error("big"), { code: "big" }); const a = text.indexOf("{"), b = text.lastIndexOf("}"); if (a < 0 || b < a) throw Object.assign(new Error("json"), { code: "json" }); try { return JSON.parse(text.slice(a, b + 1)); } catch { throw Object.assign(new Error("json"), { code: "json" }); }
+}
+export function patch(text) { // ответ чата оборвался на полуслове или в нём кавычка не там: закрываем скобки и берём всё, что дошло целым
+  const a = text.indexOf("{"); if (a < 0) throw Object.assign(new Error("json"), { code: "json" }); let out = "", str = false, open = [], good = null; const next = i => { while (i < text.length && /\s/.test(text[i])) i++; return text[i]; };
+  for (let i = a; i < text.length; i++) { const c = text[i]; if (str) { if (c === "\\") { out += c + (text[++i] ?? ""); continue; } if (c === '"') { const n = next(i + 1); if (n === undefined || ",:}]".includes(n)) { str = false; out += c; } else out += '\\"'; } else out += c === "\n" ? "\\n" : c < " " ? " " : c; continue; }
+    if (c === '"') { str = true; out += c; } else if (c === "{" || c === "[") { open.push(c === "{" ? "}" : "]"); out += c; } else if (c === "}" || c === "]") { if (open.pop() !== c) break; out += c; good = [out.length, open.toReversed().join("")]; if (!open.length) break; } else if (c === ",") { if (!"}]".includes(next(i + 1) || ",")) out += c; } else out += c; }
+  try { return JSON.parse(out.slice(0, good[0]) + good[1]); } catch { throw Object.assign(new Error("json"), { code: "json" }); }
 }
 export const isDraft = j => { const at = j?.map?.people?.[0]?.names?.[0]?.at ?? j?.map?.chapters?.[0]?.at ?? j?.map?.events?.[0]?.at; return typeof at === "string" || Number.isInteger(at) && at > 1 && at !== 9; };
 export function compile(j, book) { // book: { paras, size, prints } нужен только черновику. Отдаёт { chart, bad: [{ path, why, ref }] }

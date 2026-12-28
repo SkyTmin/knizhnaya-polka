@@ -57,6 +57,9 @@
    "type": "string",
    "pattern": "^[A-Za-z_][\\w-]{0,39}$"
   },
+  "upto": {
+   "type": "number"
+  },
   "made": {
    "type": "object",
    "properties": {
@@ -237,6 +240,54 @@
     "search": {
      "type": "string",
      "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+    },
+    "tone": {
+     "type": "string",
+     "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+    },
+    "type": {
+     "type": "string",
+     "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+    },
+    "tabs": {
+     "type": "object",
+     "properties": {
+      "now": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "maxLength": 12
+      },
+      "people": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "maxLength": 12
+      },
+      "tree": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "maxLength": 12
+      },
+      "past": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "maxLength": 12
+      },
+      "words": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "maxLength": 12
+      }
+     }
     },
     "faces": {
      "type": [

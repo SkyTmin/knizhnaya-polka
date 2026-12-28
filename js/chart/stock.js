@@ -16,13 +16,13 @@ async function fill() { // запись могла приехать из чуж�
   charts.clear(); links.clear(); let l = []; try { l = await vault.all("maps"); } catch { return; }
   for (const r of l) try { if (r.gone) continue; if (r.id.startsWith("chart:")) keep(compile(r.chart).chart, r); else if (r.id.startsWith("link:") && Array.isArray(r.knots) && r.knots.every(k => num(k?.[0]) && num(k?.[1])) && num(r.size) && num(r.length) && num(r.last)) links.set(r.id.slice(5), r); } catch (e) { console.error("карта не прочиталась", e); }
 }
-const keep = (c, r = {}) => { delete c.map.skin; charts.set(c.id, { ...c, added: r.added || Date.now() }); dress(c.id, c.map.paint, c.map.tones); return c; };
+const keep = (c, r = {}) => { delete c.map.skin; charts.set(c.id, { ...c, added: r.added || Date.now() }); dress(c.id, c.map); return c; };
 export async function add(chart) { const r = { id: "chart:" + chart.id, chart, added: Date.now(), saved: Date.now() }; await vault.put("maps", r); mark++; return keep(chart, r); }
 export async function drop(id) { await vault.change("maps", "chart:" + id, r => r && { id: r.id, gone: Date.now(), saved: Date.now() }); charts.delete(id); for (const [b, l] of [...links]) if (l.chart === id) await untie(b); }
 export async function untie(book) { links.delete(book); await vault.put("maps", { id: "link:" + book, gone: Date.now(), saved: Date.now() }).catch(() => {}); }
 /* ---------- Карта как книга на полке ---------- */
 const PAINTS = ["#7a3b2e", "#2f5d62", "#5b4b8a", "#8a5a14", "#1f5a44", "#8a2a4f"];
-export const entries = () => [...charts.values()].map(c => ({ id: c.id, title: c.map.title, short: c.map.short, author: c.map.author, year: +(/\d{3,4}/.exec(c.map.year || "")?.[0] || 0), cover: c.cover || c.map.cover || "city", spine: c.spine || c.map.colors?.main || PAINTS[[...c.id].reduce((n, x) => n + x.charCodeAt(0), 0) % PAINTS.length], frame: c.frame || "plain", mine: true, by: c.made?.by }));
+export const entries = () => [...charts.values()].map(c => ({ id: c.id, title: c.map.title, short: c.map.short, author: c.map.author, year: +(/\d{3,4}/.exec(c.map.year || "")?.[0] || 0), cover: c.cover || c.map.cover || "city", spine: c.spine || c.map.colors?.main || PAINTS[[...c.id].reduce((n, x) => n + x.charCodeAt(0), 0) % PAINTS.length], frame: c.frame || "plain", mine: true, by: c.made?.by, ...(c.upto > 0 && c.upto < 1 ? { upto: c.upto } : {}) }));
 const worn = new WeakMap(); export const open = id => { const c = charts.get(id); if (!c) return; if (!worn.has(c)) worn.set(c, c.words?.[tongue] && (c.lang || "ru").slice(0, 2) !== tongue ? words({ ...c.map, lang: c.lang }, c.words[tongue]) : c.map); return [worn.get(c), c.looks]; };
 export const linkOf = book => links.get(book), bookOf = chart => [...links].filter(([, l]) => l.chart === chart).sort((a, b) => (b[1].saved || 0) - (a[1].saved || 0)).map(x => x[0]);
 /* ---------- Линейка ---------- */

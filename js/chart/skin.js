@@ -2,6 +2,7 @@
 import { weave } from "../weave.js";
 import { KINDS } from "../links.js";
 import { t as $t } from "../say.js";
+import { palette, TYPES } from "./style.js";
 /* ---------- Где кто стоит ---------- */
 const plans = new WeakMap();
 export function plan(book) { // раскладку считаем один раз по всей книге: места не прыгают, пока читаешь. Пустые ряды складываются, поэтому впереди ничего не видно
@@ -24,12 +25,12 @@ export const PALETTES = {
   forest: [["#f3f8ef", "#1a2817", "#50634b", "#dfecd6", "#a9c39c", "#2a4a23", "#a5430f"], ["#111a0f", "#e9f3e4", "#acc2a4", "#1c2b18", "#3e5a37", "#0a1108", "#ffae7a"]], violet: [["#f8f4fc", "#271a38", "#625276", "#eae0f5", "#c0aada", "#42286a", "#b0265e"], ["#170f22", "#f0e8fa", "#bbaacd", "#271a38", "#4d3a6b", "#0d0815", "#ff96bd"]],
 };
 const KEYS = ["--bg", "--ink", "--dim", "--panel", "--line", "--green", "--pink"], FILL = { "--pinkbg": 6 };
-export function dress(id, name, tones = {}) { // краски страницы этой карты; tones: цвета её собственных видов связей, [для светлого, для тёмного]
-  let s = document.getElementById("skin-" + id); const p = PALETTES[name], own = Object.entries(tones || {}).map(([k, [a, b]]) => `--${k}:light-dark(${a},${b || a})`), css = [...p ? [...KEYS.map((k, i) => `${k}:light-dark(${p[0][i]},${p[1][i]})`), ...Object.entries(FILL).map(([k, i]) => `${k}:${p[0][i]}`)] : [], ...own], bonds = Object.keys(tones || {}).map(k => `[data-book="${id}"] :is(.bond,.tie,.glow).${k}{stroke:var(--${k})}`).join("");
-  if (!css.length) return s?.remove(); if (!s) { s = document.createElement("style"); s.id = "skin-" + id; document.head.append(s); } s.textContent = `[data-book="${id}"]{${css.join(";")}}${bonds}`;
+export function dress(id, { paint, tones, tone, type }) { // краски страницы этой карты; tone: один цвет, из которого выводятся остальные; tones: цвета её собственных видов связей, [для светлого, для тёмного]
+  let s = document.getElementById("skin-" + id); const p = PALETTES[paint] || (tone && !paint ? palette(tone) : null), face = Object.hasOwn(TYPES, type || "") ? `"${TYPES[type]}",Georgia,serif` : "", own = Object.entries(tones || {}).map(([k, [a, b]]) => `--${k}:light-dark(${a},${b || a})`), css = [...p ? [...KEYS.map((k, i) => `${k}:light-dark(${p[0][i]},${p[1][i]})`), ...Object.entries(FILL).map(([k, i]) => `${k}:${p[0][i]}`)] : [], ...own, ...face ? [`--serif:${face}`] : []], bonds = Object.keys(tones || {}).map(k => `[data-book="${id}"] :is(.bond,.tie,.glow).${k}{stroke:var(--${k})}`).join("");
+  if (!css.length) return s?.remove(); if (!s) { s = document.createElement("style"); s.id = "skin-" + id; document.head.append(s); } s.textContent = `[data-book="${id}"]{${css.join(";")}}${bonds}${face ? `[data-book="${id}"] :is(h1,h2,h3,dt,.place b,.pc b,.chap summary,.twins summary){font-family:${face}}` : ""}`;
 }
 /* ---------- То, что app.js ждёт от вида книги ---------- */
 const skins = new WeakMap(), TABS = [["now", $t("Сейчас")], ["people", $t("Герои")], ["tree", $t("Связи")], ["past", $t("История")], ["words", $t("Слова")]];
 export function skinOf(book) { // у книги с родовым древом остаётся общий семейный вид
-  if (book.tree) return undefined; if (!skins.has(book)) skins.set(book, { TABS, fresh() {}, NAMES: { tree: $t("Кто кому кто"), empty: $t("Пока известно слишком мало людей. Загляни через страницу.") }, grove: (ids, ties, o) => weave({ ...plan(book), KIND: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])) }, ids, ties, o) }); return skins.get(book);
+  if (book.tree) return undefined; if (!skins.has(book)) skins.set(book, { TABS: TABS.map(([k, n]) => [k, book.tabs?.[k] || n]), fresh() {}, NAMES: { tree: $t("Кто кому кто"), empty: $t("Пока известно слишком мало людей. Загляни через страницу.") }, grove: (ids, ties, o) => weave({ ...plan(book), KIND: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])) }, ids, ties, o) }); return skins.get(book);
 }

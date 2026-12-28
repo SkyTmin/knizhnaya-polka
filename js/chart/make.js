@@ -12,7 +12,7 @@ const SIZE = { key: 42000, file: 70000 }, FULL = 90000 /* книга короч�
 export const wid = b => "work:" + b.id;
 export const load = async b => { const w = await vault.get("maps", wid(b)); return w && !w.gone && w.v === 1 ? renew(w) : null; };
 export const keep = w => save(w);
-const save = w => vault.put("maps", { ...w, saved: Date.now() });
+const save = w => w.dead ? undefined : vault.put("maps", { ...w, saved: Date.now() });
 export const quit = b => vault.put("maps", { id: wid(b), gone: Date.now(), saved: Date.now() });
 function renew(w) { // работа, начатая ещё по старым правилам, много файлов подряд: что сделано, остаётся, дальше по-новому
   if (w.mode !== "file" || w.done) return w; const n = w.step === "read" ? w.n : w.parts.length; w.done = Array.from({ length: n }, (_, i) => i); w.full = w.size <= FULL; w.from = 0; w.upto = n && n < w.parts.length ? w.parts[n][0] : 0; w.step = n ? "grow" : "whole"; return w;

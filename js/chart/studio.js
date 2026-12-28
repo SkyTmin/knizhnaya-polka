@@ -29,6 +29,9 @@ async function hub(w, b) { // карта уже есть: включить, пр
 const ASK = "asked", sent = b => { try { localStorage.setItem(ASK, JSON.stringify({ id: b.id, t: Date.now() })); } catch { /* напомнить не выйдет */ } }, came = () => { try { localStorage.removeItem(ASK); } catch { /* пусть */ } };
 export function waiting() { try { const a = JSON.parse(localStorage.getItem(ASK)); return a && Date.now() - a.t < 3 * 864e5 ? a.id : null; } catch { return null; } } // файл отдан чату, а ответа ещё не приносили
 export const forget = came;
+export function cease(books) { // карту удаляют: идущую работу останавливаем насовсем, ответа из чата больше не ждём
+  if (job && books.has(job.b.id)) { job.w.dead = true; job.ctl.abort(); } if (books.has(waiting())) came();
+}
 export async function answer(b) { await start(b); const e = A.card.querySelector("[data-paste]"); e?.scrollIntoView({ block: "center" }); e?.focus({ preventScroll: true }); }
 async function round(w, b) {
   const q = await make.sheet(w, b); if (!mine(b)) return; if (!q) return hub(w, b); const first = w.step === "whole" && !w.from, share = typeof navigator.canShare === "function" && navigator.canShare({ files: [q.file] }), big = q.file.size > 3e5, step = (h, x) => `<li><b>${h}</b>${x}</li>`;

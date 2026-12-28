@@ -15,7 +15,7 @@ function rest() { const g = goals.goals(), x = goals.day(back(0)), m = Math.floo
 /* ---------- Плашка на полке ---------- */
 export function plaque() {
   const x = last(), g = goals.goals(), n = goals.streak(); if (!x && !goals.any()) return "";
-  return `${x ? `<a class="nowbook" href="${link(x)}">${A.thumb(x)}<span><small>${t("Сейчас читаю")}</small><b>${esc(x.title)}</b><span>${where(x)}</span><em>${x.own ? t("Читать дальше") : t("Открыть карту")}</em></span></a>` : ""}${g.on ? `<a class="nowweek" href="${HASH}"><span class="wkhead"><b>${t("Чтение за неделю")}</b><span>${n ? tn(n, "день подряд", "дня подряд", "дней подряд") : ""}</span></span>${week()}<span class="wkfoot">${rest()}</span></a>` : ""}<a class="allstat" href="${HASH}">${t("Статистика и цели")}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>`;
+  return `${x ? `<a class="nowbook" href="${link(x)}">${A.thumb(x)}<span><small>${t("Сейчас читаю")}</small><b>${esc(x.title)}</b><span>${where(x)}</span><em>${x.own ? t("Читать дальше") : t("Открыть карту")}</em></span></a>${A.offer(x)}` : ""}${g.on ? `<a class="nowweek" href="${HASH}"><span class="wkhead"><b>${t("Чтение за неделю")}</b><span>${n ? tn(n, "день подряд", "дня подряд", "дней подряд") : ""}</span></span>${week()}<span class="wkfoot">${rest()}</span></a>` : ""}<a class="allstat" href="${HASH}">${t("Статистика и цели")}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>`;
 }
 /* ---------- Страница ---------- */
 export async function show(el) { root = el; await goals.load(); draw(); const f = await A.faces().catch(() => null); heroes = f; const b = root.querySelector("[data-faces]"); if (b && f) b.outerHTML = known(); }

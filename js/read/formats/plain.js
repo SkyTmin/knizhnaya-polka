@@ -4,7 +4,7 @@ import { toText } from "../letters.js";
 import { Sorry } from "../sorry.js";
 
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const HEAD = /^\s{0,40}((часть|глава|книга|том|раздел|пролог|эпилог|предисловие|послесловие|введение|заключение|chapter|part|book|prologue|epilogue|introduction|kapitel|chapitre|capítulo|capitolo|bölüm)(\s+[\divxlcdm]+|\s+[а-яёa-z]+(ая|ый|ой|ий|ья|ое)?)?[.:]?(\s.{0,70})?|[ivxlcdm]{1,7}\.?|\d{1,3}\.?|第.{1,8}[章回节卷部])\s*$/iu;
+export const HEAD = /^\s{0,40}((часть|глава|книга|том|раздел|пролог|эпилог|предисловие|послесловие|введение|заключение|chapter|part|book|prologue|epilogue|introduction|kapitel|chapitre|capítulo|capitolo|bölüm)(\s+[\divxlcdm]+|\s+[а-яёa-z]+(ая|ый|ой|ий|ья|ое)?)?[.:]?(\s.{0,70})?|[ivxlcdm]{1,7}\.?|\d{1,3}\.?|第.{1,8}[章回节卷部])\s*$/iu;
 export function book(text, name = "") { // общий путь для всех форматов, где есть только голые слова
   text = text.replace(/\r\n?/g, "\n").replace(/\f/g, "\n\n").replace(/\u0000/g, ""); if (!text.trim()) throw new Sorry("notext");
   const lines = text.split("\n"), full = lines.filter(l => l.trim()), blank = lines.length - full.length, avg = full.reduce((n, l) => n + l.length, 0) / (full.length || 1), long = full.filter(l => l.length > 90).length / (full.length || 1);

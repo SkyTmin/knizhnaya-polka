@@ -55,7 +55,40 @@
       ".pdf",
       ".prc",
       ".txt",
-      ".zip"
+      ".zip",
+      "audio/mpeg",
+      "audio/mp4",
+      "audio/x-m4b",
+      "image/vnd.djvu",
+      "application/rtf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.oasis.opendocument.text",
+      "application/vnd.comicbook+zip",
+      ".cbz",
+      ".cbr",
+      ".cb7",
+      ".djvu",
+      ".djv",
+      ".rtf",
+      ".doc",
+      ".docx",
+      ".odt",
+      ".pdb",
+      ".lit",
+      ".lrf",
+      ".snb",
+      ".chm",
+      ".tcr",
+      ".rb",
+      ".pmlz",
+      ".htmlz",
+      ".txtz",
+      ".mp3",
+      ".m4a",
+      ".m4b",
+      ".opus",
+      ".flac"
      ]
     }
    ]
@@ -84,6 +117,28 @@
     ],
     "application/x-fictionbook+xml": [
      ".fb2"
+    ],
+    "image/vnd.djvu": [
+     ".djvu",
+     ".djv"
+    ],
+    "application/vnd.comicbook+zip": [
+     ".cbz"
+    ],
+    "application/vnd.comicbook-rar": [
+     ".cbr"
+    ],
+    "application/x-cb7": [
+     ".cb7"
+    ],
+    "application/x-ms-reader": [
+     ".lit"
+    ],
+    "application/x-sony-bbeb": [
+     ".lrf"
+    ],
+    "audio/x-m4b": [
+     ".m4b"
     ]
    }
   }

@@ -40,7 +40,9 @@ export async function openZip(file, free) { // free: своя резервная
     if (f.way !== 8) throw new Sorry("packed");
     try { return await inflate(body, f.size); } catch { throw new Sorry("broken"); }
   };
-  return { names: [...files.keys()], has: n => !!find(n), size: n => find(n)?.size || 0, bytes };
+  const slice = async (name, type = "") => { const f = find(name); if (!f || f.way !== 0 || f.flag & 1) return null; const h = new DataView(await file.slice(f.at, f.at + 30).arrayBuffer()), s = f.at + 30 + h.getUint16(26, true) + h.getUint16(28, true); return file.slice(s, s + f.pack, type); }; // несжатый кусок отдаём прямо из файла, не копируя в память
+  const text = async name => new TextDecoder().decode(await bytes(name) || new Uint8Array());
+  return { names: [...files.keys()], has: n => !!find(n), size: n => find(n)?.size || 0, bytes, text, slice };
 }
 
 /* ---------- Запись ---------- */

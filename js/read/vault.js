@@ -19,7 +19,7 @@ export const erase = id => run(["books", "files", "parts", "assets"], "readwrite
 // меняем запись, не теряя того, что в ней успели поменять рядом
 export const change = (s, key, f) => run(s, "readwrite", t => { const o = t.objectStore(s), q = o.get(key), out = {}; q.onsuccess = () => { const v = f(q.result); if (v) { o.put(v); out.result = v; } }; return out; });
 // картинки храним байтами: старые айфоны теряли в базе сами файлы
-export const pack = async blob => ({ data: await blob.arrayBuffer(), type: blob.type });
-export const unpack = r => r && new Blob([r.data], { type: r.type || "" });
+export const pack = async blob => blob.size > 4e7 ? { blob: new Blob([blob], { type: blob.type }), type: blob.type } : { data: await blob.arrayBuffer(), type: blob.type }; // а большую запись целиком в память не поднять, её кладём файлом
+export const unpack = r => r && (r.blob || new Blob([r.data], { type: r.type || "" }));
 export async function room() { try { const e = await navigator.storage.estimate(); return { used: e.usage || 0, all: e.quota || 0 }; } catch { return null; } }
 export async function stay() { try { return await navigator.storage.persisted() || await navigator.storage.persist(); } catch { return false; } }

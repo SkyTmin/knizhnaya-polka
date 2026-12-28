@@ -3,6 +3,7 @@
 import { kit, addScenes } from "./scenes.js";
 import { addFinds, find } from "./macondo.js";
 import { heart as mark } from "./tree.js";
+import { t as $t, folds } from "./say.js";
 const { R, C, P, L, many, at } = kit;
 const E = (x, y, a, b, f, e = "") => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${e}/>`;
 const I = ["#0f1830", "#1b2740", "#32436a", "#546a95", "#869cc2", "#bccae0", "#e6ecf5", "#ffffff"], WARM = "#ffd58a", RED = "#b8123f", GOLD = "#e0aa1e";
@@ -126,9 +127,9 @@ function track(w, pos, on) {
   return `<g class="steps" data-track="${on}">${html}</g>`;
 }
 const plan = (walks, pos, spots, pick) => { const seen = new Set(walks.flatMap(w => w.stops.filter(s => s.at <= pos).map(s => s.spot)));
-  return `<svg class="plan" viewBox="0 0 360 272" role="img" aria-label="Карта: ${esc(spots.filter(s => seen.has(s.id)).map(s => s.name).join(", "))}"><path class="ice" d="M360 92Q292 84 244 108Q196 124 150 78Q104 40 0 34V62Q86 68 128 104Q150 128 136 150Q104 178 0 170V204Q116 212 162 172Q196 142 254 140Q308 126 360 132Z"/><path class="ice thin" d="M124 188Q170 262 150 272M232 142Q250 210 360 226"/><text class="land" x="24" y="122">Васильевский</text><text class="land" x="24" y="136">остров</text><text class="land" x="306" y="34" text-anchor="middle">Петербургская</text><text class="land" x="306" y="48" text-anchor="middle">сторона</text><text class="water" x="322" y="115" text-anchor="middle">Нева</text>
+  return `<svg class="plan" viewBox="0 0 360 272" role="img" aria-label="${$t("Карта: {a}", { a: esc(spots.filter(s => seen.has(s.id)).map(s => s.name).join(", ")) })}"><path class="ice" d="M360 92Q292 84 244 108Q196 124 150 78Q104 40 0 34V62Q86 68 128 104Q150 128 136 150Q104 178 0 170V204Q116 212 162 172Q196 142 254 140Q308 126 360 132Z"/><path class="ice thin" d="M124 188Q170 262 150 272M232 142Q250 210 360 226"/><text class="land" x="24" y="122">${$t("Васильевский")}</text><text class="land" x="24" y="136">${$t("остров")}</text><text class="land" x="306" y="34" text-anchor="middle">${$t("Петербургская")}</text><text class="land" x="306" y="48" text-anchor="middle">${$t("сторона")}</text><text class="water" x="322" y="115" text-anchor="middle">${$t("Нева")}</text>
     ${walks.map((w, i) => i === pick ? track(w, pos, i) : "").join("")}
-    ${spots.filter(s => seen.has(s.id)).map(s => { const [x, y] = AT[s.id], [dx, dy] = SIDE[s.id]; return `<g class="spot${SURE.includes(s.id) ? "" : " guess"}"><circle cx="${x}" cy="${y}" r="7"/>${SURE.includes(s.id) ? "" : `<text class="q" x="${x}" y="${y + 4}" text-anchor="middle">?</text>`}<text x="${x + dx}" y="${y + dy + 4}" text-anchor="${Math.abs(dx) > 20 ? "start" : "middle"}">${s.id === "neva" ? "" : esc(s.name === "Дом Юлиана Мастаковича" ? "Юлиан Мастакович" : s.name)}</text></g>`; }).join("").replaceAll(`x="${AT.leru[0] + 36}"`, `x="${AT.leru[0] + 13}"`).replaceAll(`x="${AT.neva[0] + 40}"`, `x="${AT.neva[0] + 13}"`)}</svg>`; };
+    ${spots.filter(s => seen.has(s.id)).map(s => { const [x, y] = AT[s.id], [dx, dy] = SIDE[s.id]; return `<g class="spot${SURE.includes(s.id) ? "" : " guess"}"><circle cx="${x}" cy="${y}" r="7"/>${SURE.includes(s.id) ? "" : `<text class="q" x="${x}" y="${y + 4}" text-anchor="middle">?</text>`}<text x="${x + dx}" y="${y + dy + 4}" text-anchor="${Math.abs(dx) > 20 ? "start" : "middle"}">${s.id === "neva" ? "" : esc(s.name === "Дом Юлиана Мастаковича" ? $t("Юлиан Мастакович") : s.name)}</text></g>`; }).join("").replaceAll(`x="${AT.leru[0] + 36}"`, `x="${AT.leru[0] + 13}"`).replaceAll(`x="${AT.neva[0] + 40}"`, `x="${AT.neva[0] + 13}"`)}</svg>`; };
 
 /* ---------- Сколько осталось писать ---------- */
 function pile({ n, s }) {
@@ -142,9 +143,9 @@ function pile({ n, s }) {
 const ROW = [0, 212, 420], SPOT = { mama: [-192, 0], leru: [0, 0], yulian: [128, 0], mashka: [256, 0], petya: [-256, 1], liza: [-128, 1], vasya: [0, 1], arkady: [128, 1], mavra: [256, 1], ex: [-256, 2], clerk: [-128, 2], horoh: [0, 2], esper: [128, 2], ploh: [256, 2] };
 // Через кого герой попал в рассказ: про эту связь и говорит подпись под его именем
 const VIA = { vasya: "arkady", arkady: "vasya", liza: "vasya", yulian: "vasya", leru: "vasya", clerk: "vasya", mama: "liza", petya: "liza", ex: "liza", horoh: "arkady", esper: "arkady", ploh: "arkady", mavra: "arkady", mashka: "mavra" };
-const wrap = t => { const out = []; for (const w of t.split(" ")) out.length && w.length > 2 && (out.at(-1) + " " + w).length < 12 ? out.push(out.pop() + " " + w) : out.push(w); return out; };
+const wrap = t => folds(t, 12, 2);
 const elbow = (x0, y0, x1, y1, y) => { const s = Math.sign(x1 - x0), q = Math.min(13, Math.abs(x1 - x0) / 2); return s ? `M${x0} ${y0}V${y - q}Q${x0} ${y} ${x0 + s * q} ${y}H${x1 - s * q}Q${x1} ${y} ${x1} ${y + q}V${y1}` : `M${x0} ${y0}V${y1}`; };
-const KIND = { blood: "родители и дети", love: "любовь", crush: "влюблённость", friend: "дружба", power: "служба", talk: "знакомы" };
+const KIND = { blood: $t("родители и дети"), love: $t("любовь"), crush: $t("влюблённость"), friend: $t("дружба"), power: $t("служба"), talk: $t("знакомы") };
 export function grove(ids, ties, o) { // o: name(id), face(id), fresh(id). word(a, b): кем a приходится b
   const nodes = ids.filter(id => SPOT[id]).map(id => ({ id, x: SPOT[id][0], y: ROW[SPOT[id][1]] })), by = new Map(nodes.map(n => [n.id, n])); if (nodes.length < 2) return null;
   const key = (a, b) => [a, b].sort().join(), tie = (a, b) => ties.find(t => key(t.a, t.b) === key(a, b)), word = (a, b) => { const t = tie(a, b); return t ? { type: t.type, text: t.a === a ? t.say[0] : t.say.at(-1) } : null; };
@@ -166,7 +167,7 @@ export function grove(ids, ties, o) { // o: name(id), face(id), fresh(id). word(
   const badge = ([x, y, full], k) => `<g class="badge ${full ? "love" : "crush"}" data-edge="${k}" transform="translate(${x} ${y})"><circle r="14"/>${mark(full)}</g>`, used = new Set(lines.map(l => l.c));
   return { by, near: id => new Set([id, ...mates(id)]), edges: id => new Set(lines.filter(l => l.key.split(",").includes(id)).map(l => l.key)), extra: id => mates(id).filter(m => !drawn.has(key(id, m))).map(m => arc(id, m, tie(id, m).type)).join(""),
     tag: (id, hub) => { const w = told(id, hub), [a, b] = text(id, w); return `<text class="sign" y="50">${a.map(t => `<tspan class="nm" x="0" dy="20">${esc(t)}</tspan>`).join("")}${b.map(t => `<tspan x="0" dy="20" style="fill:var(--${w.type})">${esc(t)}</tspan>`).join("")}</text>`; },
-    legend: `<details class="legend"><summary>Линии</summary><div>${Object.entries(KIND).filter(([k]) => used.has(k)).map(([k, t]) => `<p><svg viewBox="0 0 46 24" aria-hidden="true"><path class="${k === "blood" ? k : "bond " + k}" d="M2 12H44"/>${["love", "crush"].includes(k) ? `<g transform="translate(23 12)"><circle class="under" r="11"/>${mark(k === "love")}</g>` : ""}</svg>${t}</p>`).join("")}</div></details>`,
+    legend: `<details class="legend"><summary>${$t("Линии")}</summary><div>${Object.entries(KIND).filter(([k]) => used.has(k)).map(([k, t]) => `<p><svg viewBox="0 0 46 24" aria-hidden="true"><path class="${k === "blood" ? k : "bond " + k}" d="M2 12H44"/>${["love", "crush"].includes(k) ? `<g transform="translate(23 12)"><circle class="under" r="11"/>${mark(k === "love")}</g>` : ""}</svg>${t}</p>`).join("")}</div></details>`,
     bounds: { x: x0, y: top, w: Math.max(...xs) + 66 - x0, h: end - top },
     html: `<clipPath id="disc"><circle r="37"/></clipPath>${[0, 2].map(i => `<rect class="band" x="-4000" width="8000" y="${ROW[i] - (i ? 62 : 1060)}" height="${i ? 1200 : 1206}"/>`).join("")}<g class="wires">${lines.map(l => `<path class="${l.c === "blood" ? l.c : "bond " + l.c}" data-edge="${l.key}" d="${l.d}"/>`).join("")}</g><g class="threads"></g>${nodes.map(n => `<g class="mn" tabindex="0" role="button" data-id="${n.id}" aria-label="${esc(o.name(n.id))}" transform="translate(${n.x} ${n.y})"><circle class="hit" r="50"/><circle r="37" fill="#dfe5ef"/><g clip-path="url(#disc)" color="#17261e"><g transform="translate(-43.5 -48) scale(.435)">${o.face(n.id)}</g></g><circle class="ring" r="46"/>${o.fresh(n.id) ? '<circle class="fresh" cx="-31" cy="-32" r="8"/>' : ""}<g class="hang"></g></g>`).join("")}${lines.filter(l => l.badge).map(l => badge(l.badge, l.key)).join("")}` };
 }
@@ -176,30 +177,30 @@ const loops = (() => { let d = "M4 30"; for (let i = 0; i < 15; i++) { const x =
 
 /* ---------- Что этой книге нужно своего ---------- */
 let day = null, pick = null, was = "";
-export const TABS = [["now", "Сейчас"], ["people", "Люди"], ["tree", "Древо"], ["past", "Дни"], ["chest", "Ящик"]];
+export const TABS = [["now", $t("Сейчас")], ["people", $t("Люди")], ["tree", $t("Древо")], ["past", $t("Дни")], ["chest", $t("Ящик")]];
 export const fresh = () => { day = pick = null; };
 export function extra({ book, pos }) { // под сценой: стопка бумаг
   const s = book.stack.filter(x => x.at <= pos).at(-1); if (!s?.text) return "";
-  return `<section><h2>Сколько осталось писать</h2><div class="pile">${pile(s)}<p>${esc(s.text)}</p></div></section>`;
+  return `<section><h2>${$t("Сколько осталось писать")}</h2><div class="pile">${pile(s)}<p>${esc(s.text)}</p></div></section>`;
 }
 export const views = {
   past({ book, pos, isNew }) {
     if (was !== book.id + pos) { was = book.id + pos; fresh(); }
-    const ch = book.chapters.filter(c => c.at <= pos); if (!ch.length) return '<section><p class="empty">Рассказ ещё не начался. Загляни через страницу.</p></section>';
+    const ch = book.chapters.filter(c => c.at <= pos); if (!ch.length) return `<section><p class="empty">${$t("Рассказ ещё не начался. Загляни через страницу.")}</p></section>`;
     const d = day ?? ch.length - 1, c = ch[d], end = book.chapters[d + 1]?.at ?? 2, ev = book.events.filter(e => e.at <= pos && e.at > c.at && e.at <= end), walks = book.walks.filter(w => w.day === d && w.stops.filter(s => s.at <= pos).length > 1), on = Math.min(pick ?? walks.length - 1, walks.length - 1), w = walks[on], done = w?.stops.every(s => s.at <= pos), pct = Math.floor(pos * 100), old = ev.some(e => !isNew(e));
-    return `<section class="ink"><svg viewBox="0 0 338 36" role="img" aria-label="Прочитано ${pct}% рассказа"><path class="dry" d="${loops}" pathLength="100"/><path class="wet" d="${loops}" pathLength="100" stroke-dasharray="${pos * 100} 200"/></svg><p>Прочитано ${pct}%</p></section>
-      <nav class="leaves" aria-label="Дни рассказа">${ch.map((x, i) => { const [a, ...b] = x.part.split(" "); return `<button data-day="${i}" aria-pressed="${i === d}"><b>${esc(a)}</b><span>${esc(b.join(" "))}</span></button>`; }).join("")}</nav>
-      <section><h2>${esc(c.name)}</h2>${ev.length ? `<ol class="hours">${ev.map(e => `<li${isNew(e) ? ' class="new"' : ""}>${e.hour ? `<span class="at">${clock(e.hour)}<small>${esc(e.said)}</small></span>` : '<span class="at"></span>'}<p>${isNew(e) && old ? "<b>Новое.</b> " : ""}${esc(e.text)}</p></li>`).join("")}</ol>` : '<p class="dim" style="margin-top:8px">Здесь пока ничего важного не случилось.</p>'}</section>
-      ${w ? `<section><h2>Кто куда ходил</h2><p class="dim" style="margin-top:6px">Крупные следы Аркадия, мелкие Васины.</p><div class="roads">${plan(walks, pos, book.spots, on)}<div class="ways">${walks.map((x, i) => `<button data-walk="${i}" aria-pressed="${i === on}"><b>${esc(x.name)}</b>${i === on ? `<span>${esc(x.stops.filter((s, k, l) => s.at <= pos).map(s => book.spots.find(p => p.id === s.spot).name).join(" → "))}${done ? "<br>" + esc(x.text) : " → …"}</span>` : ""}</button>`).join("")}</div></div>${walks.some(x => x.stops.some(s => s.at <= pos && !SURE.includes(s.spot))) ? '<p class="dim">Знак вопроса: где именно это место, в книге не сказано.</p>' : ""}</section>` : ""}`;
+    return `<section class="ink"><svg viewBox="0 0 338 36" role="img" aria-label="${$t("Прочитано {a}% рассказа", { a: pct })}"><path class="dry" d="${loops}" pathLength="100"/><path class="wet" d="${loops}" pathLength="100" stroke-dasharray="${pos * 100} 200"/></svg><p>${$t("Прочитано {a}%", { a: pct })}</p></section>
+      <nav class="leaves" aria-label="${$t("Дни рассказа")}">${ch.map((x, i) => { const [a, ...b] = x.part.split(" "); return `<button data-day="${i}" aria-pressed="${i === d}"><b>${esc(a)}</b><span>${esc(b.join(" "))}</span></button>`; }).join("")}</nav>
+      <section><h2>${esc(c.name)}</h2>${ev.length ? `<ol class="hours">${ev.map(e => `<li${isNew(e) ? ' class="new"' : ""}>${e.hour ? `<span class="at">${clock(e.hour)}<small>${esc(e.said)}</small></span>` : '<span class="at"></span>'}<p>${isNew(e) && old ? `<b>${$t("Новое.")}</b> ` : ""}${esc(e.text)}</p></li>`).join("")}</ol>` : `<p class="dim" style="margin-top:8px">${$t("Здесь пока ничего важного не случилось.")}</p>`}</section>
+      ${w ? `<section><h2>${$t("Кто куда ходил")}</h2><p class="dim" style="margin-top:6px">${$t("Крупные следы Аркадия, мелкие Васины.")}</p><div class="roads">${plan(walks, pos, book.spots, on)}<div class="ways">${walks.map((x, i) => `<button data-walk="${i}" aria-pressed="${i === on}"><b>${esc(x.name)}</b>${i === on ? `<span>${esc(x.stops.filter((s, k, l) => s.at <= pos).map(s => book.spots.find(p => p.id === s.spot).name).join(" → "))}${done ? "<br>" + esc(x.text) : " → …"}</span>` : ""}</button>`).join("")}</div></div>${walks.some(x => x.stops.some(s => s.at <= pos && !SURE.includes(s.spot))) ? `<p class="dim">${$t("Знак вопроса: где именно это место, в книге не сказано.")}</p>` : ""}</section>` : ""}`;
   },
   chest({ book, pos, got, isNew }) {
     const l = book.finds.filter(f => f.at <= pos).toReversed(), shut = l.filter(f => !got.has(f.pic)).length, g = book.glossary.filter(x => x.at <= pos).toReversed(), old = g.some(x => !isNew(x));
-    return `<section><h2>Ящик стола</h2><p class="dim" style="margin-top:6px">Сюда ложатся вещи из рассказа. Новая приходит под сургучом, сломай печать.</p>${shut > 1 ? '<button class="go" id="openall" style="margin-top:12px">Распечатать все</button>' : ""}
-      ${l.length ? `<div class="finds">${l.map(f => got.has(f.pic) ? `<div class="find">${find(f.pic, esc(f.name))}<b>${esc(f.name)}</b><span>${esc(f.text)}</span></div>` : `<button class="find shut" data-find="${f.pic}">${SEALED}<b>Под печатью</b><span>Нажми, чтобы открыть</span></button>`).join("")}</div>` : '<p class="empty">Ящик пока пуст.</p>'}</section>
-      <section><h2>Словарик</h2>${g.length ? `<dl>${g.map(x => `<div><dt>${esc(x.term)}</dt><dd>${isNew(x) && old ? '<span class="tag">Новое.</span> ' : ""}${esc(x.text)}</dd></div>`).join("")}</dl>` : '<p class="empty">Пока ни одного непонятного слова.</p>'}</section>`;
+    return `<section><h2>${$t("Ящик стола")}</h2><p class="dim" style="margin-top:6px">${$t("Сюда ложатся вещи из рассказа. Новая приходит под сургучом, сломай печать.")}</p>${shut > 1 ? `<button class="go" id="openall" style="margin-top:12px">${$t("Распечатать все")}</button>` : ""}
+      ${l.length ? `<div class="finds">${l.map(f => got.has(f.pic) ? `<div class="find">${find(f.pic, esc(f.name))}<b>${esc(f.name)}</b><span>${esc(f.text)}</span></div>` : `<button class="find shut" data-find="${f.pic}">${SEALED}<b>${$t("Под печатью")}</b><span>${$t("Нажми, чтобы открыть")}</span></button>`).join("")}</div>` : `<p class="empty">${$t("Ящик пока пуст.")}</p>`}</section>
+      <section><h2>${$t("Словарик")}</h2>${g.length ? `<dl>${g.map(x => `<div><dt>${esc(x.term)}</dt><dd>${isNew(x) && old ? `<span class="tag">${$t("Новое.")}</span> ` : ""}${esc(x.text)}</dd></div>`).join("")}</dl>` : `<p class="empty">${$t("Пока ни одного непонятного слова.")}</p>`}</section>`;
   },
 };
-export const news = n => `<button class="news" data-go="chest">${SEALED}<span><b>${n}</b>Распечатать</span></button>`;
+export const news = n => `<button class="news" data-go="chest">${SEALED}<span><b>${n}</b>${$t("Распечатать")}</span></button>`;
 export function click(e) { // true: касание наше, экран надо перерисовать
   const d = e.target.closest("[data-day]"), w = e.target.closest("[data-walk]"); if (d) { day = +d.dataset.day; pick = null; return true; } if (w) { pick = +w.dataset.walk; return true; }
   return false;

@@ -2,6 +2,7 @@
 import * as reader from "./reader.js";
 import * as marks from "./marks.js";
 import * as picked from "./picked.js";
+import * as grab from "./grab.js";
 import * as aloud from "./aloud.js";
 import * as pace from "./pace.js";
 import * as goals from "./goals.js";
@@ -11,8 +12,9 @@ const P = reader.plug, I = { say: '<path d="M4 10v4h4l5 4V6L8 10zM16 9c1.500 1.5
 export const menu = []; // { icon, name, note?, run, show? }: другие части добавляют свои строки
 export function wire(info) {
   P.open.push(() => { const { b, root } = reader.now(); marks.load(b.id); goals.load().then(goals.start); const u = document.createElement("i"); u.id = "ribbonup"; u.hidden = true; root.append(u); });
-  P.move.push(p => { if (!p.first) goals.moved(p); marks.ribbon(); requestAnimationFrame(marks.draw); aloud.moved(); pace.lay(); pair.moved(); });
-  P.close.push(() => { goals.flush(); aloud.stop(); if (pace.gliding()) pace.unglide(); pace.setRule(0); pair.stop(); picked.hide(); }); P.drawn.push(() => requestAnimationFrame(marks.draw)); P.refit.push(() => pair.refit());
+  P.move.push(p => { if (!p.first) goals.moved(p); marks.ribbon(); requestAnimationFrame(() => { marks.draw(); grab.draw(); }); aloud.moved(); pace.lay(); pair.moved(); });
+  P.close.push(() => { goals.flush(); aloud.stop(); if (pace.gliding()) pace.unglide(); pace.setRule(0); pair.stop(); grab.clear(); picked.hide(); }); P.drawn.push(() => requestAnimationFrame(marks.draw)); P.refit.push(() => { pair.refit(); grab.clear(); });
+  P.stage.push(el => grab.wire(el, picked.fingers));
   P.tap.push((x, y, e) => marks.at(x, y, e) || pace.glideTap() || pace.ruleTap(x)); P.keys.b = () => marks.toggle(); P.keys.n = () => marks.note(at()); picked.watch(); document.addEventListener("visibilitychange", () => { if (document.hidden) goals.flush(); });
   P.actions = { ribbon: () => marks.toggle(), find: async () => (await import("./find.js")).panel(), marks: () => marks.panel(), more: () => more(info) };
 }

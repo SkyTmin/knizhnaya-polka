@@ -134,6 +134,19 @@
     "maxLength": 90
    }
   },
+  "words": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 2000
+    }
+   }
+  },
   "map": {
    "type": "object",
    "properties": {

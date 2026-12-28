@@ -1,6 +1,7 @@
 // Комната «Любимые герои»: стена с портретами из всех книг. Кто на стене, записано у каждой книги (fav), а порядок и заметки отдельно, в записи wall.
 // Имя, лицо и роль всегда берутся на странице читателя в той книге, откуда герой, поэтому лишнего стена не показывает.
 import { flying } from "./macondo.js";
+import { t as $t } from "./say.js";
 
 /* ---------- Рамы: у каждой книги своя, поле frame в books/index.json. Свет слева сверху, как у портретов ---------- */
 const P = (d, f, e = "") => `<path d="${d}" fill="${f}" ${e}/>`, S = (d, c, w, e = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${e}/>`;
@@ -65,7 +66,7 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   async function gather(ids = [...new Set(keys().map(k => k.split("/")[0]))]) {
     const got = new Map(await Promise.all(ids.map(async id => [id, await open(id)])));
     return { got, items: keys().map(key => { const [b, id] = key.split("/"), B = got.get(b); if (!B) return null; const c = shelf().find(x => x.id === b);
-      return as(B, pos => { const p = known(pos).find(p => p.id === id), s = store.get(b); return p && { key, b, id, frame: c.frame, spine: c.spine, book: B[0].short, page: s.done ? "книга прочитана" : s.pos != null ? `прочитано ${Math.floor(s.pos * 100)}%` : `страница ${s.page} из ${s.total}`, name: nameOf(p, pos), short: shortOf(p, pos), role: role(p, pos), tint: tint(p), art: face(p, pos), pic: pic(p, pos), bio: dossier(p, pos) }; }); }).filter(Boolean) };
+      return as(B, pos => { const p = known(pos).find(p => p.id === id), s = store.get(b); return p && { key, b, id, frame: c.frame, spine: c.spine, book: B[0].short, page: s.done ? $t("книга прочитана") : s.pos != null ? $t("прочитано {a}%", { a: Math.floor(s.pos * 100) }) : $t("страница {a} из {b}", { a: s.page, b: s.total }), name: nameOf(p, pos), short: shortOf(p, pos), role: role(p, pos), tint: tint(p), art: face(p, pos), pic: pic(p, pos), bio: dossier(p, pos) }; }); }).filter(Boolean) };
   }
 
   /* ---------- Заметки: сколько угодно, каждая помнит страницу и день. why: единственная подпись из первой версии, она становится заметкой ---------- */
@@ -73,14 +74,14 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   const write = (key, l) => { const w = wall(), why = { ...w.why }; delete why[key]; store.set("wall", { ...w, why, notes: { ...w.notes, [key]: l } }); };
   const hung = key => { const l = listOf(key); return l.find(n => n.pin) || l.at(-1); }; // какая висит под портретом: выбранная, а если не выбирал, последняя
   const draft = { get() { try { return JSON.parse(localStorage.getItem("note-draft") || "{}"); } catch { return {}; } }, set(key, t) { try { t ? localStorage.setItem("note-draft", JSON.stringify({ key, t })) : localStorage.removeItem("note-draft"); } catch { /* останется в поле */ } } };
-  const stamp = n => [n.end ? "Книга прочитана" : n.p ? `Страница ${n.p}` : n.q != null ? `Прочитано ${n.q}%` : "", n.d ? new Date(n.d).toLocaleDateString("ru", { day: "numeric", month: "long", ...(new Date(n.d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) }) : ""].filter(Boolean).join(", ");
+  const stamp = n => [n.end ? $t("Книга прочитана") : n.p ? $t("Страница {a}", { a: n.p }) : n.q != null ? $t("Прочитано {a}%", { a: n.q }) : "", n.d ? new Date(n.d).toLocaleDateString("ru", { day: "numeric", month: "long", ...(new Date(n.d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) }) : ""].filter(Boolean).join(", ");
   let edit = -1, gone = null;
   function notes(key) {
     const l = listOf(key), d = draft.get(), top = hung(key), act = (k, i, name, word = name) => `<button data-act="${k}" data-i="${i}" aria-label="${name}">${word}</button>`;
-    const item = (n, i) => i === edit ? `<li class="editing"><textarea id="edit" rows="3" maxlength="600" aria-label="Текст заметки">${esc(n.t)}</textarea><button class="go" data-act="save" data-i="${i}">Сохранить</button></li>`
-      : `<li${n === top ? ' class="onwall"' : ""}><p>${esc(n.t)}</p><small>${esc(stamp(n))}${n === top ? `${stamp(n) ? ". " : ""}Висит под портретом` : ""}</small><span>${n === top ? "" : act("pin", i, "Повесить под портрет", "Под портрет")}${act("edit", i, "Править")}${act("del", i, "Удалить")}</span></li>`;
-    const rows = l.map(item); if (gone?.key === key) rows.splice(gone.i, 0, `<li class="gone2"><p>Заметка удалена</p><button data-act="back">Вернуть</button></li>`);
-    return `<div class="notes" data-notes="${esc(key)}"><label for="note">Новая заметка</label><textarea id="note" rows="2" maxlength="600" placeholder="Что думаешь о герое сейчас?">${d.key === key ? esc(d.t) : ""}</textarea><button class="go" data-act="add">Прикрепить</button>${rows.length ? `<ul>${rows.reverse().join("")}</ul>` : '<p class="dim">Пока пусто. Заметок может быть сколько угодно, и каждая запомнит твою страницу.</p>'}</div>`;
+    const item = (n, i) => i === edit ? `<li class="editing"><textarea id="edit" rows="3" maxlength="600" aria-label="${$t("Текст заметки")}">${esc(n.t)}</textarea><button class="go" data-act="save" data-i="${i}">${$t("Сохранить")}</button></li>`
+      : `<li${n === top ? ' class="onwall"' : ""}><p>${esc(n.t)}</p><small>${esc(stamp(n))}${n === top ? `${stamp(n) ? ". " : ""}${$t("Висит под портретом")}` : ""}</small><span>${n === top ? "" : act("pin", i, $t("Повесить под портрет"), $t("Под портрет"))}${act("edit", i, $t("Править"))}${act("del", i, $t("Удалить"))}</span></li>`;
+    const rows = l.map(item); if (gone?.key === key) rows.splice(gone.i, 0, `<li class="gone2"><p>${$t("Заметка удалена")}</p><button data-act="back">${$t("Вернуть")}</button></li>`);
+    return `<div class="notes" data-notes="${esc(key)}"><label for="note">${$t("Новая заметка")}</label><textarea id="note" rows="2" maxlength="600" placeholder="${$t("Что думаешь о герое сейчас?")}">${d.key === key ? esc(d.t) : ""}</textarea><button class="go" data-act="add">${$t("Прикрепить")}</button>${rows.length ? `<ul>${rows.reverse().join("")}</ul>` : `<p class="dim">${$t("Пока пусто. Заметок может быть сколько угодно, и каждая запомнит твою страницу.")}</p>`}</div>`;
   }
   const tidy = s => s.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   function commit() { // дописанное не теряется, даже если карточку просто смахнули
@@ -102,18 +103,18 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   }
 
   /* ---------- Сама комната ---------- */
-  const slip = key => { const n = listOf(key).length; return n ? `<span class="slip${n > 1 ? " many" : ""}"><q>${esc(hung(key).t)}</q></span>${n > 1 ? `<span class="morenotes">и ещё ${n - 1} ${plural(n - 1, "заметка", "заметки", "заметок")}</span>` : ""}` : ""; };
+  const slip = key => { const n = listOf(key).length; return n ? `<span class="slip${n > 1 ? " many" : ""}"><q>${esc(hung(key).t)}</q></span>${n > 1 ? `<span class="morenotes">${$t("и ещё {a} {b}", { a: n - 1, b: plural(n - 1, "заметка", "заметки", "заметок") })}</span>` : ""}` : ""; };
   const card = (m, i, fresh) => `<button class="por${i ? "" : " main"}${swap === m.key ? " held" : ""}${fresh ? " fresh" : ""}" data-por="${esc(m.key)}" aria-label="${esc(m.name)}, «${esc(m.book)}»">${framed(m, !i)}<span class="plate"><b>${esc(m.short)}</b><span>${esc(m.book)}</span></span>${slip(m.key)}</button>`;
   const seen = { get() { try { return JSON.parse(localStorage.getItem("wall-seen") || "[]"); } catch { return []; } }, set(l) { try { localStorage.setItem("wall-seen", JSON.stringify(l)); } catch { /* качнётся ещё раз */ } } };
   async function draw(glide) {
     const room = $("room"), rects = glide && !calm.matches ? new Map([...room.querySelectorAll("[data-por]")].map(e => [e.dataset.por, e.getBoundingClientRect()])) : new Map();
-    try { ({ items: list } = await gather()); } catch { $("count").textContent = "Портреты не загрузились. Проверь интернет и открой комнату ещё раз."; room.innerHTML = ""; return; }
+    try { ({ items: list } = await gather()); } catch { $("count").textContent = $t("Портреты не загрузились. Проверь интернет и открой комнату ещё раз."); room.innerHTML = ""; return; }
     if (swap && !list.some(m => m.key === swap)) swap = null;
     const books = new Set(list.map(m => m.b)).size, old = seen.get(), started = shelf().some(b => store.get(b.id));
-    $("count").textContent = list.length ? `${list.length} ${plural(list.length, "герой", "героя", "героев")} из ${books} ${plural(books, "книги", "книг", "книг")}` : "";
+    $("count").textContent = list.length ? $t("{a} {b} из {c} {d}", { a: list.length, b: plural(list.length, "герой", "героя", "героев"), c: books, d: plural(books, "книги", "книг", "книг") }) : "";
     room.className = list.length ? `wall${swap ? " choosing" : ""}` : "wall none";
-    room.innerHTML = list.length ? list.map((m, i) => card(m, i, !old.includes(m.key))).join("") + `<button class="por more" data-more>${PLUS}<span class="plate"><b>Повесить ещё</b></span></button>`
-      : `<div class="por main">${vacant(true)}</div><div class="hint"><h2>Стена пока пустая</h2><p>${started ? "Выбери героя, и здесь появится его портрет. Ещё это можно сделать сердечком в карточке героя." : "Сначала открой книгу и впиши страницу. Кого там встретишь, того и сможешь повесить."}</p>${started ? '<button class="go" data-more>Выбрать героя</button>' : '<a class="go" href="#">К книгам</a>'}</div>`;
+    room.innerHTML = list.length ? list.map((m, i) => card(m, i, !old.includes(m.key))).join("") + `<button class="por more" data-more>${PLUS}<span class="plate"><b>${$t("Повесить ещё")}</b></span></button>`
+      : `<div class="por main">${vacant(true)}</div><div class="hint"><h2>${$t("Стена пока пустая")}</h2><p>${started ? $t("Выбери героя, и здесь появится его портрет. Ещё это можно сделать сердечком в карточке героя.") : $t("Сначала открой книгу и впиши страницу. Кого там встретишь, того и сможешь повесить.")}</p>${started ? `<button class="go" data-more>${$t("Выбрать героя")}</button>` : `<a class="go" href="#">${$t("К книгам")}</a>`}</div>`;
     $("swapbar").hidden = !swap; $("tiphall").hidden = !list.length;
     seen.set(list.map(m => m.key));
     for (const e of room.querySelectorAll("[data-por]")) { // перевесили: портреты переезжают, а не прыгают
@@ -128,22 +129,22 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   function about(key, part = "bio") {
     const m = list.find(x => x.key === key), i = list.indexOf(m), c = $("card"); if (!m) return;
     commit(); edit = -1; gone = null; c.dataset.book = m.b;
-    const n = listOf(key).length, acts = [["visit", "Открыть в книге"], i && ["top", "Сделать главным"], list.length > 1 && ["swap", "Поменять местами"], ["off", "Убрать из любимых"]].filter(Boolean), seg = (k, name) => `<button data-part="${k}" data-key="${esc(key)}" aria-pressed="${k === part}">${name}</button>`;
-    c.innerHTML = `<div class="hero" style="--c:${m.tint}">${m.pic}<div><h2>${esc(m.name)}</h2><p>${esc(m.role)}</p></div><button class="x" aria-label="Закрыть">×</button></div><div class="in porcard">
+    const n = listOf(key).length, acts = [["visit", $t("Открыть в книге")], i && ["top", $t("Сделать главным")], list.length > 1 && ["swap", $t("Поменять местами")], ["off", $t("Убрать из любимых")]].filter(Boolean), seg = (k, name) => `<button data-part="${k}" data-key="${esc(key)}" aria-pressed="${k === part}">${name}</button>`;
+    c.innerHTML = `<div class="hero" style="--c:${m.tint}">${m.pic}<div><h2>${esc(m.name)}</h2><p>${esc(m.role)}</p></div><button class="x" aria-label="${$t("Закрыть")}">×</button></div><div class="in porcard">
       <p class="dim">«${esc(m.book)}», ${esc(m.page)}</p>
       <div class="acts">${acts.map(([k, name]) => `<button data-${k}="${esc(key)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${name}</button>`).join("")}</div>
-      <div class="seg">${seg("bio", "О герое")}${seg("notes", `Заметки <i data-n>${n || ""}</i>`)}</div>
+      <div class="seg">${seg("bio", $t("О герое"))}${seg("notes", `${$t("Заметки")} <i data-n>${n || ""}</i>`)}</div>
       <div class="part">${part === "notes" ? notes(key) : m.bio}</div></div>`;
     if (!c.open) { c.showModal(); c.scrollTop = 0; }
   }
 
   /* ---------- Кого повесить ---------- */
   async function choose() {
-    const c = $("card"), ids = shelf().filter(b => store.get(b.id)).map(b => b.id); let got; try { ({ got } = await gather(ids)); } catch { $("count").textContent = "Герои не загрузились. Проверь интернет и попробуй ещё раз."; return; }
+    const c = $("card"), ids = shelf().filter(b => store.get(b.id)).map(b => b.id); let got; try { ({ got } = await gather(ids)); } catch { $("count").textContent = $t("Герои не загрузились. Проверь интернет и попробуй ещё раз."); return; }
     delete c.dataset.book;
     const part = id => as(got.get(id), pos => { const all = known(pos), rows = groups().flatMap(g => all.filter(p => g.has(p))); return rows.length ? `<h3>${esc(got.get(id)[0].short)}</h3><div class="faces4">${rows.map(p => `<button data-pick="${id}/${p.id}" aria-pressed="${has(`${id}/${p.id}`)}" style="--k:${tint(p)}"><span class="ava">${pic(p, pos)}</span><i class="hh" aria-hidden="true">♥</i>${esc(shortOf(p, pos))}</button>`).join("")}</div>` : ""; });
     const html = ids.map(part).join("");
-    c.innerHTML = `<div class="in pickers"><button class="x" aria-label="Закрыть">×</button><h2>Кого повесить?</h2><p class="dim">Здесь все, кого уже видно к твоей странице.</p>${html || '<p class="empty">Героев ещё нет. Загляни сюда через пару страниц.</p>'}<div class="done"><button class="go" data-shut>Готово</button></div></div>`;
+    c.innerHTML = `<div class="in pickers"><button class="x" aria-label="${$t("Закрыть")}">×</button><h2>${$t("Кого повесить?")}</h2><p class="dim">${$t("Здесь все, кого уже видно к твоей странице.")}</p>${html || `<p class="empty">${$t("Героев ещё нет. Загляни сюда через пару страниц.")}</p>`}<div class="done"><button class="go" data-shut>${$t("Готово")}</button></div></div>`;
     c.showModal(); c.scrollTop = 0;
   }
 
@@ -151,7 +152,7 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   const bye = () => { clearTimeout(timer); $("undo").hidden = true; };
   function off(key) {
     const m = list.find(x => x.key === key), order = keys(); toggle(key); $("card").close(); draw(true);
-    $("undo").innerHTML = `<span>Портрет снят: ${esc(m.short)}${listOf(key).length ? "<br><small>Заметки останутся</small>" : ""}</span><button>Вернуть</button>`; $("undo").hidden = false;
+    $("undo").innerHTML = `<span>${$t("Портрет снят: {a}", { a: esc(m.short) })}${listOf(key).length ? `<br><small>${$t("Заметки останутся")}</small>` : ""}</span><button>${$t("Вернуть")}</button>`; $("undo").hidden = false;
     $("undo").lastChild.onclick = () => { if (!has(key)) toggle(key); keepOrder(order); bye(); draw(true); $("room").querySelector(`[data-por="${CSS.escape(key)}"]`)?.focus(); };
     clearTimeout(timer); timer = setTimeout(bye, 9000);
   }

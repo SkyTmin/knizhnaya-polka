@@ -1,6 +1,7 @@
 // «Сон смешного человека»: почти всё происходит ночью, поэтому здесь темно и рисует только свет. Любой огонь, от фонаря до солнца, расходится кольцами из штрихов.
 // Имён и лиц в рассказе нет, поэтому люди это силуэты с освещённым краем. Пунктиром те, кого рассказчик этой ночью сам не видел.
 import { kit, addScenes } from "./scenes.js";
+import { t as $t, folds } from "./say.js";
 const { R, C, P, L, many, at } = kit;
 const E = (x, y, a, b, f, e = "") => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${e}/>`;
 const N = ["#050f12", "#0b1e23", "#12303a", "#1d454e", "#33646b", "#6d9896", "#a9c4bf", "#dfeae5"], GAS = "#f6b63a", PALE = "#ffe6a8", STAR = "#4be3ac", BODY = "#0f272d";
@@ -98,11 +99,11 @@ export const face = (q, pos) => `<g>${LOOK[q.id]((q.stages || []).filter(s => s.
 const W = 128, H = 218, SPOT = { brother: [-2, 0], being: [-1, 0], folk: [0, 0], just: [1, 0], wise: [2, 0], pass: [-2, 1], girl: [-1, 1], me: [0, 1], eng: [1, 1], pals: [2, 1], mother: [-1, 2], capt: [0, 2], guests: [1, 2], mockers: [2, 2], host: [-1, 3], lady: [0, 3], kids: [1, 3] };
 // С кем связана подпись под именем, пока никто не выбран
 const VIA = { mother: "girl", pass: "girl", guests: "capt", host: "capt", lady: "capt", kids: "lady", just: "folk", wise: "folk", pals: "eng" };
-const wrap = t => { const out = []; for (const w of t.split(" ")) out.length && (out.at(-1) + " " + w).length < 13 ? out.push(out.pop() + " " + w) : out.push(w); return out; };
+const wrap = t => folds(t, 13);
 const elbow = (x0, y0, x1, y1, y) => { const s = Math.sign(x1 - x0), q = Math.min(13, Math.abs(x1 - x0) / 2, Math.abs(y - y0), Math.abs(y1 - y)), v = Math.sign(y - y0), u = Math.sign(y1 - y); return s ? `M${x0} ${y0}V${y - q * v}Q${x0} ${y} ${x0 + s * q} ${y}H${x1 - s * q}Q${x1} ${y} ${x1} ${y + q * u}V${y1}` : `M${x0} ${y0}V${y1}`; };
-const KIND = { kin: "родня", love: "любовь", friend: "приятели", laugh: "смеются", pity: "жалеет", hurt: "обидел", fear: "боится", talk: "просто рядом" };
+const KIND = { kin: $t("родня"), love: $t("любовь"), friend: $t("приятели"), laugh: $t("смеются"), pity: $t("жалеет"), hurt: $t("обидел"), fear: $t("боится"), talk: $t("просто рядом") };
 const speck = (() => { let h = ""; for (let i = 0; i < 90; i++) { const x = rnd(i + 500) * 1500 - 750, y = rnd(i + 700) * 1700 - 420, r = 1.2 + rnd(i + 900) * 2.2; h += i % 9 ? `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}"/>` : star4(x.toFixed(0) * 1, y.toFixed(0) * 1, 9, "").replace('fill=""', ""); } return `<g class="specks">${h}</g>`; })();
-export const NAMES = { tree: "Созвездие", empty: "Созвездие ещё не сложилось. Загляни через страницу." };
+export const NAMES = { tree: $t("Созвездие"), empty: $t("Созвездие ещё не сложилось. Загляни через страницу.") };
 export function grove(ids, ties, o) { // o: name(id), face(id), fresh(id)
   const nodes = ids.filter(id => SPOT[id]).map(id => ({ id, x: SPOT[id][0] * W, y: SPOT[id][1] * H })), by = new Map(nodes.map(n => [n.id, n])); if (nodes.length < 2) return null;
   const key = (a, b) => [a, b].sort().join(), tie = (a, b) => ties.find(t => key(t.a, t.b) === key(a, b)), word = (a, b) => { const t = tie(a, b); return t ? { type: t.type, text: t.a === a ? t.say[0] : t.say.at(-1) } : null; };
@@ -124,21 +125,21 @@ export function grove(ids, ties, o) { // o: name(id), face(id), fresh(id)
   const mates = id => nodes.filter(n => n.id !== id && tie(id, n.id)).map(n => n.id), xs = nodes.map(n => n.x), ys = nodes.map(n => n.y), top = Math.min(...ys) - (by.has("wise") ? 72 : 52), end = Math.max(...nodes.map(n => low(n.id))) + 4, x0 = Math.min(...xs) - 66, used = new Set(ties.map(t => t.type));
   return { by, near: id => new Set([id, ...mates(id)]), edges: id => new Set(lines.filter(l => l.key.split(",").includes(id)).map(l => l.key)), extra: id => mates(id).filter(m => !drawn.has(key(id, m))).map(m => arc(id, m, tie(id, m).type)).join(""),
     tag: (id, hub) => { const w = told(id, hub), [a, b] = text(id, w); return `<text class="sign" y="50">${a.map(t => `<tspan class="nm" x="0" dy="20">${esc(t)}</tspan>`).join("")}${b.map(t => `<tspan x="0" dy="20" style="fill:var(--${w.type})">${esc(t)}</tspan>`).join("")}</text>`; },
-    legend: `<details class="legend"><summary>Линии</summary><div>${Object.entries(KIND).filter(([k]) => used.has(k)).map(([k, t]) => `<p><svg viewBox="0 0 46 24" aria-hidden="true"><path class="bond ${k}" d="M2 12H44"/></svg>${t}</p>`).join("")}</div></details>`,
+    legend: `<details class="legend"><summary>${$t("Линии")}</summary><div>${Object.entries(KIND).filter(([k]) => used.has(k)).map(([k, t]) => `<p><svg viewBox="0 0 46 24" aria-hidden="true"><path class="bond ${k}" d="M2 12H44"/></svg>${t}</p>`).join("")}</div></details>`,
     bounds: { x: x0, y: top, w: Math.max(...xs) + 66 - x0, h: end - top },
     html: `<clipPath id="disc"><circle r="37"/></clipPath>${speck}<g class="wires">${lines.map(l => `<path class="bond ${l.c}" data-edge="${l.key}" d="${l.d}"/>`).join("")}</g><g class="threads"></g>${nodes.map(n => `<g class="mn" tabindex="0" role="button" data-id="${n.id}"${n.id === "me" ? " data-core" : ""} aria-label="${esc(o.name(n.id))}" transform="translate(${n.x} ${n.y})"><circle class="hit" r="50"/><circle class="disc" r="37"/><g clip-path="url(#disc)"><g transform="translate(-43.5 -48) scale(.435)">${o.face(n.id)}</g></g><circle class="ring" r="46"/>${o.fresh(n.id) ? '<circle class="fresh" cx="-31" cy="-32" r="8"/>' : ""}<g class="hang"></g></g>`).join("")}` };
 }
 
 /* ---------- Вкладки ---------- */
-export const TABS = [["now", "Сейчас"], ["people", "Люди"], ["tree", "Созвездие"], ["past", "Свеча"], ["words", "Проще"]];
+export const TABS = [["now", $t("Сейчас")], ["people", $t("Люди")], ["tree", $t("Созвездие")], ["past", $t("Свеча")], ["words", $t("Проще")]];
 export const fresh = () => {};
 // Настроение страницы: цвета меняются вместе с местом, где идёт рассказ
 const MOOD = { sn_dark: "deep", sn_space: "deep", sn_sun: "deep", sn_isle: "noon", sn_choir: "noon", sn_ruin: "ash", sn_dawn: "dawn", sn_road: "dawn" };
 export const mood = ({ book, pos }) => MOOD[book.scenes.filter(s => s.at <= pos).at(-1)?.bg] || "night";
-const hard = (x, tag) => `<details class="hard"><summary>${tag}<q>${esc(x.quote)}</q><span>Что это значит</span></summary><p>${esc(x.text)}</p></details>`;
+const hard = (x, tag) => `<details class="hard"><summary>${tag}<q>${esc(x.quote)}</q><span>${$t("Что это значит")}</span></summary><p>${esc(x.text)}</p></details>`;
 export function extra({ book, pos, isNew }) { // под сценой: последнее трудное место
   const x = book.ideas.filter(x => x.at <= pos).at(-1); if (!x) return "";
-  return `<section><h2>Трудное место</h2>${hard(x, "")}</section>`;
+  return `<section><h2>${$t("Трудное место")}</h2>${hard(x, "")}</section>`;
 }
 // Огарок: сколько осталось читать. Всё прочитанное уже дым
 const stub = left => { const h = Math.round(left * 230), y = 300 - h, out = left <= 0; return `<svg class="stub" viewBox="0 0 120 ${out ? 90 : h + 118}" aria-hidden="true"><g transform="translate(0 ${out ? -240 : h - 212})">${out ? L("M60 286q-9 -12 0 -24t0 -22", "var(--dim)", 3) : rings(60, y - 22, 20, 5, 10, "var(--fire)", 3, .9) + P(`M60 ${y - 44}Q74 ${y - 20} 68 ${y - 8}Q60 ${y + 2} 52 ${y - 8}Q46 ${y - 20} 60 ${y - 44}Z`, "var(--fire)") + P(`M60 ${y - 26}Q66 ${y - 14} 63 ${y - 8}Q60 ${y - 4} 57 ${y - 8}Q54 ${y - 14} 60 ${y - 26}Z`, "#fffbe8")}
@@ -146,13 +147,13 @@ const stub = left => { const h = Math.round(left * 230), y = 300 - h, out = left
 export const views = {
   past({ book, pos, isNew }) {
     const ch = book.chapters.filter(c => c.at <= pos), pct = Math.floor(pos * 100), end = i => book.chapters[i + 1]?.at ?? 2, old = book.events.some(e => e.at <= pos && !isNew(e));
-    return `<section><h2>Свеча</h2><p class="dim" style="margin-top:6px">${pos >= 1 ? "Свечка догорела, рассказ прочитан." : `Огонёк горит на твоей странице. Выше то, что уже прочитано, ниже то, что осталось. Прочитано ${pct}%.`}</p>
-      <div class="wick">${ch.map((c, i) => { const ev = book.events.filter(e => e.at <= pos && e.at > c.at && e.at <= end(i)); return `<h3>${esc(c.name)}</h3>${ev.length ? `<ol>${ev.map(e => `<li${isNew(e) ? ' class="new"' : ""}>${e.said ? `<small>${esc(e.said)}</small>` : ""}${isNew(e) && old ? "<b>Новое.</b> " : ""}${esc(e.text)}</li>`).join("")}</ol>` : '<p class="dim">Здесь пока ничего важного не случилось.</p>'}`; }).join("")}<div role="img" aria-label="Осталось ${100 - pct}%">${stub(1 - pos)}</div></div></section>`;
+    return `<section><h2>${$t("Свеча")}</h2><p class="dim" style="margin-top:6px">${pos >= 1 ? $t("Свечка догорела, рассказ прочитан.") : $t("Огонёк горит на твоей странице. Выше то, что уже прочитано, ниже то, что осталось. Прочитано {a}%.", { a: pct })}</p>
+      <div class="wick">${ch.map((c, i) => { const ev = book.events.filter(e => e.at <= pos && e.at > c.at && e.at <= end(i)); return `<h3>${esc(c.name)}</h3>${ev.length ? `<ol>${ev.map(e => `<li${isNew(e) ? ' class="new"' : ""}>${e.said ? `<small>${esc(e.said)}</small>` : ""}${isNew(e) && old ? `<b>${$t("Новое.")}</b> ` : ""}${esc(e.text)}</li>`).join("")}</ol>` : `<p class="dim">${$t("Здесь пока ничего важного не случилось.")}</p>`}`; }).join("")}<div role="img" aria-label="${$t("Осталось {a}%", { a: 100 - pct })}">${stub(1 - pos)}</div></div></section>`;
   },
   words({ book, pos, isNew }) {
-    const l = book.ideas.filter(x => x.at <= pos).toReversed(), g = book.glossary.filter(x => x.at <= pos).toReversed(), mix = v => v.some(x => !isNew(x)), tag = (x, m) => isNew(x) && m ? '<span class="tag">Новое.</span> ' : "";
-    return `<section><h2>Проще говоря</h2><p class="dim" style="margin-top:6px">Трудные места словами рассказчика. Сначала подумай сам, потом нажми, и будет то же самое простыми словами. Сверху самые свежие.</p>${l.length ? l.map(x => hard(x, tag(x, mix(l)))).join("") : '<p class="empty">Пока ни одного трудного места.</p>'}</section>
-      <section><h2>Старые слова</h2>${g.length ? `<dl>${g.map(x => `<div><dt>${esc(x.term)}</dt><dd>${tag(x, mix(g))}${esc(x.text)}</dd></div>`).join("")}</dl>` : '<p class="empty">Пока ни одного непонятного слова.</p>'}</section>`;
+    const l = book.ideas.filter(x => x.at <= pos).toReversed(), g = book.glossary.filter(x => x.at <= pos).toReversed(), mix = v => v.some(x => !isNew(x)), tag = (x, m) => isNew(x) && m ? `<span class="tag">${$t("Новое.")}</span> ` : "";
+    return `<section><h2>${$t("Проще говоря")}</h2><p class="dim" style="margin-top:6px">${$t("Трудные места словами рассказчика. Сначала подумай сам, потом нажми, и будет то же самое простыми словами. Сверху самые свежие.")}</p>${l.length ? l.map(x => hard(x, tag(x, mix(l)))).join("") : `<p class="empty">${$t("Пока ни одного трудного места.")}</p>`}</section>
+      <section><h2>${$t("Старые слова")}</h2>${g.length ? `<dl>${g.map(x => `<div><dt>${esc(x.term)}</dt><dd>${tag(x, mix(g))}${esc(x.text)}</dd></div>`).join("")}</dl>` : `<p class="empty">${$t("Пока ни одного непонятного слова.")}</p>`}</section>`;
   },
 };
 

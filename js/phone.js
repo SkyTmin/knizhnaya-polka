@@ -1,3 +1,4 @@
+import { t as $t } from "./say.js";
 // Полка на экране телефона и без интернета
 const nav = navigator, web = !window.claude && location.protocol.startsWith("http"); // внутри Claude этого нельзя, там страница живёт в чужой рамке
 export const apple = /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
@@ -17,20 +18,20 @@ export function luggage(hash, all) { // достать страницы из а�
   } catch { return null; }
 }
 
-const SHARE = '<svg viewBox="0 0 24 24" role="img" aria-label="квадрат со стрелкой вверх"><path d="M12 15V3.5M8 7l4-4 4 4M8 10.5H5.5V21h13V10.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SHARE = `<svg viewBox="0 0 24 24" role="img" aria-label="${$t("квадрат со стрелкой вверх")}"><path d="M12 15V3.5M8 7l4-4 4 4M8 10.5H5.5V21h13V10.5H16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8.5v7M8.5 12h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 export const strip = () => {
   const can = web && !installed && (apple || ask);
-  return `${can ? '<button id="install"><img src="icons/icon-192.png" width="48" height="48" alt=""><span><b>Поставить полку на экран</b>Будет открываться как приложение</span></button>' : ""}${ready ? `<p>${full ? "Всё готово для чтения без интернета." : "Полка сохранена в телефоне и откроется без интернета."}</p><button id="renew">Проверить обновление</button>${news ? `<p role="status">${news}</p>` : ""}` : ""}`;
+  return `${can ? `<button id="install"><img src="icons/icon-192.png" width="48" height="48" alt=""><span><b>${$t("Поставить полку на экран")}</b>${$t("Будет открываться как приложение")}</span></button>` : ""}${ready ? `<p>${full ? $t("Всё готово для чтения без интернета.") : $t("Полка сохранена в телефоне и откроется без интернета.")}</p><button id="renew">${$t("Проверить обновление")}</button>${news ? `<p role="status">${news}</p>` : ""}` : ""}`;
 };
 export async function install(card, all, name) {
   if (ask) { const a = ask; ask = null; a.prompt(); await a.userChoice.catch(() => {}); return tell(); }
   const back = location.href;
   history.replaceState(null, "", "#moi=" + pack({ shelf: all, name }));
-  card.innerHTML = `<div class="howto"><button class="x" aria-label="Закрыть">×</button><img src="icons/icon-192.png" width="76" height="76" alt=""><h2>Полка на экране телефона</h2>
-    <p>Сделай это прямо сейчас, не закрывая окошко: так на иконку переедут и твои страницы.</p>
-    <ol><li><span>Нажми «Поделиться» ${SHARE} в Safari. Если кнопки не видно, она спрятана под тремя точками.</span></li><li><span>Выбери «На экран „Домой“» ${PLUS}. Возможно, список надо прокрутить вниз.</span></li><li><span>Нажми «Добавить».</span></li><li><span>Один раз открой полку с иконки, пока есть интернет. Она сохранится в телефоне.</span></li></ol>
-    <p class="dim">Нужен именно Safari. Если сайт открылся внутри мессенджера, сначала открой его в Safari.</p></div>`;
+  card.innerHTML = `<div class="howto"><button class="x" aria-label="${$t("Закрыть")}">×</button><img src="icons/icon-192.png" width="76" height="76" alt=""><h2>${$t("Полка на экране телефона")}</h2>
+    <p>${$t("Сделай это прямо сейчас, не закрывая окошко: так на иконку переедут и твои страницы.")}</p>
+    <ol><li><span>${$t("Нажми «Поделиться» {a} в Safari. Если кнопки не видно, она спрятана под тремя точками.", { a: SHARE })}</span></li><li><span>${$t("Выбери «На экран „Домой“» {a}. Возможно, список надо прокрутить вниз.", { a: PLUS })}</span></li><li><span>${$t("Нажми «Добавить».")}</span></li><li><span>${$t("Один раз открой полку с иконки, пока есть интернет. Она сохранится в телефоне.")}</span></li></ol>
+    <p class="dim">${$t("Нужен именно Safari. Если сайт открылся внутри мессенджера, сначала открой его в Safari.")}</p></div>`;
   card.addEventListener("close", () => history.replaceState(null, "", back), { once: true });
   card.showModal(); card.scrollTop = 0;
 }
@@ -44,18 +45,18 @@ function offer() {
   if (!reg.waiting || !old) return; if (!document.hidden && document.documentElement.classList.contains("reading")) return; // посреди книги полоской не мешаем
   if (!busy() && (!touched || document.hidden)) return go();
   if (document.getElementById("update")) return;
-  const b = document.createElement("div"); b.id = "update"; b.setAttribute("role", "status"); b.innerHTML = '<span>Вышла новая версия полки</span><button>Обновить</button><button class="x" aria-label="Позже">×</button>'; b.children[1].onclick = go; b.lastChild.onclick = () => b.remove(); document.body.append(b);
+  const b = document.createElement("div"); b.id = "update"; b.setAttribute("role", "status"); b.innerHTML = `<span>${$t("Вышла новая версия полки")}</span><button>${$t("Обновить")}</button><button class="x" aria-label="${$t("Позже")}">×</button>`; b.children[1].onclick = go; b.lastChild.onclick = () => b.remove(); document.body.append(b);
 }
 const loaded = w => new Promise(done => { const look = () => { if (w.state !== "installing") done(w.state !== "redundant"); }; w.addEventListener("statechange", look); look(); });
 const check = () => { if (Date.now() - seen < 3e4) return; seen = Date.now(); reg.update().catch(() => { seen = 0; }); };
 export async function renew() { // кнопка «Проверить обновление»
   const say = t => { news = t; tell(); };
   if (!reg) return location.reload();
-  say("Проверяю…");
-  try { await reg.update(); } catch { return say("Не получилось проверить. Похоже, нет интернета."); }
-  const w = reg.installing || reg.waiting; if (!w) return say("Стоит последняя версия.");
-  say("Скачиваю новую версию…");
-  if (!await loaded(w)) return say("Новая версия ещё выкладывается. Попробуй через пару минут.");
+  say($t("Проверяю…"));
+  try { await reg.update(); } catch { return say($t("Не получилось проверить. Похоже, нет интернета.")); }
+  const w = reg.installing || reg.waiting; if (!w) return say($t("Стоит последняя версия."));
+  say($t("Скачиваю новую версию…"));
+  if (!await loaded(w)) return say($t("Новая версия ещё выкладывается. Попробуй через пару минут."));
   go();
 }
 export async function boot(changed, leave) {

@@ -22,7 +22,7 @@ export const MAP = O({
   secrets: L(O({ id: I, at: E, text: S(300), knows: seen, hide: seen, over: O({ at: E, text: S(300) }) })), letters: L(O({ at: E, a: { ...I, nil: true }, b: { ...I, nil: true }, text: S(300) })),
 });
 export const LOOK = O({ hair: L({ k: "W" }, 3), back: { k: "W" }, w: N, h: N, jaw: N, fat: N, neck: N, my: N, gap: N, browW: N, skin: C, browC: C, eyes: L({ k: "W" }, 3), brow: { k: "W" }, nose: { k: "W" }, mouth: { k: "W" }, beard: L({ k: "W" }, 3), cloth: L({ k: "W" }, 4), extra: L({ k: "W" }, 12) });
-export const FILE = O({ format: S(20), version: N, id: I, title: S(200), author: S(160), year: S(20), lang: S(12), spine: C, frame: I, cover: I, fit: I, made: O({ by: I, name: S(80), date: S(20) }), prints: O({ step: N, length: N, bags: L({ k: "H" }, 60000) }), quotes: L(L({ k: "Q" }, 2), 20000), ok: L(S(400), 2000), apart: L(S(90), 4000) });
+export const FILE = O({ format: S(20), version: N, id: I, title: S(200), author: S(160), year: S(20), lang: S(12), spine: C, frame: I, cover: I, fit: I, made: O({ by: I, name: S(80), date: S(20) }), prints: O({ step: N, length: N, bags: L({ k: "H" }, 60000) }), quotes: L(L({ k: "Q" }, 2), 20000), ok: L(S(400), 2000), apart: L(S(90), 4000), words: M(M(S(2000), 20000), 12) });
 /* ---------- Строгое чтение: лишнее выбрасываем, испорченное называем ---------- */
 export function read(v, type, x, path = "") { // x: { bad(путь, что), end(ссылка, путь), begin(…) }
   const no = why => { x.bad(path, why); return undefined; };

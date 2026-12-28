@@ -17,6 +17,14 @@
 .herocard{margin:0 -20px;font-family:"Golos Text",system-ui,sans-serif}.herocard .hero{background:var(--c);display:flex;align-items:flex-end;gap:10px;padding:18px 56px 0 14px;color:#17261e;border-radius:22px 22px 0 0}.herocard .hero svg{width:116px;flex:none;display:block}.herocard .hero div{padding:0 0 16px}.herocard .hero h2{margin:0;font-size:24px;color:inherit}.herocard .hero p{margin-top:6px;line-height:1.3}
 .herocard .in{padding:6px 20px 8px}.herocard .in h2{margin:0;padding:20px 50px 10px 0}.herocard .in h3{margin:20px 0 4px}.herocard .rel{grid-template-columns:1fr;margin-top:6px}.herocard .ghost{margin-top:18px}
 #castkey svg{width:26px}
-::highlight(hero){text-decoration:underline dotted 1.5px;text-underline-offset:.22em}
+.inkl-hero i{border-bottom:1.5px dotted var(--text);border-radius:0;opacity:.75}
 .mychart .map{--field:color-mix(in oklab,var(--panel) 50%,var(--bg));--band:color-mix(in oklab,var(--panel) 80%,var(--bg));--line2:var(--ink)}
 #metro .mn .disc{fill:var(--panel,#e5eee9)}
+
+.tongues{flex-wrap:wrap}.tongues+.dim{margin-top:14px}.added form textarea+.go{min-height:48px;margin-top:10px;padding:8px 22px;border-radius:24px;background:var(--pinkbg);font-weight:700}
+/* нейросеть: выбор пути, ход работы, вопросы о прочитанном */
+.studio .way{display:block;width:100%;text-align:left;margin-top:12px;padding:14px 16px;border-radius:14px;border:2px solid var(--line);background:var(--panel)}.studio .way b,.studio .way span{display:block;line-height:1.35}.studio .way b{font-size:18px}.studio .way span{margin-top:4px;color:var(--dim)}
+.studio .fullw{display:block;width:100%;min-height:48px;margin-top:14px;border-radius:24px;background:var(--pinkbg);font-weight:700;text-align:center}.studio select{display:block;width:100%;min-height:48px;margin-top:8px;padding:8px 12px;font:inherit;font-size:17px;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:12px}.studio #keymore label{display:block;margin-top:18px;font-weight:600}
+.studio .meter{height:10px;border-radius:5px;margin:14px 0;background:var(--line);overflow:hidden}.studio .meter i{display:block;height:100%;border-radius:5px;background:var(--pinkbg);transition:width .4s}.studio .steps{margin:14px 0 0;padding:0;list-style:none;counter-reset:s}.studio .steps li{counter-increment:s;position:relative;padding:0 0 18px 42px}.studio .steps li:before{content:counter(s);position:absolute;left:0;top:-2px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--ink);color:var(--bg)}.studio .steps .go{display:block;min-height:44px;margin-top:8px;padding:8px 16px;border-radius:22px;background:var(--pinkbg);font-weight:700}.studio .steps .filebtn{display:inline-block;margin-top:8px}
+.studio .plainbtn{min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:3px}.studio .risky{color:var(--dim)}
+.studio p:not(.dim,#chsay),.studio .dim+p{margin-top:10px}.studio .way+.dim,.studio form+.dim,.studio ul+.dim{margin-top:12px}.studio .steps .filebtn{min-height:44px;padding:10px 14px}

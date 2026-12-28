@@ -4,7 +4,8 @@ import * as marks from "./marks.js";
 import { textOf, cutsOf } from "./find.js";
 import { partOf } from "./flow.js";
 import { t } from "../say.js";
-const S = globalThis.speechSynthesis, HL = globalThis.CSS?.highlights; let on = false, bar = null, queue = [], i = 0, part = 0, rate = 1, voice = "", stopAt = 0, stopCh = false, turn = 0, mine = false; try { const p = JSON.parse(localStorage.getItem("voice") || "{}"); rate = p.rate || 1; voice = p.voice || ""; } catch { /* по умолчанию */ }
+import { HL } from "./ink.js";
+const S = globalThis.speechSynthesis; let on = false, bar = null, queue = [], i = 0, part = 0, rate = 1, voice = "", stopAt = 0, stopCh = false, turn = 0, mine = false; try { const p = JSON.parse(localStorage.getItem("voice") || "{}"); rate = p.rate || 1; voice = p.voice || ""; } catch { /* по умолчанию */ }
 const keep = () => { try { localStorage.setItem("voice", JSON.stringify({ rate, voice })); } catch { /* до закрытия */ } };
 export const can = () => !!S && typeof SpeechSynthesisUtterance === "function"; export const playing = () => on;
 const lang = () => { const l = reader.now().b?.lang || "ru"; return l.length > 1 ? l : "ru"; };
@@ -21,12 +22,12 @@ async function load(at) { // очередь фраз от места at
 }
 async function next(err) { if (!on) return; if (err && typeof err === "string") { stop(); return reader.say(t("Голос не сработал. Проверь, скачан ли он в настройках телефона.")); } if (stopAt && Date.now() > stopAt) { stop(); return; }
   const me = ++turn, { eng, b, textMode } = reader.now(); if (!eng) return stop(); while (i >= queue.length) { const src = textMode ? b.text : b, pages = b.kind === "pages" && !textMode, to = pages ? part + 1 : src.parts[part + 1]?.start; if (to == null || (pages && to >= eng.count)) { stop(); return reader.say(t("Книга дочитана вслух")); } if (stopCh && (pages ? eng.d.toc.some(x => x.at === to) : src.parts[part + 1].brk)) { stop(); return; } if (!await load(to) || me !== turn || !on) return; if (pages && !queue.length && part >= eng.count - 1) { stop(); return; } }
-  const q = queue[i]; if (q.page != null) { if (eng.at !== q.page && !eng.spread?.(eng.n).includes(q.page)) await eng.show(q.page); } else { const p = reader.now().pos; mine = true; if (p.end == null || q.a >= p.end || q.b <= p.start) { q.a >= p.end && q.a < p.end + 400 ? await eng.turn(1) : await eng.show(q.a); } mine = false; if (HL) HL.set("spoken", new Highlight(...marks.pieces(eng, q.a, q.b))); } if (me !== turn || !on) return;
-  speak(q.text, e => { if (me !== turn) return; i++; next(e); }, e => { if (q.a == null || !e.charIndex) return; const p = reader.now().pos; if (p.end != null && q.a + e.charIndex >= p.end && q.b > p.end) { mine = true; eng.turn(1).then(() => { mine = false; HL?.set("spoken", new Highlight(...marks.pieces(eng, q.a, q.b))); }); } });
+  const q = queue[i]; if (q.page != null) { if (eng.at !== q.page && !eng.spread?.(eng.n).includes(q.page)) await eng.show(q.page); } else { const p = reader.now().pos; mine = true; if (p.end == null || q.a >= p.end || q.b <= p.start) { q.a >= p.end && q.a < p.end + 400 ? await eng.turn(1) : await eng.show(q.a); } mine = false; HL.set("spoken", marks.pieces(eng, q.a, q.b)); } if (me !== turn || !on) return;
+  speak(q.text, e => { if (me !== turn) return; i++; next(e); }, e => { if (q.a == null || !e.charIndex) return; const p = reader.now().pos; if (p.end != null && q.a + e.charIndex >= p.end && q.b > p.end) { mine = true; eng.turn(1).then(() => { mine = false; HL.set("spoken", marks.pieces(eng, q.a, q.b)); }); } });
 }
 export async function start() { if (!can()) return reader.say(t("Этот браузер не умеет читать вслух")); S.cancel(); S.speak(new SpeechSynthesisUtterance(" ")); on = true; reader.toggle(false); draw(); const { pos } = reader.now(); await load(pos.start ?? pos.at); next(); }
 export function pause() { on = !on; turn++; S.cancel(); if (on) next(); draw(); }
-export function stop() { on = false; turn++; S?.cancel(); HL?.delete("spoken"); bar?.remove(); bar = null; stopAt = 0; stopCh = false; }
+export function stop() { on = false; turn++; S?.cancel(); HL.delete("spoken"); bar?.remove(); bar = null; stopAt = 0; stopCh = false; }
 function step(d) { turn++; S.cancel(); i = Math.max(0, i + d); if (on) next(); }
 function draw() {
   const { root } = reader.now(); if (!root) return; if (!bar?.isConnected) { bar = document.createElement("div"); bar.className = "rtools"; bar.setAttribute("role", "toolbar"); bar.setAttribute("aria-label", t("Чтение вслух")); root.append(bar); bar.onclick = click; }

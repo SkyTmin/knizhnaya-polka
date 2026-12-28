@@ -20,23 +20,27 @@ import { wire as extras } from "./read/extras.js";
 import * as shelves from "./read/shelves.js";
 import * as goals from "./read/goals.js";
 import * as lock from "./read/lock.js";
-import { t, tn } from "./say.js";
+import { t, tn, form, dress, bits, folds, glue, tongue, LANGS, READY } from "./say.js";
 import * as stock from "./chart/stock.js";
 import { skinOf } from "./chart/skin.js";
 import * as cast from "./read/cast.js";
 import { readable } from "./chart/whole.js";
 import * as ledger from "./chart/ledger.js";
+import * as studio from "./chart/studio.js";
+import * as sofar from "./read/sofar.js";
+import { HOSTS } from "./chart/brain.js";
+import { t as $t } from "./say.js";
 
 // Чужие книги показываем у себя, поэтому запрещаем странице любые программы, кроме собственных. Внутри Claude страница живёт в чужой рамке, там правила свои
-if (!window.claude) { const m = document.createElement("meta"); m.httpEquiv = "Content-Security-Policy"; m.content = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"; document.head.prepend(m); }
+if (!window.claude) { const m = document.createElement("meta"); m.httpEquiv = "Content-Security-Policy"; m.content = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data: " + HOSTS + "; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"; document.head.prepend(m); }
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const load = async path => { const r = await fetch(path); if (!r.ok) throw new Error(path + " " + r.status); return r.json(); };
-const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
-const TABS = [["now", "Сейчас"], ["people", "Герои"], ["ties", "Связи"], ["past", "История"], ["words", "Слова"]];
+const plural = form;
+const TABS = [["now", $t("Сейчас")], ["people", $t("Герои")], ["ties", $t("Связи")], ["past", $t("История")], ["words", $t("Слова")]];
 // Книгам про большую семью нужно древо: связи переезжают к нему, а слова в сундук с находками
-const FAMILY = [["now", "Сейчас"], ["tree", "Древо"], ["people", "Герои"], ["past", "История"], ["chest", "Сундук"]];
+const FAMILY = [["now", $t("Сейчас")], ["tree", $t("Древо")], ["people", $t("Герои")], ["past", $t("История")], ["chest", $t("Сундук")]];
 const TINT = { family: "#ffd97a", house: "#f7b3c6", guests: "#a9d8f2", servants: "#b9e08a", past: "#d5cbe6" };
 
 // Книга со своим видом (поле skin): свои вкладки, портреты, экраны. Чего в нём нет, берётся общее
@@ -108,7 +112,7 @@ function move(page, total, sure) {
   const s = cur(), limit = Math.max(20, total * .08);
   if (s && !sure && !s.done && page > s.page * total / s.total + limit) {
     pending = [page, total];
-    $("msg").innerHTML = `Была страница ${s.page}, а теперь ${page}. Прыгаем? Там могут быть непрочитанные события. <br><button id="yes">Да, я уже тут</button><button id="no">Нет, опечатка</button>`;
+    $("msg").innerHTML = `${$t("Была страница {a}, а теперь {b}. Прыгаем? Там могут быть непрочитанные события.", { a: s.page, b: page })} <br><button id="yes">${$t("Да, я уже тут")}</button><button id="no">${$t("Нет, опечатка")}</button>`;
     $("yes").onclick = () => { const [p, t] = pending; move(p, t, true); };
     $("no").onclick = () => { $("msg").textContent = ""; fillForm(); };
     return;
@@ -126,19 +130,19 @@ function move(page, total, sure) {
 const near100 = x => x >= 1 ? 100 : Math.min(99, Math.round(x * 100)); let bypage = false; // читатель сам захотел вписать страницу, хотя книга читается здесь
 function hereBar(s) { // читаешь прямо здесь: вместо номера страницы доля книги и кнопка обратно в текст
   const el = $("herebar"), b = here && lib.find(stock.bookOf(book.id)[0]), live = s?.pos != null && b, can = here && !lib.mine.off && (b || !(book.search || stock.charts.has(book.id))); $("pageform").hidden = !!live && !bypage; el.hidden = !can || (!s && !live); if (el.hidden) return void (el.innerHTML = "");
-  el.innerHTML = live && !bypage ? `<b>${s.done ? "Прочитана" : `Прочитано ${near100(s.pos)}%`}</b><a class="go" href="#chitat=${esc(b.id)}">${s.done ? "Открыть книгу" : "Читать дальше"}</a><button id="bypage" aria-label="Вписать страницу">№</button>` : `<button data-readhere>${b ? "Открыть книгу здесь" : "Читать прямо здесь"}</button>${live ? '<button id="byplace">Скрыть номер</button>' : ""}`;
+  el.innerHTML = live && !bypage ? `<b>${s.done ? $t("Прочитана") : $t("Прочитано {a}%", { a: near100(s.pos) })}</b><a class="go" href="#chitat=${esc(b.id)}">${s.done ? $t("Открыть книгу") : $t("Читать дальше")}</a><button id="bypage" aria-label="${$t("Вписать страницу")}">№</button>` : `<button data-readhere>${b ? $t("Открыть книгу здесь") : $t("Читать прямо здесь")}</button>${live ? `<button id="byplace">${$t("Скрыть номер")}</button>` : ""}`;
 }
 $("herebar").addEventListener("click", e => { if (e.target.closest("#bypage,#byplace")) { bypage = !bypage; fillForm(); } else if (e.target.closest("[data-readhere]")) readHere(book.id); });
 async function readHere(id) { // книга с полки: раскладываем её текст в память и открываем
   const old = stock.bookOf(id).find(x => lib.find(x)); if (old) return void (location.hash = "chitat=" + old); const c = $("card"); delete c.dataset.book; c.innerHTML = `<div class="adding"><h2>${t("Открываю книгу")}</h2><div class="meter"><i id="addbar"></i></div></div>`; if (!c.open) c.showModal();
-  try { const e = catalog.find(x => x.id === id), [m] = await fetchBook(id), { settle } = await import("./read/home.js"), bid = await settle(e, m, backdrop(e.cover, "bg", e.fit || "YMax"), x => { const i = $("addbar"); if (i) i.style.width = 5 + x * 70 + "%"; }), b = lib.find(bid); await stock.tie(b, id); await cast.joined(b); c.close(); location.hash = "chitat=" + bid; } catch (x) { console.error(x); c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Не получилось")}</h2><p>${esc(sayError(x))}</p></div>`; }
+  try { const e = catalog.find(x => x.id === id), [m] = await fetchBook(id), { settle } = await import("./read/home.js"), bid = await settle({ ...e, ...e.raw }, m.raw || m, backdrop(e.cover, "bg", e.fit || "YMax"), x => { const i = $("addbar"); if (i) i.style.width = 5 + x * 70 + "%"; }), b = lib.find(bid); await stock.tie(b, id); await cast.joined(b); c.close(); location.hash = "chitat=" + bid; } catch (x) { console.error(x); c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Не получилось")}</h2><p>${esc(sayError(x))}</p></div>`; }
 }
 const num = id => { const v = $(id).value.trim(); return /^\d+$/.test(v) ? +v : NaN; };
 function submit() {
   const p = num("page"), t = num("total"), say = m => { $("msg").textContent = m; };
-  if (!(p > 0)) return say("Напиши номер страницы цифрами.");
-  if (!(t > 1)) return say("Напиши, сколько всего страниц показывает читалка.");
-  if (p > t) return say(`В книге ${t} ${plural(t, "страница", "страницы", "страниц")}, страницы ${p} в ней нет.`);
+  if (!(p > 0)) return say($t("Напиши номер страницы цифрами."));
+  if (!(t > 1)) return say($t("Напиши, сколько всего страниц показывает читалка."));
+  if (p > t) return say($t("В книге {a} {b}, страницы {c} в ней нет.", { a: t, b: plural(t, "страница", "страницы", "страниц"), c: p }));
   move(p, t);
 }
 function fillForm() {
@@ -161,7 +165,7 @@ const isNew = (x, pos) => x.at > since() && x.at <= pos && since() >= 0;
 const tiesOf = (id, pos) => pairs(pos).filter(t => t.a === id || t.b === id).map(t => [t.a === id ? t.b : t.a, t]);
 // Пометка «Новое» нужна, только когда рядом есть и старое
 const mixed = (list, pos) => list.some(e => !isNew(e, pos));
-const log = (list, pos) => `<ul class="log">${list.map(e => `<li${isNew(e, pos) ? ' class="new"' : ""}>${isNew(e, pos) && mixed(list, pos) ? "<b>Новое.</b> " : ""}${esc(e.text)}</li>`).join("")}</ul>`;
+const log = (list, pos) => `<ul class="log">${list.map(e => `<li${isNew(e, pos) ? ' class="new"' : ""}>${isNew(e, pos) && mixed(list, pos) ? `<b>${$t("Новое.")}</b> ` : ""}${esc(e.text)}</li>`).join("")}</ul>`;
 
 // отрезки книги до этой страницы, где герой участвует в сцене
 const scenesOf = (p, pos) => book.scenes.flatMap((sc, i) => sc.who.filter(w => w.id === p.id).map(w => [w.at ?? sc.at, Math.min(w.to ?? 1, book.scenes[i + 1]?.at ?? 1, pos)])).filter(([a, b]) => b > a);
@@ -173,95 +177,95 @@ const views = {
     const fresh = ev.filter(e => isNew(e, pos)), show = fresh.length > 3 ? fresh.slice(-8) : ev.slice(-3), q = book.questions.filter(x => x.at <= pos && x.to > pos);
     return `<div class="stage">${backdrop(sc.bg)}<div class="place"><b>${esc(sc.place)}</b>${esc(sc.time)}</div><div class="air" data-air="${esc(sc.bg)}"></div>
       <div class="crowd">${who.map(p => `<button class="fig${who.length < 4 ? " few" : who.length > 8 ? " many" : ""}" data-who="${p.id}">${pic(p, pos)}<span>${esc(shortOf(p, pos))}</span></button>`).join("")}</div></div>
-      <section><p class="lead">${esc(sc.text)}</p>${who.length ? '<p class="dim">Нажми на героя, чтобы вспомнить, кто это.</p>' : ""}${ev.length > 1 && !s.done ? `<button class="ghost" id="recall">Напомнить, что было</button>` : ""}${s.done ? `<a class="tolook" href="#metro=${esc(book.id)}">Древо этой книги на карте метро</a>` : ""}${gift(pos)}</section>${ledger.letters(book.id, pos)}
+      <section><p class="lead">${esc(sc.text)}</p>${who.length ? `<p class="dim">${$t("Нажми на героя, чтобы вспомнить, кто это.")}</p>` : ""}${ev.length > 1 && !s.done ? `<button class="ghost" id="recall">${$t("Напомнить, что было")}</button>` : ""}${s.done ? `<a class="tolook" href="#metro=${esc(book.id)}">${$t("Древо этой книги на карте метро")}</a>` : ""}${gift(pos)}</section>${ledger.letters(book.id, pos)}
       ${own()?.extra?.(ctx(pos)) || ""}
-      ${show.length ? `<section><h2>${fresh.length ? "Что нового" : "Что было только что"}</h2>${log(show, pos)}</section>` : ""}
-      ${q.length ? `<section><h2>Пока непонятно</h2>${ledger.asks(q, s)}</section>` : ""}${ledger.solved(book, s, pos)}
-      ${s.page >= s.total - (book.tail || 0) && !s.done && s.pos == null ? `<section>${book.tail ? '<p class="dim" style="margin-bottom:10px">Последние страницы файла это примечания. Если рассказ уже кончился, нажми.</p>' : ""}<button class="go" id="fin">Книга дочитана</button></section>` : ""}
-      ${s.pos != null ? "" : `<section><details class="fit" id="fit"><summary>Сайт показывает не то место?</summary>
-        <p>В электронной книге номер страницы зависит от размера шрифта, поэтому возможен сдвиг в пару страниц. Впиши первые ${book.search ? "7–8" : "5–6"} слов со своей страницы, и сайт подстроится.</p>
-        <div class="find"><input id="phrase" aria-label="Первые слова со страницы" autocomplete="off" placeholder="Первые слова страницы"><button class="go" id="seek">Найти место</button></div>
+      ${show.length ? `<section><h2>${fresh.length ? $t("Что нового") : $t("Что было только что")}</h2>${log(show, pos)}</section>` : ""}
+      ${q.length ? `<section><h2>${$t("Пока непонятно")}</h2>${ledger.asks(q, s)}</section>` : ""}${ledger.solved(book, s, pos)}
+      ${s.page >= s.total - (book.tail || 0) && !s.done && s.pos == null ? `<section>${book.tail ? `<p class="dim" style="margin-bottom:10px">${$t("Последние страницы файла это примечания. Если рассказ уже кончился, нажми.")}</p>` : ""}<button class="go" id="fin">${$t("Книга дочитана")}</button></section>` : ""}
+      ${s.pos != null ? "" : `<section><details class="fit" id="fit"><summary>${$t("Сайт показывает не то место?")}</summary>
+        <p>${$t("В электронной книге номер страницы зависит от размера шрифта, поэтому возможен сдвиг в пару страниц. Впиши первые {a} слов со своей страницы, и сайт подстроится.", { a: book.search ? "7–8" : "5–6" })}</p>
+        <div class="find"><input id="phrase" aria-label="${$t("Первые слова со страницы")}" autocomplete="off" placeholder="${$t("Первые слова страницы")}"><button class="go" id="seek">${$t("Найти место")}</button></div>
         <p id="found" role="status"></p>${book.search ? "" : '<p class="dim" id="peek"></p>'}</details></section>`}${extrasOf(s)}`;
   },
   people(pos) {
     const all = known(pos);
-    if (!all.length) return `<section><p class="empty">Герои ещё не вышли на сцену. Загляни через страницу.</p></section>`;
-    return `<section><h2>${all.length} ${plural(all.length, "герой", "героя", "героев")} к этой странице</h2><p class="dim" style="margin:6px 0 12px">Здесь только те, кто уже появился или о ком уже говорили. ${book.faces ? esc(book.faces) : book.people.some(p => p.stages) ? "Портреты взрослеют и стареют вместе с героями." : "Тень вместо портрета значит, что внешность ещё не описана."}</p>
+    if (!all.length) return `<section><p class="empty">${$t("Герои ещё не вышли на сцену. Загляни через страницу.")}</p></section>`;
+    return `<section><h2>${$t("{a} {b} к этой странице", { a: all.length, b: plural(all.length, "герой", "героя", "героев") })}</h2><p class="dim" style="margin:6px 0 12px">${$t("Здесь только те, кто уже появился или о ком уже говорили.")} ${book.faces ? esc(book.faces) : book.people.some(p => p.stages) ? $t("Портреты взрослеют и стареют вместе с героями.") : $t("Тень вместо портрета значит, что внешность ещё не описана.")}</p>
       ${beloved(pos)}${twins(pos)}
-      <input id="who" aria-label="Найти героя" placeholder="Найти по имени" autocomplete="off">
+      <input id="who" aria-label="${$t("Найти героя")}" placeholder="${$t("Найти по имени")}" autocomplete="off">
       ${book.groups.map(g => { const l = all.filter(p => groupOf(p) === g.id); return l.length ? `<div class="group"><h3>${esc(g.name)}</h3><div class="cards">${l.map(p => { const n = last(p.names, pos), nw = since() >= 0 && p.names[0].at > since();
-        return `<button class="pc" data-who="${p.id}" style="--c:${(g.tint || TINT[g.id])}" data-find="${esc((p.names.filter(x => x.at <= pos).map(x => x.name).join(" ") + " " + p.alias).toLowerCase().replaceAll("ё", "е"))}"><span class="pic">${pic(p, pos)}</span><span class="tx"><b>${esc(n.name)}</b>${nw ? '<span class="tag">Новый герой.</span> ' : ""}${esc(n.role)}</span></button>`; }).join("")}</div></div>` : ""; }).join("")}
-      <p id="nobody" class="empty" hidden>Такого имени до твоей страницы не было.</p></section>`;
+        return `<button class="pc" data-who="${p.id}" style="--c:${(g.tint || TINT[g.id])}" data-find="${esc((p.names.filter(x => x.at <= pos).map(x => x.name).join(" ") + " " + p.alias).toLowerCase().replaceAll("ё", "е"))}"><span class="pic">${pic(p, pos)}</span><span class="tx"><b>${esc(n.name)}</b>${nw ? `<span class="tag">${$t("Новый герой.")}</span> ` : ""}${esc(n.role)}</span></button>`; }).join("")}</div></div>` : ""; }).join("")}
+      <p id="nobody" class="empty" hidden>${$t("Такого имени до твоей страницы не было.")}</p></section>`;
   },
   ties(pos) {
     const all = pairs(pos), has = k => all.some(l => l.type === k), cell = (k, art, word) => `<button data-kind="${k}" aria-pressed="${k === (kind || "")}" style="--k:${k ? `var(--${k})` : "var(--ink)"}"><svg viewBox="-12 -12 24 24" aria-hidden="true">${art}</svg>${word}</button>`;
-    if (!all.length) return `<div style="padding:0 16px">${webTabs()}</div><section><p class="empty">Пока рано: героев почти нет. Загляни через пару страниц.</p></section>`;
+    if (!all.length) return `<div style="padding:0 16px">${webTabs()}</div><section><p class="empty">${$t("Пока рано: героев почти нет. Загляни через пару страниц.")}</p></section>`;
     if (kind && !has(kind)) kind = null;
-    const bar = `<div class="kinds">${cell("", '<path d="M0 -1A4.6 4.6 0 1 1 0 -10.2A4.6 4.6 0 0 1 0 -1ZM-8.6 10Q-8.6 1.2 0 1.2T8.6 10Z"/>', "герой")}${Object.keys(KINDS).filter(has).map(k => cell(k, icon(k), KINDS[k][0])).join("")}</div>`;
-    return kind ? `<div class="theme" style="--k:var(--${kind})"><div class="tops">${seg()}${bar}</div>${stories([...all, ...(kind === "kin" ? bloodNow : [])].filter(l => l.type === kind), pos)}</div>` : board("Кто с кем связан", bar, '<button class="whose" id="whose">Другой герой</button>');
+    const bar = `<div class="kinds">${cell("", '<path d="M0 -1A4.6 4.6 0 1 1 0 -10.2A4.6 4.6 0 0 1 0 -1ZM-8.6 10Q-8.6 1.2 0 1.2T8.6 10Z"/>', $t("герой"))}${Object.keys(KINDS).filter(has).map(k => cell(k, icon(k), KINDS[k][0])).join("")}</div>`;
+    return kind ? `<div class="theme" style="--k:var(--${kind})"><div class="tops">${seg()}${bar}</div>${stories([...all, ...(kind === "kin" ? bloodNow : [])].filter(l => l.type === kind), pos)}</div>` : board($t("Кто с кем связан"), bar, `<button class="whose" id="whose">${$t("Другой герой")}</button>`);
   },
   past(pos) {
     const ch = book.chapters.filter(c => c.at <= pos), end = i => book.chapters[i + 1]?.at ?? 1;
     const parts = ch.map((c, i) => ({ ...c, ev: book.events.filter(e => e.at <= pos && e.at >= c.at && (e.at < end(i) || end(i) === 1)) }));
     const spans = known(pos).map(p => ({ p, s: scenesOf(p, pos) })).map(x => ({ ...x, sum: x.s.reduce((n, [a, b]) => n + b - a, 0) })).filter(x => x.sum > 0).sort((a, b) => b.sum - a.sum).slice(0, 14);
     const pct = Math.floor(pos * 100);
-    return `<section><h2>Прочитано ${pct}%</h2><div class="track" role="img" aria-label="Прочитано ${pct}% книги">${book.chapters.map((c, i) => `<i style="flex:${end(i) - c.at}"><b style="width:${Math.min(100, Math.max(0, (pos - c.at) / (end(i) - c.at) * 100))}%"></b></i>`).join("")}</div><p class="dim">Каждый кусочек полосы это глава. Чем он длиннее, тем длиннее глава.</p></section>
-      <section><h2>По главам</h2>${parts.length ? parts.map((c, i) => `${c.part !== parts[i - 1]?.part ? `<p class="dim" style="margin-top:12px">${esc(c.part)}</p>` : ""}<details class="chap"${i === parts.length - 1 || c.ev.some(e => isNew(e, pos)) ? " open" : ""}><summary>${esc(c.name)}</summary>${c.ev.length ? log(c.ev, pos) : '<p class="dim">Важных событий здесь пока не было.</p>'}</details>`).join("") : '<p class="dim">Книга только началась.</p>'}</section>
+    return `<section><h2>${$t("Прочитано {a}%", { a: pct })}</h2><div class="track" role="img" aria-label="${$t("Прочитано {a}% книги", { a: pct })}">${book.chapters.map((c, i) => `<i style="flex:${end(i) - c.at}"><b style="width:${Math.min(100, Math.max(0, (pos - c.at) / (end(i) - c.at) * 100))}%"></b></i>`).join("")}</div><p class="dim">${$t("Каждый кусочек полосы это глава. Чем он длиннее, тем длиннее глава.")}</p></section>
+      <section><h2>${$t("По главам")}</h2>${parts.length ? parts.map((c, i) => `${c.part !== parts[i - 1]?.part ? `<p class="dim" style="margin-top:12px">${esc(c.part)}</p>` : ""}<details class="chap"${i === parts.length - 1 || c.ev.some(e => isNew(e, pos)) ? " open" : ""}><summary>${esc(c.name)}</summary>${c.ev.length ? log(c.ev, pos) : `<p class="dim">${$t("Важных событий здесь пока не было.")}</p>`}</details>`).join("") : `<p class="dim">${$t("Книга только началась.")}</p>`}</section>
       ${places(pos)}
-      ${spans.length ? `<section><h2>Кто когда появлялся</h2><p class="dim" style="margin-top:6px">Слева начало книги, справа твоя страница. Закрашено там, где герой участвует в сцене.</p><div class="heat">${spans.map(({ p, s }) => `<span>${esc(nameOf(p, pos))}</span><div>${s.map(([a, b]) => `<i style="left:${a / pos * 100}%;width:${(b - a) / pos * 100}%"></i>`).join("")}</div>`).join("")}</div></section>` : ""}`;
+      ${spans.length ? `<section><h2>${$t("Кто когда появлялся")}</h2><p class="dim" style="margin-top:6px">${$t("Слева начало книги, справа твоя страница. Закрашено там, где герой участвует в сцене.")}</p><div class="heat">${spans.map(({ p, s }) => `<span>${esc(nameOf(p, pos))}</span><div>${s.map(([a, b]) => `<i style="left:${a / pos * 100}%;width:${(b - a) / pos * 100}%"></i>`).join("")}</div>`).join("")}</div></section>` : ""}`;
   },
   words(pos) {
     const l = book.glossary.filter(g => g.at <= pos).toReversed();
-    return `<section><h2>${book.finds ? "Слова с объяснением" : "Старые слова"}</h2>${l.length ? `<p class="dim" style="margin-top:6px">Сверху те, что встретились последними.</p><dl>${l.map(g => `<div><dt>${esc(g.term)}</dt><dd>${isNew(g, pos) && mixed(l, pos) ? '<span class="tag">Новое.</span> ' : ""}${esc(g.text)}</dd></div>`).join("")}</dl>` : '<p class="empty">Пока ни одного непонятного слова.</p>'}</section>`;
+    return `<section><h2>${book.finds ? $t("Слова с объяснением") : $t("Старые слова")}</h2>${l.length ? `<p class="dim" style="margin-top:6px">${$t("Сверху те, что встретились последними.")}</p><dl>${l.map(g => `<div><dt>${esc(g.term)}</dt><dd>${isNew(g, pos) && mixed(l, pos) ? `<span class="tag">${$t("Новое.")}</span> ` : ""}${esc(g.text)}</dd></div>`).join("")}</dl>` : `<p class="empty">${$t("Пока ни одного непонятного слова.")}</p>`}</section>`;
   },
   tree(pos) {
     if (web) return views.ties(pos);
-    const mine = own()?.grove && groveOf(pos); if (own()?.grove) return mine ? board("Кто кому кто", "", mine.legend) : `<div style="padding:0 16px">${seg()}</div><section><p class="empty">${own().NAMES?.empty || "Древо ещё не проросло. Загляни через страницу."}</p></section>`;
+    const mine = own()?.grove && groveOf(pos); if (own()?.grove) return mine ? board($t("Кто кому кто"), "", mine.legend) : `<div style="padding:0 16px">${seg()}</div><section><p class="empty">${own().NAMES?.empty || $t("Древо ещё не проросло. Загляни через страницу.")}</p></section>`;
     const L = treeOf(pos);
-    if (!L) return `<div style="padding:0 16px">${seg()}</div><section><p class="empty">Древо ещё не проросло. Загляни через пару страниц.</p></section>`;
+    if (!L) return `<div style="padding:0 16px">${seg()}</div><section><p class="empty">${$t("Древо ещё не проросло. Загляни через пару страниц.")}</p></section>`;
     const has = k => L.links.some(l => l.kind === k), line = (c, h = "") => `<svg viewBox="0 0 46 24" aria-hidden="true"><path class="${c}" d="M2 12H44"/>${h && `<g transform="translate(23 12)"><circle class="under" r="11"/>${h}</g>`}</svg>`;
-    return board("Семейное древо", "", `<details class="legend"><summary>Линии</summary><div>${[
-      L.nodes.some(m => m.wed) && ['<svg viewBox="0 0 46 24" aria-hidden="true"><g class="gold"><circle cx="16" cy="12" r="10"/><circle cx="30" cy="12" r="10"/></g></svg>', "женаты"], has("love") && [line("bond love", mark(true)), "любовь"], has("crush") && [line("bond crush", mark(false)), "влюблённость без ответа"], has("plan") && [line("bond plan", coin), "хотят поженить"], has("power") && [line("bond power"), "один командует другим"],
-      [line("blood"), "родители и дети"], L.blood.some(l => l.adopted) && [line("blood adopted"), book.tree.raised?.[2] || "приёмный ребёнок"], has("kin") && [line("bond kin"), "дальняя родня"], has("friend") && [line("bond friend"), "дружба"], has("foe") && [line("bond foe"), "вражда"], L.nodes.some(m => person(m.id).dead <= pos) && [`<svg viewBox="-23 -13 46 26" aria-hidden="true">${flower}</svg>`, "героя больше нет"],
+    return board($t("Семейное древо"), "", `<details class="legend"><summary>${$t("Линии")}</summary><div>${[
+      L.nodes.some(m => m.wed) && ['<svg viewBox="0 0 46 24" aria-hidden="true"><g class="gold"><circle cx="16" cy="12" r="10"/><circle cx="30" cy="12" r="10"/></g></svg>', $t("женаты")], has("love") && [line("bond love", mark(true)), $t("любовь")], has("crush") && [line("bond crush", mark(false)), $t("влюблённость без ответа")], has("plan") && [line("bond plan", coin), $t("хотят поженить")], has("power") && [line("bond power"), $t("один командует другим")],
+      [line("blood"), $t("родители и дети")], L.blood.some(l => l.adopted) && [line("blood adopted"), book.tree.raised?.[2] || $t("приёмный ребёнок")], has("kin") && [line("bond kin"), $t("дальняя родня")], has("friend") && [line("bond friend"), $t("дружба")], has("foe") && [line("bond foe"), $t("вражда")], L.nodes.some(m => person(m.id).dead <= pos) && [`<svg viewBox="-23 -13 46 26" aria-hidden="true">${flower}</svg>`, $t("героя больше нет")],
     ].filter(Boolean).map(([a, b]) => `<p>${a}${b}</p>`).join("")}</div></details>`);
   },
   chest(pos) {
     const l = book.finds.filter(f => f.at <= pos).toReversed(), got = new Set(cur().got || []), shut = l.filter(f => !got.has(f.pic)).length;
-    return `<section><h2>${esc(book.chest)}</h2><p class="dim" style="margin-top:6px">Сюда попадают вещи, которые прославились в книге. Чем дальше читаешь, тем больше находок.</p>
-      ${shut > 1 ? `<button class="go" id="openall" style="margin-top:12px">Открыть все новые</button>` : ""}
-      ${l.length ? `<div class="finds">${l.map(f => got.has(f.pic) ? `<div class="find">${find(f.pic, esc(f.name))}<b>${esc(f.name)}</b><span>${esc(f.text)}</span></div>` : `<button class="find shut" data-find="${f.pic}">${BOX}<b>Новая находка</b><span>Нажми, чтобы открыть</span></button>`).join("")}</div>` : '<p class="empty">Сундук пока пуст. Первая находка уже близко.</p>'}</section>${views.words(pos)}`;
+    return `<section><h2>${esc(book.chest)}</h2><p class="dim" style="margin-top:6px">${$t("Сюда попадают вещи, которые прославились в книге. Чем дальше читаешь, тем больше находок.")}</p>
+      ${shut > 1 ? `<button class="go" id="openall" style="margin-top:12px">${$t("Открыть все новые")}</button>` : ""}
+      ${l.length ? `<div class="finds">${l.map(f => got.has(f.pic) ? `<div class="find">${find(f.pic, esc(f.name))}<b>${esc(f.name)}</b><span>${esc(f.text)}</span></div>` : `<button class="find shut" data-find="${f.pic}">${BOX}<b>${$t("Новая находка")}</b><span>${$t("Нажми, чтобы открыть")}</span></button>`).join("")}</div>` : `<p class="empty">${$t("Сундук пока пуст. Первая находка уже близко.")}</p>`}</section>${views.words(pos)}`;
   },
 };
 // Всё, что можно сделать с самой картой: отдать, написать записку, нарисовать итог
-const extrasOf = s => `<section><details class="fit also"><summary>Ещё с этой книгой</summary><div class="deeds">${s.done ? '<button data-chart="sum">Итог книги картинкой</button>' : ""}<button data-chart="write">Записка другу к этой странице</button><button data-chart="paste">Мне прислали записку</button>${here ? '<button data-chart="give">Отдать карту файлом</button>' : ""}${stock.charts.has(book.id) ? '<button data-chart="drop" class="risky">Убрать карту с полки</button>' : ""}</div></details></section>`;
+const extrasOf = s => `<section><details class="fit also"><summary>${$t("Ещё с этой книгой")}</summary><div class="deeds">${s.done ? `<button data-chart="sum">${$t("Итог книги картинкой")}</button>` : ""}<button data-chart="write">${$t("Записка другу к этой странице")}</button><button data-chart="paste">${$t("Мне прислали записку")}</button>${here ? `<button data-chart="give">${$t("Отдать карту файлом")}</button>` : ""}${stock.charts.has(book.id) ? `<button data-chart="drop" class="risky">${$t("Убрать карту с полки")}</button>` : ""}</div></details></section>`;
 const BOX = '<svg viewBox="0 0 120 112" aria-hidden="true"><path d="M18 52H102V100H18Z" fill="#8a4b2c"/><path d="M18 52Q18 22 46 22H74Q102 22 102 52Z" fill="#b3653a"/><path d="M34 24V100M86 24V100" stroke="#ffd23f" stroke-width="8"/><path d="M18 52H102" stroke="#5d3218" stroke-width="5"/><rect x="49" y="44" width="22" height="26" rx="4" fill="#ffd23f"/><circle cx="60" cy="55" r="4" fill="#5d3218"/><path d="M58 56h4v9h-4z" fill="#5d3218"/></svg>';
 const gender = id => id === "s17" ? 2 : person(id).female ? 1 : 0;
 const two = n => { const w = n.replaceAll("\u00ad", "").split(" "); return w.length < 2 ? n : w.length === 2 ? w.join("|") : w[0] + " " + w[1] + "|" + w.slice(2).join(" "); };
-const seg = () => web || tab === "ties" ? `<div class="turns">${webTabs()}${turn(-1, "Назад", "M9 5L4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3")}${turn(1, "Вперёд", "M15 5l5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3")}</div>` : webTabs();
+const seg = () => web || tab === "ties" ? `<div class="turns">${webTabs()}${turn(-1, $t("Назад"), "M9 5L4 10l5 5M4 10h10a5.5 5.5 0 0 1 0 11h-3")}${turn(1, $t("Вперёд"), "M15 5l5 5-5 5M20 10H10a5.5 5.5 0 0 0 0 11h3")}</div>` : webTabs();
 const turn = (d, name, path) => `<button class="turn" data-turn="${d}" aria-label="${name}" title="${name}" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
-const webTabs = () => !planted() ? "" : `<div class="seg"><button data-web="0" aria-pressed="${!web}">${own()?.NAMES?.tree || "Древо"}</button><button data-web="1" aria-pressed="${web}">Все связи</button></div>`;
-const gift = pos => { if (!book.finds) return ""; const got = new Set(cur().got || []), n = book.finds.filter(f => f.at <= pos && !got.has(f.pic)).length; if (n && own()?.news) return own().news(`В ящике ${n} ${plural(n, "новая вещь", "новые вещи", "новых вещей")}`); return n ? `<button class="news" data-go="chest">${BOX}<span><b>В сундуке ${n} ${plural(n, "новая находка", "новые находки", "новых находок")}</b>Открыть</span></button>` : ""; };
+const webTabs = () => !planted() ? "" : `<div class="seg"><button data-web="0" aria-pressed="${!web}">${own()?.NAMES?.tree || $t("Древо")}</button><button data-web="1" aria-pressed="${web}">${$t("Все связи")}</button></div>`;
+const gift = pos => { if (!book.finds) return ""; const got = new Set(cur().got || []), n = book.finds.filter(f => f.at <= pos && !got.has(f.pic)).length; if (n && own()?.news) return own().news($t("В ящике {a} {b}", { a: n, b: plural(n, "новая вещь", "новые вещи", "новых вещей") })); return n ? `<button class="news" data-go="chest">${BOX}<span><b>${$t("В сундуке {a} {b}", { a: n, b: plural(n, "новая находка", "новые находки", "новых находок") })}</b>${$t("Открыть")}</span></button>` : ""; };
 const heart = full => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.4A4.9 4.9 0 0 1 12 6.6A4.9 4.9 0 0 1 21.5 8.4C21.5 12 19 15.5 12 20.5Z" fill="${full ? "#e2264f" : "none"}" stroke="${full ? "#e2264f" : "currentColor"}" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
 const row = (p, pos, note) => `<button data-who="${p.id}" style="--k:${tint(p)}"><span class="ava">${pic(p, pos)}</span><span><b>${esc(nameOf(p, pos))}</b><br>${esc(note)}</span></button>`;
-const beloved = pos => { const l = (cur().fav || []).map(person).filter(p => p && p.names[0].at <= pos); return l.length ? `<div class="group loved"><h3>Любимые герои</h3><a class="tolook" style="margin:0" href="${hall.HASH}">Все на стене</a><div class="rel" style="margin-top:0">${l.map(p => row(p, pos, last(p.names, pos).role)).join("")}</div></div>` : ""; };
+const beloved = pos => { const l = (cur().fav || []).map(person).filter(p => p && p.names[0].at <= pos); return l.length ? `<div class="group loved"><h3>${$t("Любимые герои")}</h3><a class="tolook" style="margin:0" href="${hall.HASH}">${$t("Все на стене")}</a><div class="rel" style="margin-top:0">${l.map(p => row(p, pos, last(p.names, pos).role)).join("")}</div></div>` : ""; };
 function twins(pos) { // тёзки: одинаковые имена и чем их обладатели отличаются
   const by = new Map(); for (const p of known(pos)) { const m = p.clan && last(p.mark, pos); if (m) by.set(p.clan, [...(by.get(p.clan) || []), [p, m.text]]); }
   const l = [...by].filter(([, v]) => v.length > 1); if (!l.length) return "";
-  return `<div class="twins"><h3>Кто из них кто?</h3><p class="dim">В этой семье детей называют одинаково. Вот как не запутаться.</p>${l.map(([n, v]) => `<details${twin === n ? " open" : ""} data-twin="${esc(n)}"><summary>Который это ${esc(n)}?</summary><div class="rel">${v.map(([p, t]) => row(p, pos, t)).join("")}</div></details>`).join("").replaceAll("Который это Амаранта", "Которая это Амаранта").replaceAll("Который это Ремедиос", "Которая это Ремедиос")}</div>`;
+  return `<div class="twins"><h3>${$t("Кто из них кто?")}</h3><p class="dim">${$t("В этой семье детей называют одинаково. Вот как не запутаться.")}</p>${l.map(([n, v]) => `<details${twin === n ? " open" : ""} data-twin="${esc(n)}"><summary>${$t("Который это {a}?", { a: esc(n) })}</summary><div class="rel">${v.map(([p, t]) => row(p, pos, t)).join("")}</div></details>`).join("").replaceAll("Который это Амаранта", $t("Которая это Амаранта")).replaceAll("Который это Ремедиос", $t("Которая это Ремедиос"))}</div>`;
 }
 let twin = null;
-const places = pos => { const l = (book.places || []).filter(p => p.at <= pos); return l.length ? `<section><h2>Как менялся Макондо</h2><div class="film">${l.map(p => `<figure>${backdrop(p.bg, "pl")}<figcaption>${esc(p.text)}</figcaption></figure>`).join("")}</div></section>` : ""; };
+const places = pos => { const l = (book.places || []).filter(p => p.at <= pos); return l.length ? `<section><h2>${$t("Как менялся Макондо")}</h2><div class="film">${l.map(p => `<figure>${backdrop(p.bg, "pl")}<figcaption>${esc(p.text)}</figcaption></figure>`).join("")}</div></section>` : ""; };
 function kinPanel(K, pos) {
   if (!sel.length) return "";
-  const nm = id => esc(nameOf(person(id), pos)), ava = id => `<button class="kf" data-who="${id}" style="--k:${tint(person(id))}"><span class="ava">${pic(person(id), pos)}</span></button>`, x = '<button class="x" id="unsel" aria-label="Закрыть">×</button>';
-  if (sel.length === 1) return `<div class="kin">${ava(sel[0])}<div><b>${nm(sel[0])}</b><p>${esc(last(person(sel[0]).names, pos).role)}</p><p class="next"><button class="ghost" data-who="${sel[0]}">Карточка</button>или нажми на второго</p></div>${x}</div>`;
+  const nm = id => esc(nameOf(person(id), pos)), ava = id => `<button class="kf" data-who="${id}" style="--k:${tint(person(id))}"><span class="ava">${pic(person(id), pos)}</span></button>`, x = `<button class="x" id="unsel" aria-label="${$t("Закрыть")}">×</button>`;
+  if (sel.length === 1) return `<div class="kin">${ava(sel[0])}<div><b>${nm(sel[0])}</b><p>${esc(last(person(sel[0]).names, pos).role)}</p><p class="next"><button class="ghost" data-who="${sel[0]}">${$t("Карточка")}</button>${$t("или нажми на второго")}</p></div>${x}</div>`;
   const [a, b] = sel, r = K.between(a, b), t = bothOf(a, b, pos);
-  const body = !r ? `<p><b>${nm(a)}</b> и <b>${nm(b)}</b></p>${t ? "" : "<p>Напрямую они не связаны.</p>"}` : r.ids.length === 2 ? `<div class="duo">${[[a, r.steps[0]], [b, r.back]].map(([id, t]) => `<div>${ava(id)}<b>${esc(shortOf(person(id), pos))}</b><mark>${t}</mark></div>`).join("")}</div>`
-    : `<p>По крови не родня, но связаны так:</p><p>${r.ids.map((id, i) => `<b>${nm(id)}</b>${i < r.steps.length ? ` <mark>${r.steps[i]}</mark> → ` : ""}`).join("")}</p>`;
+  const body = !r ? `<p><b>${nm(a)}</b> ${$t("и")} <b>${nm(b)}</b></p>${t ? "" : `<p>${$t("Напрямую они не связаны.")}</p>`}` : r.ids.length === 2 ? `<div class="duo">${[[a, r.steps[0]], [b, r.back]].map(([id, t]) => `<div>${ava(id)}<b>${esc(shortOf(person(id), pos))}</b><mark>${kinT(t)}</mark></div>`).join("")}</div>`
+    : `<p>${$t("По крови не родня, но связаны так:")}</p><p>${r.ids.map((id, i) => `<b>${nm(id)}</b>${i < r.steps.length ? ` <mark>${kinT(r.steps[i])}</mark> → ` : ""}`).join("")}</p>`;
   return `<div class="kin">${r?.ids.length === 2 ? "" : ava(a) + ava(b)}<div>${body}${t ? `<p class="dim">${esc(t.text[0].toUpperCase() + t.text.slice(1))}.</p>` : ""}</div>${x}</div>`;
 }
 /* ---------- Карты: древо и связи ---------- */
-const words = (id, pos) => shortOf(person(id), pos).replaceAll("\u00ad", "").split(" ").slice(0, 3);
+const words = (id, pos) => { const s = shortOf(person(id), pos).replaceAll("\u00ad", ""); return (glue() ? s.split(" ") : folds(s, 11)).slice(0, 3); };
 const treeOf = pos => layout(book.tree, pos, id => words(id, pos).length);
 const groveOf = pos => own().grove(known(pos).map(p => p.id), pairs(pos), { name: id => shortOf(person(id), pos).replaceAll("\u00ad", ""), face: id => face(person(id), pos), fresh: id => since() >= 0 && person(id).names[0].at > since() });
 const bothOf = (a, b, pos) => book.ties.findLast(t => t.at <= pos && ((t.a === a && t.b === b) || (t.a === b && t.b === a)));
@@ -274,12 +278,14 @@ function pairs(pos) { // последняя известная связь каж
     l.forEach((a, i) => { for (const b of l.slice(i + 1)) if (m.get(id2(a, b))?.type !== "kin") {
       const r = K.between(a, b); if (r?.ids.length !== 2 || !NEAR.test(r.steps[0]) || !NEAR.test(r.back)) continue;
       const seen = !before || (before.between(a, b)?.ids.length === 2 && [a, b].every(i => person(i).names[0].at <= since()));
-      const t = { a, b, type: "kin", tree: true, at: seen ? 0 : pos, text: both(r.steps[0], r.back), say: [r.steps[0], r.back].map(t => t.split(" по ")[0]) }; m.has(id2(a, b)) ? blood.push(t) : m.set(id2(a, b), t);
+      const t = { a, b, type: "kin", tree: true, at: seen ? 0 : pos, said: both(r.steps[0], r.back), ru: [r.steps[0], r.back].map(t => t.split(" по ")[0]) }; t.text = kinT(t.said); t.say = t.ru.map(kinT); m.has(id2(a, b)) ? blood.push(t) : m.set(id2(a, b), t);
     } });
   }
   pairsKey = key; bloodNow = blood; return pairsNow = [...m.values()];
 }
 const both = (a, b) => { const tail = / по .+/.exec(a)?.[0] || "", x = a.replace(tail, ""), y = b.replace(tail, ""); return /^брат/.test(x) && /^брат/.test(y) ? "братья" + tail : x === "сестра" && x === y ? "сёстры" + tail : `${x} и ${y}${tail}`; };
+// Родство считаем по-русски, а показываем на языке читателя: «дед и внук по отцу» переводим по кусочкам
+const kinT = s => { if (tongue === "ru") return s; const part = /^(.*?)( по (?:отцу|матери))$/.exec(s); if (part) return kinT(part[1]) + " " + $t(part[2].trim()); for (const [cut, k] of [[", а ещё ", "{a}, а ещё {b}"], [" и ", "{a} и {b}"]]) { const i = s.indexOf(cut); if (i > 0) return $t(k, { a: kinT(s.slice(0, i)), b: kinT(s.slice(i + cut.length)) }); } const w = $t(s); return w !== s ? w : $t(/ая |ца$|чка$|бабушка$/.test(s) ? "родственница" : "родственник"); };
 const NEAR = /^(отец|мать|родители|сын|дочь|сыновья|дед|деды|бабушка|внук|внучка|внуки|брат|сестра|братья|дядя|дяди|тётя|племянник|племянница|племянники)( по (отцу|матери))?$/; // дальше внуков и племянников круг не тянем, остальное видно на древе
 const AGE = [/^(пра)*(дед|бабушка)/, /отец|мать|родители/, /брат|сестра|братья|близнец/, /сын|дочь|сыновья/, /внук|внучка|внуки/, /дяд|тётя/, /племянни/], age = w => { const i = AGE.findIndex(r => r.test(w)); return i < 0 ? 9 : i; };
 function hubOf(pos, all) { // чей круг показать первым: самый общительный герой текущей сцены
@@ -289,7 +295,7 @@ function hubOf(pos, all) { // чей круг показать первым: с�
 const ICON = { full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", small: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5", plus: "M12 5v14M5 12h14", minus: "M5 12h14", fit: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9h6v6H9z" };
 const btn = (k, icon, name) => `<button data-cam="${k}" aria-label="${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[icon]}"/></svg></button>`;
 const board = (name, top, legend) => `<div class="map${full ? " full" : ""}" id="map"><svg class="board" role="group" aria-label="${name}"><g class="cam"></g><g class="pins"></g></svg>
-  <div class="mtop">${seg()}${top}</div><div class="mbot"><div class="mrow">${legend}<div class="mbtn">${btn("full", full ? "small" : "full", full ? "Свернуть карту" : "Карта на весь экран")}${btn("plus", "plus", "Крупнее")}${btn("minus", "minus", "Мельче")}${btn("fit", "fit", "Показать всё")}</div></div><div id="panel"></div></div></div>`;
+  <div class="mtop">${seg()}${top}</div><div class="mbot"><div class="mrow">${legend}<div class="mbtn">${btn("full", full ? "small" : "full", full ? $t("Свернуть карту") : $t("Карта на весь экран"))}${btn("plus", "plus", $t("Крупнее"))}${btn("minus", "minus", $t("Мельче"))}${btn("fit", "fit", $t("Показать всё"))}</div></div><div id="panel"></div></div></div>`;
 /* ---------- Назад и вперёд в связях ---------- */
 // Шаг это всё, что видно: какой вид связей открыт, кто в центре и какие ветки раскрыты. Другая страница книги начинает запись заново.
 const paintTurns = () => { for (const b of document.querySelectorAll("[data-turn]")) b.disabled = !steps[step + +b.dataset.turn]; };
@@ -322,9 +328,9 @@ function bindMap(pos) {
       const hub = sel[0], near = hub && G.near(hub); paint(near || null, hub ? G.edges(hub) : new Set()); el.classList.toggle("picked", sel.length === 2); if (hub) el.querySelector(".legend").open = false;
       for (const n of cam.querySelectorAll(".mn")) n.querySelector(".hang").innerHTML = G.tag(n.dataset.id, hub);
       cam.querySelector(".threads").innerHTML = hub ? G.extra(hub) : "";
-      const nm = id => esc(shortOf(person(id), pos).replaceAll("\u00ad", "")), ava = id => `<button class="kf" data-who="${id}"><span class="ava">${pic(person(id), pos)}</span></button>`, x = '<button class="x" id="unsel" aria-label="Закрыть">×</button>';
-      $("panel").innerHTML = !hub ? '<p class="tip">Нажми на героя: кто ему кто</p>' : sel.length === 1 ? `<div class="kin">${ava(hub)}<div><b>${nm(hub)}</b><p>${near.size > 1 ? "Смотри подписи" : "Пока ни с кем не связан"}</p></div><button class="ghost" data-who="${hub}">Карточка</button>${x}</div>`
-        : near.has(sel[1]) ? pairPanel(hub, sel[1], pos) : `<div class="kin">${ava(hub)}${ava(sel[1])}<div><p><b>${nm(hub)}</b> и <b>${nm(sel[1])}</b></p><p>Напрямую они не связаны.</p></div>${x}</div>`;
+      const nm = id => esc(shortOf(person(id), pos).replaceAll("\u00ad", "")), ava = id => `<button class="kf" data-who="${id}"><span class="ava">${pic(person(id), pos)}</span></button>`, x = `<button class="x" id="unsel" aria-label="${$t("Закрыть")}">×</button>`;
+      $("panel").innerHTML = !hub ? `<p class="tip">${$t("Нажми на героя: кто ему кто")}</p>` : sel.length === 1 ? `<div class="kin">${ava(hub)}<div><b>${nm(hub)}</b><p>${near.size > 1 ? $t("Смотри подписи") : $t("Пока ни с кем не связан")}</p></div><button class="ghost" data-who="${hub}">${$t("Карточка")}</button>${x}</div>`
+        : near.has(sel[1]) ? pairPanel(hub, sel[1], pos) : `<div class="kin">${ava(hub)}${ava(sel[1])}<div><p><b>${nm(hub)}</b> ${$t("и")} <b>${nm(sel[1])}</b></p><p>${$t("Напрямую они не связаны.")}</p></div>${x}</div>`;
       const m = G.by.get(sel[1]); if (keep) return; if (m) map.reveal(m.x, m.y); else if (Math.abs(map.view.k / k0 - 1) < .02) map.whole(); // карту не увеличивали: пусть снова видно всех
     }; let k0 = 1;
     opts = { bounds: () => G.bounds, onView(v) { if (!map?.touched) k0 = v.k; }, key: [...G.by.keys()].join(), onTap(x) { if (!x && !sel.length) return; sel = !x || x === sel[0] ? [] : x === sel[1] ? [sel[0]] : [sel[0], x].filter(Boolean); select(); } };
@@ -353,7 +359,7 @@ function bindMap(pos) {
         if (sel.length === 2) { const c = K.between(...sel); c?.ids.forEach((x, i) => { ids.add(x); if (i) edges.add("b:" + [x, c.ids[i - 1]].sort().join()); }); edges.add("b:" + [...sel].sort().join()); }
         paint(ids, edges); lit = [L.by.get(sel[0]), ...[...ids].map(x => L.by.get(x))];
       }
-      $("panel").innerHTML = kinPanel(K, pos) || '<p class="tip">Нажми на двух героев, и сайт скажет, кем они друг другу приходятся</p>';
+      $("panel").innerHTML = kinPanel(K, pos) || `<p class="tip">${$t("Нажми на двух героев, и сайт скажет, кем они друг другу приходятся")}</p>`;
       const m = L.by.get(sel.at(-1)); if (m && !keep) sel.length === 2 ? map.frame([m, ...lit].filter(Boolean), .28) : map.reveal(m.x, m.y);
     };
     const lately = L.nodes.toSorted((a, b) => b.at - a.at)[0];
@@ -363,17 +369,17 @@ function bindMap(pos) {
   } else {
     const all = pairs(pos), look = id => { const p = person(id); return { name: esc(nameOf(p, pos)), words: label(words(id, pos)).map(esc), html: `<circle r="37" fill="${tint(p)}"/><g clip-path="url(#disc)" color="#17261e"><g transform="translate(-43.5 -48) scale(.435)">${face(p, pos)}</g></g>` }; };
     const S = stage(cam, { person: look, from: spots, view: b => { const r = svgEl.getBoundingClientRect(), i = inset(), h = Math.max(120, r.height - i.top - i.bottom), k = Math.min(r.width / b.w, h / b.h, 1.2); return { k, x: r.width / 2 - (b.x + b.w / 2) * k, y: i.top + h / 2 - (b.y + b.h / 2) * k }; } }); let hub = null; const order = Object.keys(KINDS), size = () => { const r = svgEl.getBoundingClientRect(), i = inset(); return [r.width - 8, Math.max(150, r.height - i.top - i.bottom)]; };
-    const ring = id => all.filter(l => l.a === id || l.b === id).map(l => ({ id: l.a === id ? l.b : l.a, type: l.type, word: esc(l.a === id ? l.say.at(-1) : l.say[0]), to: l.to, link: l, fresh: fresh(l.at) })).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || age(a.word) - age(b.word));
+    const ring = id => all.filter(l => l.a === id || l.b === id).map(l => ({ id: l.a === id ? l.b : l.a, type: l.type, word: esc(l.a === id ? l.say.at(-1) : l.say[0]), ru: (l.a === id ? (l.ru || l.say).at(-1) : (l.ru || l.say)[0]), to: l.to, link: l, fresh: fresh(l.at) })).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || age(a.ru) - age(b.ru));
     const kinWord = (a, b) => { const r = bloodK?.between(a, b); return r?.ids.length === 2 ? r.steps[0].split(" по ")[0] : ""; }; // кем a приходится b
     const hung = (id, l) => { // внуки висят на детях, правнуки на внуках, племянники на братьях и сёстрах, дедушки, бабушки, дяди и тёти на родителях
       for (const m of l) {
-        const r = m.type === "kin" && bloodK?.between(m.id, id); if (!r || r.ids.length !== 2 || !(m.link.tree || [r.steps[0] + " и " + r.back, r.back + " и " + r.steps[0]].includes(m.link.text))) continue;
+        const r = m.type === "kin" && bloodK?.between(m.id, id); if (!r || r.ids.length !== 2 || !(m.link.tree || [r.steps[0] + " и " + r.back, r.back + " и " + r.steps[0]].includes(m.link.said || m.link.text))) continue;
         const rule = [[/^(внук|внучка|внуки)$/, 3, 3], [/^(племянник|племянница|племянники)$/, 2, 3], [/^(дед|бабушка)$/, 1, 1], [/^(дядя|дяди|тётя)$/, 1, 2], [/^(правнук|правнучка|правнуки)$/, 4, 3]].find(x => x[0].test(kinWord(m.id, id))); if (!rule) continue;
         m.up = l.find(v => v !== m && !v.up && age(kinWord(v.id, id)) === rule[1] && age(kinWord(m.id, v.id)) === rule[2])?.id;
       }
       return l.filter(m => !m.up).flatMap(m => [m, ...l.filter(x => x.up === m.id)]);
     };
-    const tight = '<p class="tip">Людей много: разверни жёлтой кнопкой</p>', hint = '<p class="tip">Нажми на соседа, и раскроются его люди</p>'; let path = [];
+    const tight = `<p class="tip">${$t("Людей много: разверни жёлтой кнопкой")}</p>`, hint = `<p class="tip">${$t("Нажми на соседа, и раскроются его люди")}</p>`; let path = [];
     const lay = prefer => { // новый герой в центре: остальные перелетают, камера показывает всех
       path = []; el.classList.remove("picked"); hub = hubOf(pos, all); $("panel").innerHTML = hint; const [w, h] = size(), t = S.hero(hub, hung(hub, ring(hub)), w, h, prefer), small = t < 11 && !full; S.light(null); // людный круг мельчит: подсказываем про весь экран
       if (small) $("panel").innerHTML = tight; el.classList.toggle("crowd", small);
@@ -396,13 +402,13 @@ function bindMap(pos) {
   map = mount(svgEl, { ...opts, inset, view: cams[id]?.key === opts.key ? cams[id].v : null, onView(v) { opts.onView(v); cams[id] = { v, key: opts.key }; } });
   map.tap = opts.onTap; select(!!cams[id]);
 }
-const goHub = (id, pos) => `<button class="ghost" data-hub="${id}">Поставить в центр: ${esc(shortOf(person(id), pos).replaceAll("\u00ad", ""))}</button>`;
+const goHub = (id, pos) => `<button class="ghost" data-hub="${id}">${$t("Поставить в центр: {a}", { a: esc(shortOf(person(id), pos).replaceAll("\u00ad", "")) })}</button>`;
 function elders(left) { // родня: под каждым все его дети и внуки, а ещё братья и сёстры; что показали, из left убираем
-  const out = [], row = book.tree ? book.tree.rows.flat() : [], word = (t, id) => t.a === id ? t.say.at(-1) : t.say[0], all = [...left], done = new Set();
+  const out = [], row = book.tree ? book.tree.rows.flat() : [], side = (l, t, id) => t.a === id ? l.at(-1) : l[0], word = (t, id) => side(t.ru || t.say, t, id), all = [...left], done = new Set();
   for (const id of row) {
     const l = all.filter(t => (t.a === id || t.b === id) && [2, 3, 4].includes(age(word(t, id))) && !/правнук|правнуч/.test(word(t, id))).sort((x, y) => (age(word(x, id)) + 2) % 5 - (age(word(y, id)) + 2) % 5); // сперва дети, потом внуки, потом братья и сёстры
     if (!l.some(t => age(word(t, id)) > 2) && l.every(t => done.has(t))) continue;
-    for (const t of l) { done.add(t); left.delete(t); } out.push([id, l.map(t => ({ ...t, short: t.text.includes(",") ? t.text : word(t, id) }))]);
+    for (const t of l) { done.add(t); left.delete(t); } out.push([id, l.map(t => ({ ...t, short: (t.said || t.text).includes(",") ? t.text : side(t.say, t, id) }))]);
   }
   for (const t of left) if (t.tree) left.delete(t); // дяди и племянники из древа видны на круге героя, здесь они бы повторяли тех же людей
   return out;
@@ -412,21 +418,21 @@ function stories(links, pos) { // одна тема на всю книгу: во
     const n = new Map(); for (const l of left) for (const i of [l.a, l.b]) n.set(i, (n.get(i) || 0) + 1);
     const top = [...n].sort((a, b) => b[1] - a[1])[0], own = [...left].filter(l => top[1] > 1 ? l.a === top[0] || l.b === top[0] : l === left.values().next().value); for (const l of own) left.delete(l); out.push([top[1] > 1 ? top[0] : own[0].a, own]);
   }
-  const big = t => esc(t[0].toUpperCase() + t.slice(1)), who = (id, c) => `<button class="${c}" data-hub="${id}"><span class="ava" style="--c:${tint(person(id))}">${pic(person(id), pos)}</span><b>${esc(shortOf(person(id), pos))}</b></button>`, tag = l => isNew(l, pos) ? '<span class="tag">Новое.</span> ' : "", seal = `<i class="seal"><svg viewBox="-12 -12 24 24" aria-hidden="true">${icon(kind)}</svg></i>`;
+  const big = t => esc(t[0].toUpperCase() + t.slice(1)), who = (id, c) => `<button class="${c}" data-hub="${id}"><span class="ava" style="--c:${tint(person(id))}">${pic(person(id), pos)}</span><b>${esc(shortOf(person(id), pos))}</b></button>`, tag = l => isNew(l, pos) ? `<span class="tag">${$t("Новое.")}</span> ` : "", seal = `<i class="seal"><svg viewBox="-12 -12 24 24" aria-hidden="true">${icon(kind)}</svg></i>`;
   const crowd = out.filter(([, l]) => l.length > 1), duos = out.filter(([, l]) => l.length < 2);
-  return `<section><h2>${KINDS[kind][1]}</h2><p class="dim" style="margin-top:6px">${kids.length ? "Рядом с каждым его дети, внуки, братья и сёстры. " : ""}Нажми на лицо, чтобы увидеть всех, кто связан с этим героем.</p>
+  return `<section><h2>${KINDS[kind][1]}</h2><p class="dim" style="margin-top:6px">${kids.length ? `${$t("Рядом с каждым его дети, внуки, братья и сёстры.")} ` : ""}${$t("Нажми на лицо, чтобы увидеть всех, кто связан с этим героем.")}</p>
     <div class="sagas">${[...kids, ...crowd].map(([id, l]) => `<article class="saga">${who(id, "lead1")}<div>${l.map(t => { const o = t.a === id ? t.b : t.a, p = person(o); return `<button data-pair="${id},${o}"><span class="ava" style="--c:${tint(p)}">${pic(p, pos)}</span><span><b>${esc(shortOf(p, pos))}</b>${tag(t)}${big(t.short || t.text)}</span></button>`; }).join("")}</div>${seal}</article>`).join("")}</div>
     ${duos.length ? `<div class="duos">${duos.map(([, [t]]) => `<article class="pairc"><div>${who(t.a, "")}${seal}${who(t.b, "")}</div><button data-pair="${t.a},${t.b}">${tag(t)}${big(t.text)}</button></article>`).join("")}</div>` : ""}</section>`;
 }
 function pairPanel(a, b, pos, way) { // что между двумя героями сейчас и как было раньше
-  const same = t => (t.a === a && t.b === b) || (t.a === b && t.b === a), said = book.ties.filter(t => t.at <= pos && same(t)), one = pairs(pos).find(same), l = said.length ? said : [one], now = l.at(-1), blood = bloodNow.find(same), was = l.slice(0, -1).filter((t, i, m) => !(blood && [blood.text, blood.text.split(" и ").reverse().join(" и ")].includes(t.text)) && t.text !== now.text && m.findLastIndex(x => x.text === t.text) === i);
+  const same = t => (t.a === a && t.b === b) || (t.a === b && t.b === a), said = book.ties.filter(t => t.at <= pos && same(t)), one = pairs(pos).find(same), l = said.length ? said : [one], now = l.at(-1), blood = bloodNow.find(same), was = l.slice(0, -1).filter((t, i, m) => !(blood && [blood.said, blood.said.split(" и ").reverse().join(" и ")].includes(t.said || t.text)) && t.text !== now.text && m.findLastIndex(x => x.text === t.text) === i);
   const ava = id => `<button class="kf" data-who="${id}" style="--k:var(--${now.type})"><span class="ava">${pic(person(id), pos)}</span></button>`, big = t => esc(t[0].toUpperCase() + t.slice(1));
-  return `<div class="kin pair" style="--k:var(--${now.type})"><div class="faces">${ava(a)}<i><svg viewBox="-12 -12 24 24" aria-hidden="true">${icon(now.type)}</svg></i>${ava(b)}</div><button class="x" id="unsel" aria-label="Закрыть">×</button>
-    <div class="told"><small>${way ? way.map(i => esc(shortOf(person(i), pos))).join(" → ") : `${esc(shortOf(person(a), pos))} и ${esc(shortOf(person(b), pos))}`}${isNew(now, pos) ? ' <span class="tag">Новое</span>' : ""}</small><b>${big(now.text)}</b>${blood ? `<p>По родству: ${esc(blood.text)}</p>` : ""}${was.length ? `<details><summary>Как было раньше</summary><ol>${was.toReversed().map(t => `<li style="--k:var(--${t.type})">${esc(t.text)}</li>`).join("")}</ol></details>` : ""}</div>${goHub(b, pos)}</div>`;
+  return `<div class="kin pair" style="--k:var(--${now.type})"><div class="faces">${ava(a)}<i><svg viewBox="-12 -12 24 24" aria-hidden="true">${icon(now.type)}</svg></i>${ava(b)}</div><button class="x" id="unsel" aria-label="${$t("Закрыть")}">×</button>
+    <div class="told"><small>${way ? way.map(i => esc(shortOf(person(i), pos))).join(" → ") : $t("{a} и {b}", { a: esc(shortOf(person(a), pos)), b: esc(shortOf(person(b), pos)) })}${isNew(now, pos) ? ` <span class="tag">${$t("Новое")}</span>` : ""}</small><b>${big(now.text)}</b>${blood ? `<p>${$t("По родству: {a}", { a: esc(blood.text) })}</p>` : ""}${was.length ? `<details><summary>${$t("Как было раньше")}</summary><ol>${was.toReversed().map(t => `<li style="--k:var(--${t.type})">${esc(t.text)}</li>`).join("")}</ol></details>` : ""}</div>${goHub(b, pos)}</div>`;
 }
 function chooser() { // выбрать, чей круг показать
   const pos = place(), all = pairs(pos), on = known(pos).filter(p => all.some(l => l.a === p.id || l.b === p.id));
-  $("card").innerHTML = `<div class="in pickers"><button class="x" aria-label="Закрыть">×</button><h2>Чей круг показать?</h2>${book.groups.map(g => { const l = on.filter(p => groupOf(p) === g.id); return l.length ? `<h3>${esc(g.name)}</h3><div class="faces4">${l.map(p => `<button data-hub="${p.id}" style="--k:${tint(p)}"><span class="ava">${pic(p, pos)}</span>${esc(shortOf(p, pos))}</button>`).join("")}</div>` : ""; }).join("")}</div>`;
+  $("card").innerHTML = `<div class="in pickers"><button class="x" aria-label="${$t("Закрыть")}">×</button><h2>${$t("Чей круг показать?")}</h2>${book.groups.map(g => { const l = on.filter(p => groupOf(p) === g.id); return l.length ? `<h3>${esc(g.name)}</h3><div class="faces4">${l.map(p => `<button data-hub="${p.id}" style="--k:${tint(p)}"><span class="ava">${pic(p, pos)}</span>${esc(shortOf(p, pos))}</button>`).join("")}</div>` : ""; }).join("")}</div>`;
   $("card").showModal(); $("card").scrollTop = 0;
 }
 const showHub = id => { if ($("card").open) $("card").close(); const el = $("map"); if (web && tab === "tree" && el?.centre) return el.centre(id); focus = id; kind = null; web = true; tab = planted() ? "tree" : "ties"; draw(true); };
@@ -434,14 +440,14 @@ const rel = (list, pos, kind) => list.map(([p, t]) => `<button data-${kind}="${p
 
 const loved = id => hall.has(`${book.id}/${id}`);
 // Комната «Любимые герои» смотрит в несколько книг сразу: as на миг открывает нужную и считает всё на её странице
-const library = new Map(), fetchBook = id => { if (stock.charts.has(id)) return Promise.resolve(stock.open(id)); if (!library.has(id)) library.set(id, Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]).catch(e => { library.delete(id); throw e; })); return library.get(id); };
+const library = new Map(), fetchBook = id => { if (stock.charts.has(id)) return Promise.resolve(stock.open(id)); if (!library.has(id)) library.set(id, Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`), tongue === "ru" ? null : load(`books/${id}/lang/${tongue}.json`).catch(() => null)]).then(([m, l, w]) => [dress(m, w), l]).catch(e => { library.delete(id); throw e; })); return library.get(id); };
 const as = (b, look) => { const was = [book, looks]; [book, looks] = b; try { return look(place()); } finally { [book, looks] = was; } };
 // Всё, что известно о герое на этой странице: для карточки в комнате любимых
 function dossier(p, pos) {
   const want = last(p.want, pos)?.text, facts = p.facts.filter(f => f.at <= pos), old = facts.length > 6 ? facts.slice(0, -4) : [], ties = tiesOf(p.id, pos).map(([o, t]) => [person(o), t]), s = scenesOf(p, pos);
-  return `${want ? `<h3>Чего хочет</h3><p>${esc(want)}</p>` : ""}${facts.length ? `<h3>Что уже известно</h3>${old.length ? `<details><summary>С самого начала: ещё ${old.length}</summary>${log(old, pos)}</details>` : ""}${log(facts.slice(old.length), pos)}` : '<p class="dim">Пока об этом герое почти ничего не сказано.</p>'}
-    ${ties.length ? `<h3>Кто вокруг</h3><div class="rel">${ties.map(([o, t]) => `<button data-visit="${book.id}/${o.id}" style="--k:var(--${t.type})"><span class="ava">${pic(o, pos)}</span><span><b>${esc(nameOf(o, pos))}</b><br>${esc(t.text)}</span></button>`).join("")}</div>` : ""}
-    ${s.length ? `<h3>Где появлялся на страницах</h3><div class="heat solo"><div>${s.map(([a, b]) => `<i style="left:${a / pos * 100}%;width:${(b - a) / pos * 100}%"></i>`).join("")}</div></div><p class="dim">Слева начало книги, справа твоя страница.</p>` : ""}`.replace("Где появлялся", p.female ? "Где появлялась" : "Где появлялся");
+  return `${want ? `<h3>${$t("Чего хочет")}</h3><p>${esc(want)}</p>` : ""}${facts.length ? `<h3>${$t("Что уже известно")}</h3>${old.length ? `<details><summary>${$t("С самого начала: ещё {a}", { a: old.length })}</summary>${log(old, pos)}</details>` : ""}${log(facts.slice(old.length), pos)}` : `<p class="dim">${$t("Пока об этом герое почти ничего не сказано.")}</p>`}
+    ${ties.length ? `<h3>${$t("Кто вокруг")}</h3><div class="rel">${ties.map(([o, t]) => `<button data-visit="${book.id}/${o.id}" style="--k:var(--${t.type})"><span class="ava">${pic(o, pos)}</span><span><b>${esc(nameOf(o, pos))}</b><br>${esc(t.text)}</span></button>`).join("")}</div>` : ""}
+    ${s.length ? `<h3>${$t("Где появлялся на страницах")}</h3><div class="heat solo"><div>${s.map(([a, b]) => `<i style="left:${a / pos * 100}%;width:${(b - a) / pos * 100}%"></i>`).join("")}</div></div><p class="dim">${$t("Слева начало книги, справа твоя страница.")}</p>` : ""}`.replace("Где появлялся", p.female ? $t("Где появлялась") : $t("Где появлялся"));
 }
 let guest = null; // герой, к которому идём со стены
 const hall = setup({ $, esc, plural, store, shelf: () => catalog, open: fetchBook, as, known, tint, face, nameOf, shortOf, pic, role: (p, pos) => last(p.names, pos).role, dossier, groups: () => book.groups.map(g => ({ has: p => groupOf(p) === g.id })), visit: (id, who) => { guest = { id, who }; location.hash = id; } });
@@ -458,10 +464,10 @@ function openCard(id) {
   hall.commit();
   const pos = place(), p = book.people.find(x => x.id === id), n = last(p.names, pos), facts = p.facts.filter(f => f.at <= pos), want = last(p.want, pos)?.text;
   const list = tiesOf(id, pos).map(([o, t]) => [book.people.find(x => x.id === o), t]);
-  $("card").innerHTML = `<div class="hero" style="--c:${tint(p)}">${pic(p, pos)}<div><h2>${esc(n.name)}</h2><p>${esc(n.role)}</p><button class="fav" data-fav="${id}" aria-pressed="${loved(id)}">${heart(loved(id))}<span>${loved(id) ? "В любимых" : "В любимые"}</span></button><a class="tolook" href="${hall.HASH}"${loved(id) ? "" : " hidden"}>Посмотреть на стене</a></div><button class="x" aria-label="Закрыть">×</button></div><div class="in">
-    <details class="mine"${loved(id) ? "" : " hidden"}><summary>Мои заметки</summary>${hall.notes(`${book.id}/${id}`)}</details>
-    ${want ? `<h3>Чего хочет</h3><p>${esc(want)}</p>` : ""}${facts.length ? `<h3>Что уже известно</h3>${log(facts, pos)}` : '<p class="dim">Пока об этом герое почти ничего не сказано.</p>'}
-    ${list.length ? `<h3>Связи</h3><button class="ghost" data-hub="${id}" style="margin:2px 0 10px">Показать на карте</button><div class="rel">${rel(list, pos, "who")}</div>` : ""}</div>`;
+  $("card").innerHTML = `<div class="hero" style="--c:${tint(p)}">${pic(p, pos)}<div><h2>${esc(n.name)}</h2><p>${esc(n.role)}</p><button class="fav" data-fav="${id}" aria-pressed="${loved(id)}">${heart(loved(id))}<span>${loved(id) ? $t("В любимых") : $t("В любимые")}</span></button><a class="tolook" href="${hall.HASH}"${loved(id) ? "" : " hidden"}>${$t("Посмотреть на стене")}</a></div><button class="x" aria-label="${$t("Закрыть")}">×</button></div><div class="in">
+    <details class="mine"${loved(id) ? "" : " hidden"}><summary>${$t("Мои заметки")}</summary>${hall.notes(`${book.id}/${id}`)}</details>
+    ${want ? `<h3>${$t("Чего хочет")}</h3><p>${esc(want)}</p>` : ""}${facts.length ? `<h3>${$t("Что уже известно")}</h3>${log(facts, pos)}` : `<p class="dim">${$t("Пока об этом герое почти ничего не сказано.")}</p>`}
+    ${list.length ? `<h3>${$t("Связи")}</h3><button class="ghost" data-hub="${id}" style="margin:2px 0 10px">${$t("Показать на карте")}</button><div class="rel">${rel(list, pos, "who")}</div>` : ""}</div>`;
   if (!$("card").open) $("card").showModal();
   $("card").scrollTop = 0;
 }
@@ -481,13 +487,13 @@ function recall() {
   const ev = book.events.filter(e => e.at <= pos).slice(-5), q = book.questions.filter(x => x.at <= pos && x.to > pos).slice(-3), ids = new Set(here.map(p => p.id));
   const same = p => p.clan && known(pos).filter(x => x.clan === p.clan).length > 1 && last(p.mark || [], pos)?.text; // у тёзок полезнее не роль, а отличие
   const ties = R.ties ? pairs(pos).filter(t => !t.tree && R.ties.kinds.includes(t.type) && (ids.has(t.a) || ids.has(t.b))).sort((a, b) => b.at - a.at).slice(0, 4) : [];
-  $("card").innerHTML = `<div class="recall"><div class="view">${backdrop(sc.bg)}<button class="x" aria-label="Закрыть">×</button></div><div class="in">
-    <h2>${esc(R.title || "Где мы остановились")}</h2><p class="dim">${esc([s.pos != null ? `Прочитано ${near100(s.pos)}%` : `Страница ${s.page} из ${s.total}`, ch?.name.replace(/^Глава/, "глава")].filter(Boolean).join(", "))}${days > 0 ? `. Книга ждала ${days}\u00a0${plural(days, "день", "дня", "дней")}` : ""}.</p>
-    <h3>${esc(R.before || "Перед этим")}</h3><ol class="trail">${ev.map(e => `<li>${esc(e.text)}</li>`).join("")}<li class="here"><b>${esc(sc.place)}. ${esc(sc.time)}.</b> ${esc(sc.text)}</li></ol>
-    ${here.length ? `<h3>${esc(R.near || "Кто сейчас рядом")}</h3><div class="rel">${here.map(p => row(p, pos, same(p) || last(p.names, pos).role)).join("")}</div>` : ""}
-    ${ties.length ? `<h3>${esc(R.ties.title)}</h3><ul class="feud">${ties.map(t => `<li><span class="two">${pic(person(t.a), pos)}${pic(person(t.b), pos)}</span><span><b>${esc(shortOf(person(t.a), pos))} и ${esc(shortOf(person(t.b), pos))}</b><br>${esc(t.text)}</span></li>`).join("")}</ul>` : ""}
-    ${q.length ? `<h3>${esc(R.asks || "Пока непонятно")}</h3><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul>` : ""}
-    <button class="go" data-shut>Читаю дальше</button></div></div>`;
+  $("card").innerHTML = `<div class="recall"><div class="view">${backdrop(sc.bg)}<button class="x" aria-label="${$t("Закрыть")}">×</button></div><div class="in">
+    <h2>${esc(R.title || $t("Где мы остановились"))}</h2><p class="dim">${esc([s.pos != null ? $t("Прочитано {a}%", { a: near100(s.pos) }) : $t("Страница {a} из {b}", { a: s.page, b: s.total }), ch?.name.replace(/^Глава/, $t("глава"))].filter(Boolean).join(", "))}${days > 0 ? $t(". Книга ждала {a}\u00a0{b}", { a: days, b: plural(days, "день", "дня", "дней") }) : ""}.</p>
+    <h3>${esc(R.before || $t("Перед этим"))}</h3><ol class="trail">${ev.map(e => `<li>${esc(e.text)}</li>`).join("")}<li class="here"><b>${esc(sc.place)}. ${esc(sc.time)}.</b> ${esc(sc.text)}</li></ol>
+    ${here.length ? `<h3>${esc(R.near || $t("Кто сейчас рядом"))}</h3><div class="rel">${here.map(p => row(p, pos, same(p) || last(p.names, pos).role)).join("")}</div>` : ""}
+    ${ties.length ? `<h3>${esc(R.ties.title)}</h3><ul class="feud">${ties.map(t => `<li><span class="two">${pic(person(t.a), pos)}${pic(person(t.b), pos)}</span><span><b>${$t("{a} и {b}", { a: esc(shortOf(person(t.a), pos)), b: esc(shortOf(person(t.b), pos)) })}</b><br>${esc(t.text)}</span></li>`).join("")}</ul>` : ""}
+    ${q.length ? `<h3>${esc(R.asks || $t("Пока непонятно"))}</h3><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul>` : ""}
+    <button class="go" data-shut>${$t("Читаю дальше")}</button></div></div>`;
   seen.set(); if (!$("card").open) $("card").showModal(); $("card").scrollTop = 0;
 }
 
@@ -530,13 +536,13 @@ function lookup(t, phrase) {
   return {};
 }
 async function seek(sure) {
-  const out = $("found"); out.textContent = "Ищу…";
-  let r; try { r = lookup(await getText(), $("phrase").value); } catch { out.textContent = "Не получилось загрузить текст. Проверь интернет и попробуй ещё раз."; return; }
-  if (r.few) return void (out.textContent = "Маловато слов, такое место может быть не одно. Добавь ещё несколько подряд.");
-  if (r.at == null) return void (out.textContent = "Не нашёл такого места. Проверь опечатки или возьми другое предложение с этой же страницы.");
+  const out = $("found"); out.textContent = $t("Ищу…");
+  let r; try { r = lookup(await getText(), $("phrase").value); } catch { out.textContent = $t("Не получилось загрузить текст. Проверь интернет и попробуй ещё раз."); return; }
+  if (r.few) return void (out.textContent = $t("Маловато слов, такое место может быть не одно. Добавь ещё несколько подряд."));
+  if (r.at == null) return void (out.textContent = $t("Не нашёл такого места. Проверь опечатки или возьми другое предложение с этой же страницы."));
   const s = cur(), before = place();
   if (r.at > before + .06 && !sure) { // далёкий прыжок вперёд может открыть лишнее
-    out.innerHTML = 'Нашёл, но это заметно дальше твоей страницы. Точно уже там? <button class="go" id="jump">Да, перейти</button>'; return;
+    out.innerHTML = `${$t("Нашёл, но это заметно дальше твоей страницы. Точно уже там?")} <button class="go" id="jump">${$t("Да, перейти")}</button>`; return;
   }
   // старые точки, которые спорят с новой, выбрасываем
   const marks = (s.marks || []).filter(([p, a]) => (p < s.page && a < r.at) || (p > s.page && a > r.at));
@@ -545,12 +551,12 @@ async function seek(sure) {
   store.set(book.id, { page: s.page, total: s.total, read: Date.now(), marks, from: Math.min(s.from ?? -1, r.at), fav: s.fav || [], got: s.got || [], ...keepsake(s) });
   draw();
   const shift = Math.round(Math.abs(r.at - before) * s.total);
-  $("fit").open = true; $("found").textContent = shift ? `Нашёл и подвинул на ${shift} ${plural(shift, "страницу", "страницы", "страниц")}. Дальше страницы будут считаться точнее.` : "Нашёл. Страница и так считалась верно.";
+  $("fit").open = true; $("found").textContent = shift ? $t("Нашёл и подвинул на {a} {b}. Дальше страницы будут считаться точнее.", { a: shift, b: plural(shift, "страницу", "страницы", "страниц") }) : $t("Нашёл. Страница и так считалась верно.");
 }
 async function peek() {
   try {
     const t = await getText(), n = place() * t.raw, i = Math.max(0, t.marks.findLastIndex(m => m[2] <= n)), at = n - t.marks[i][2], from = t.paras[i].lastIndexOf(" ", at) + 1;
-    $("peek").innerHTML = `Сайт думает, что твоя страница начинается примерно так: <q>${esc(t.paras[i].slice(from, from + 90))}…</q>`;
+    $("peek").innerHTML = `${$t("Сайт думает, что твоя страница начинается примерно так:")} <q>${esc(t.paras[i].slice(from, from + 90))}…</q>`;
   } catch { /* подсказка необязательна */ }
 }
 
@@ -561,7 +567,7 @@ function draw(top) {
   $("tabs").hidden = pos < 0;
   $("tabs").innerHTML = (own()?.TABS || (book.tree ? FAMILY : TABS)).map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}<i></i></button>`).join("");
   if (pos < 0) {
-    bindMap(pos); $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».</p>${here && !lib.mine.off && !book.search && !stock.charts.has(book.id) ? '<p style="margin-top:14px"><button class="go" data-readhere>Читать прямо здесь</button></p><p class="dim" style="margin-top:8px">Тогда страницу вписывать не нужно.</p>' : ""}<p style="margin-top:12px">Сайт покажет героев и события только до начала твоей страницы.</p></section>`;
+    bindMap(pos); $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">${$t("Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».")}</p>${here && !lib.mine.off && !book.search && !stock.charts.has(book.id) ? `<p style="margin-top:14px"><button class="go" data-readhere>${$t("Читать прямо здесь")}</button></p><p class="dim" style="margin-top:8px">${$t("Тогда страницу вписывать не нужно.")}</p>` : ""}<p style="margin-top:12px">${$t("Сайт покажет героев и события только до начала твоей страницы.")}</p></section>`;
     return;
   }
   leave(); $("view").innerHTML = own()?.views?.[tab]?.(ctx(pos)) ?? views[tab](pos);
@@ -591,23 +597,23 @@ const reader = () => { try { return localStorage.getItem("reader") || ""; } catc
 function unwrap(name) {
   const to = catalog.find(b => b.id === "sto-let"); try { localStorage.setItem("reader", name); } catch { /* имя просто не запомнится */ }
   $("wait").hidden = $("shelf").hidden = $("book").hidden = $("hall").hidden = $("metro").hidden = true; $("gift").hidden = false; $("gift").className = "";
-  $("gift").innerHTML = `<div class="air"></div><h1>${esc(name)}, это тебе</h1><button id="unwrap" aria-label="Открыть подарок"><span class="inside">${backdrop(to.cover, "bg", to.fit || "YMax")}<b>${esc(to.title)}</b></span><span class="paper l"></span><span class="paper r"></span><span class="tape"></span><svg class="bow" viewBox="-70 -46 140 100" aria-hidden="true"><path d="M0 0C-20 -50 -74 -44 -62 -8C-54 20 -20 14 0 0ZM0 0C20 -50 74 -44 62 -8C54 20 20 14 0 0Z" fill="#cf2a63"/><path d="M0 0L-34 48L-16 44L-8 54L4 6ZM0 0L34 48L16 44L8 54L-4 6Z" fill="#a81d4d"/><circle r="13" fill="#ff7f9d"/></svg></button><p id="hint">Нажми на подарок</p><div id="after" hidden><p>Теперь у твоей книги есть семейное древо, сундук с находками и портреты всех, кто уже встретился на страницах. Дальше твоей страницы сайт не заглядывает.</p><a class="go" href="#${esc(to.id)}">Открыть книгу</a></div>`;
+  $("gift").innerHTML = `<div class="air"></div><h1>${$t("{a}, это тебе", { a: esc(name) })}</h1><button id="unwrap" aria-label="${$t("Открыть подарок")}"><span class="inside">${backdrop(to.cover, "bg", to.fit || "YMax")}<b>${esc(to.title)}</b></span><span class="paper l"></span><span class="paper r"></span><span class="tape"></span><svg class="bow" viewBox="-70 -46 140 100" aria-hidden="true"><path d="M0 0C-20 -50 -74 -44 -62 -8C-54 20 -20 14 0 0ZM0 0C20 -50 74 -44 62 -8C54 20 20 14 0 0Z" fill="#cf2a63"/><path d="M0 0L-34 48L-16 44L-8 54L4 6ZM0 0L34 48L16 44L8 54L-4 6Z" fill="#a81d4d"/><circle r="13" fill="#ff7f9d"/></svg></button><p id="hint">${$t("Нажми на подарок")}</p><div id="after" hidden><p>${$t("Теперь у твоей книги есть семейное древо, сундук с находками и портреты всех, кто уже встретился на страницах. Дальше твоей страницы сайт не заглядывает.")}</p><a class="go" href="#${esc(to.id)}">${$t("Открыть книгу")}</a></div>`;
   $("unwrap").onclick = () => { if ($("gift").className) return; $("gift").className = "open"; $("hint").hidden = true; const box = $("gift").querySelector(".air"); if (!calm.matches) for (let i = 0; i < 26; i++) setTimeout(() => butterfly(box, 50, 50, true), i * 60); setTimeout(() => { $("after").hidden = false; if (!calm.matches) for (let i = 0; i < 4; i++) butterfly(box, 8 + Math.random() * 80, 8 + Math.random() * 70); }, calm.matches ? 0 : 900); };
 }
 function drawShelf() {
   const n = innerWidth < 640 ? 2 : 4, loose = catalog.filter(b => b.mine && !stock.bookOf(b.id).some(x => lib.find(x))), books = [...base, ...loose].map(b => { const s = store.get(b.id), pct = s ? Math.max(1, Math.round((s.done ? 1 : s.pos ?? (s.page - 1) / s.total) * 100)) : 0;
-    return `<div class="slot"><a class="vol ${esc(b.skin || "")}" href="#${esc(b.id)}" style="--spine:${esc(b.spine)}"><span class="t"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></span><span class="art">${backdrop(b.cover, "bg", b.fit || "YMax")}</span><span class="p"><i style="width:${pct}%"></i>${s ? s.done ? "Прочитана" : s.pos != null ? `${pct}%` : `<em>Страница </em>${s.page} из ${s.total}` : "Начать"}</span></a></div>`; });
-  const cells = [...books, ...ownRow().map(lib.card), `<div class="slot"><p class="free">Здесь встанет следующая книга</p>${THINGS[1]()}</div>`]; let k = 2;
+    return `<div class="slot"><a class="vol ${esc(b.skin || "")}" href="#${esc(b.id)}" style="--spine:${esc(b.spine)}"><span class="t"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></span><span class="art">${backdrop(b.cover, "bg", b.fit || "YMax")}</span><span class="p"><i style="width:${pct}%"></i>${s ? s.done ? $t("Прочитана") : s.pos != null ? `${pct}%` : `<em>${$t("Страница")} </em>${$t("{a} из {b}", { a: s.page, b: s.total })}` : $t("Начать")}</span></a></div>`; });
+  const cells = [...books, ...ownRow().map(lib.card), `<div class="slot"><p class="free">${$t("Здесь встанет следующая книга")}</p>${THINGS[1]()}</div>`]; let k = 2;
   while (cells.length < (n === 2 ? 6 : 8) || cells.length % n) { cells.push(`<div class="slot">${THINGS[k++ % THINGS.length]()}</div>`); }
   let html = ""; for (let i = 0; i < cells.length; i += n) html += `<div class="row" style="--n:${n}">${cells.slice(i, i + n).join("")}</div><div class="plank"></div>`;
   $("under").innerHTML = catalog.map((b, i) => { const s = store.get(b.id); return `<i style="--c:${esc(b.spine)}"${s ? s.done ? ' class="done"' : ' class="part"' : ""}></i>`; }).join("");
-  care(); $("rows").innerHTML = html; $("intro").hidden = catalog.some(b => store.get(b.id)); const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
+  care(); $("rows").innerHTML = html; $("intro").hidden = catalog.some(b => store.get(b.id)); const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? $t("Привет, {a}!", { a: who }) : "";
 }
 /* ---------- Свои книги ---------- */
 const here = !window.claude && location.protocol.startsWith("http"); let reading = false, warned = false, wiredUp = false;
 const ownRow = () => shelves.sorted(lib.mine.list.filter(b => !b.hidden && !b.home)).slice(0, 8); // на полке самые нужные, остальные на странице «Мои книги»
 function care() { // под книгами: добавить и сохранить копию
-  $("addbook").hidden = !here || lib.mine.off; const n = lib.mine.list.length; $("care").hidden = !here || lib.mine.off; $("care").innerHTML = `${n && copyDue(n) ? `<p>${t("Книги и заметки лежат только в этом телефоне. Сделай копию, чтобы не потерять.")}</p>` : ""}${n ? `<a href="${shelves.HASH}">${t("Все мои книги")}: ${n}</a>` : ""}<button id="aims">${t("Цели")}</button><button id="copy">${t("Резервная копия")}</button><button id="locker">${lock.has() ? t("Снять замок") : t("Замок")}</button><button id="about">${t("О приложении")}</button>`;
+  $("addbook").hidden = !here || lib.mine.off; const n = lib.mine.list.length; $("care").hidden = !here || lib.mine.off; $("care").innerHTML = `${n && copyDue(n) ? `<p>${t("Книги и заметки лежат только в этом телефоне. Сделай копию, чтобы не потерять.")}</p>` : ""}${n ? `<a href="${shelves.HASH}">${t("Все мои книги")}: ${n}</a>` : ""}<button id="aims">${t("Цели")}</button><button id="copy">${t("Резервная копия")}</button><button id="locker">${lock.has() ? t("Снять замок") : t("Замок")}</button><button id="about">${t("О приложении")}</button>${READY.length > 1 ? `<button id="tongues">${t("Язык")}: ${LANGS[tongue]}</button>` : ""}`;
 }
 const copyDue = n => { try { return Date.now() - Math.max(+localStorage.getItem("copied") || 0, Math.min(...lib.mine.list.map(b => b.added))) > 21 * 864e5; } catch { return false; } };
 async function bring(files) { files = [...files]; if (!files.length) return; if (files.length === 1 && /\.zip$/i.test(files[0].name)) { const { isCopy } = await import("./read/backup.js"), z = await isCopy(files[0]); if (z) return restore(z); }
@@ -624,6 +630,11 @@ function copyCard() {
   $("copyfile").onchange = async e => { const { isCopy } = await import("./read/backup.js"), z = e.target.files[0] && await isCopy(e.target.files[0]); if (z) restore(z); else $("copysay").textContent = t("Это не резервная копия полки."); };
 }
 const CREDITS = [["foliate-js", "John Factotum", "MIT", "vendor/foliate/LICENSE.txt"], ["PDF.js", "Mozilla", "Apache 2.0", "vendor/pdfjs/LICENSE.txt"], ["fflate", "Arjun Barrett", "MIT", "vendor/fflate/LICENSE.txt"], ["djvu-rs", "Lev Matyushkin", "MIT", "vendor/djvu/LICENSE"], ["libarchive.js", "Nika Begiashvili", "MIT", "vendor/libarchive/LICENSE"], ["Literata", "TypeTogether", "OFL", "fonts/literata-license.txt"], ["PT Serif", "ParaType", "OFL", "fonts/ptserif-license.txt"], ["Andika", "SIL International", "OFL", "fonts/andika-license.txt"]];
+function tongueCard() { // язык надписей и карт. Меняем и открываем страницу заново
+  const c = $("card"); delete c.dataset.book; c.innerHTML = `<div class="added charts"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Язык")}</h2><div class="pick2 tongues">${READY.map(k => [k, LANGS[k]]).map(([k, n]) => `<button lang="${k}" data-l="${k}" aria-pressed="${k === tongue}">${n}</button>`).join("")}</div><p class="dim">${t("Меняются надписи и карты. Сам текст книг остаётся таким, какой он в файле.")}</p>${tongue === "ru" ? "" : `<p class="dim">${t("Перевод сделан нейросетью. Если что-то звучит странно, напиши.")}</p><form><textarea rows="3" aria-label="${t("Ошибка в переводе")}" placeholder="${t("Что не так и как лучше")}" required></textarea><button class="go">${t("Отправить ошибку")}</button></form>`}<p id="chsay" role="status" class="dim"></p></div>`; if (!c.open) c.showModal(); c.scrollTop = 0; const say = m => $("chsay").textContent = m;
+  c.querySelector(".tongues").onclick = async e => { const l = e.target.closest("[data-l]")?.dataset.l; if (!l || l === tongue) return; say("…"); try { if (l !== "ru") { const r = await fetch(`lang/${l}.json`); if (!r.ok) throw 0; await Promise.all(base.map(b => fetch(`books/${b.id}/lang/${l}.json`).catch(() => {}))); } localStorage.setItem("lang", l); c.close(); location.reload(); } catch { say(t("Язык не скачался. Проверь интернет.")); } }; // заодно язык ложится в память телефона и работает без интернета
+  c.querySelector("form")?.addEventListener("submit", async e => { e.preventDefault(); const text = `${t("Книжная полка")}, ${LANGS[tongue]}: ${c.querySelector("textarea").value.trim()}`; try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); say(t("Скопировано. Отправь тому, кто дал тебе ссылку.")); } } catch (x) { if (x.name !== "AbortError") say(text); } });
+}
 function aboutCard() { const c = $("card"); delete c.dataset.book; c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("О приложении")}</h2><p>${t("Твои книги лежат только в этом телефоне и никуда не отправляются. Чужая защита с книг не снимается.")}</p><h3>${t("Помогли открытые проекты")}</h3><ul>${CREDITS.map(([n, w, l, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a>, ${w} (${l})</li>`).join("")}</ul></div>`; if (!c.open) c.showModal(); c.scrollTop = 0; }
 $("bookfile").addEventListener("click", e => { if (phone.installed || !phone.apple || warned || lib.mine.list.length) return; warned = true; e.preventDefault(); const c = $("card"); delete c.dataset.book; c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Сначала поставь полку на экран")}</h2><p>${t("Айфон стирает данные сайтов, куда не заходили неделю. У полки на экране память своя, и книги, добавленные здесь, туда не переедут.")}</p><div class="deeds"><button data-toscreen>${t("Поставить на экран")}</button><label class="filebtn">${t("Всё равно добавить здесь")}<input type="file" multiple id="anyway"></label></div></div>`; c.showModal(); $("anyway").onchange = q => bring(q.target.files); });
 $("bookfile").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; bring(f); });
@@ -644,14 +655,16 @@ const peek_ = (id, pos, f) => { const was = [book, looks, held]; [book, looks] =
 const facesOf = (ids, pos) => `<div class="rel">${ids.map(person).filter(p => p && p.names[0].at <= pos).map(p => row(p, pos, last(p.names, pos).role)).join("")}</div>`;
 const theatre = { // то, что чтению нужно от карты
   load: chartOf, start: standing, follow, pick: b => ledger.pick(b), go: (id, who) => { guest = { id, who: who || "", hub: !!who }; location.hash = id; }, faces: (id, ids, pos) => peek_(id, pos, () => facesOf(ids, pos)),
-  hero: (id, who, pos) => peek_(id, pos, () => { const p = person(who), n = last(p.names, pos); return `<div class="herocard" data-book="${esc(id)}"><div class="hero" style="--c:${tint(p)}">${pic(p, pos)}<div><h2>${esc(n.name)}</h2><p>${esc(n.role)}</p></div></div><div class="in">${dossier(p, pos)}<button class="ghost" data-goto="${esc(who)}">${t("Кто ему кто на карте").replace("ему", p.female ? "ей" : "ему")}</button></div></div>`; }),
+  hero: (id, who, pos) => peek_(id, pos, () => { const p = person(who), n = last(p.names, pos); return `<div class="herocard" data-book="${esc(id)}"><div class="hero" style="--c:${tint(p)}">${pic(p, pos)}<div><h2>${esc(n.name)}</h2><p>${esc(n.role)}</p></div></div><div class="in">${dossier(p, pos)}<button class="ghost" data-goto="${esc(who)}">${t("Кто ему кто на карте").replace("ему", p.female ? $t("ей") : $t("ему"))}</button></div></div>`; }),
   story: (id, pos, ids) => peek_(id, pos, () => { const sc = sceneAt(pos), ev = book.events.filter(e => e.at <= pos).slice(-6), q = book.questions.filter(x => x.at <= pos && x.to > pos).slice(-3), l = ids.length ? ids : present(sc, pos).slice(0, 6).map(p => p.id); return `<div class="herocard" data-book="${esc(id)}"><div class="in"><h2>${t("Что было")}</h2>${sc.at <= pos ? `<p><b>${esc(sc.place)}.</b> ${esc(sc.text)}</p>` : ""}${ev.length ? `<ul class="log">${ev.map(e => `<li>${esc(e.text)}</li>`).join("")}</ul>` : `<p class="dim">${t("Книга только началась.")}</p>`}${l.length ? `<h3>${ids.length ? t("На этой странице") : t("Кто рядом")}</h3>${facesOf(l, pos)}` : ""}${q.length ? `<h3>${t("Пока непонятно")}</h3><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul>` : ""}</div></div>`; }),
 };
 cast.meet(theatre); stock.setup({ shelf: () => catalog, load: fetchBook });
-ledger.setup({ card: $("card"), store, catalog: () => catalog, native: () => base, books: () => lib.mine.list, standing, redraw, lift, tied, art: c => backdrop(c.cover, "bg", c.fit || "YMax"), more: b => "", act: () => {}, changed: () => { redraw(); if (reading) cast.begin(); },
+ledger.setup({ card: $("card"), store, catalog: () => catalog, native: () => base, books: () => lib.mine.list, standing, redraw, lift, tied, art: c => backdrop(c.cover, "bg", c.fit || "YMax"), more: b => readable(b) && !window.claude ? `<button data-mind>${t("Сделать карту нейросетью")}</button>` : "", act: (e, b) => { if (e.target.closest("[data-mind]")) studio.start(b); }, changed: () => { redraw(); if (reading) cast.begin(); },
   stats: async id => { const B = await chartOf(id); return peek_(id, standing(id), () => { const pos = place(), s = store.get(id), top = [...new Set([...(s.fav || []), ...known(pos).map(p => [p.id, pairs(pos).filter(t => t.a === p.id || t.b === p.id).length]).sort((a, b) => b[1] - a[1]).map(x => x[0])])].map(person).filter(p => p && p.names[0].at <= pos).slice(0, 6), g = Object.values(s.guess || {}).filter(x => x.ok != null); return { people: known(pos).length, ties: pairs(pos).length, events: B[0].events.filter(e => e.at <= pos).length, guessed: g.length ? g.filter(x => x.ok).length : null, faces: top.map(p => ({ name: shortOf(p, pos).replaceAll("\u00ad", ""), tint: tint(p), svg: pic(p, pos) })) }; }); } });
+studio.setup({ card: $("card"), report: (r, b) => ledger.report(r, b), say: (text, open) => undo(text, open, t("Открыть")) });
+const recap = async b => { const l = stock.linkOf(b.id); if (!l) return ""; const [m] = await chartOf(l.chart), pos = standing(l.chart); return m.events.filter(e => e.at <= pos).slice(-40).map(e => "- " + e.text).join("\n"); }; // события карты, до которых читатель уже дошёл
 $("mybooks").addEventListener("click", e => { const m = e.target.closest("[data-more]"); if (m) bookCard(lib.find(m.dataset.more)); });
-$("shelf").addEventListener("click", e => { const m = e.target.closest("[data-more]"); if (m) bookCard(lib.find(m.dataset.more)); else if (e.target.closest("#aims")) aimsCard(); else if (e.target.closest("#locker")) { if (lock.has()) lock.pad(t("Код от полки"), lock.check, { free: true, foot: `<button class="plainbtn" data-no>${t("Отмена")}</button>` }).then(ok => { if (ok) { lock.drop(); care(); } }); else lock.setup().then(care); } else if (e.target.closest("#copy")) copyCard(); else if (e.target.closest("#about")) aboutCard(); });
+$("shelf").addEventListener("click", e => { const m = e.target.closest("[data-more]"); if (m) bookCard(lib.find(m.dataset.more)); else if (e.target.closest("#aims")) aimsCard(); else if (e.target.closest("#locker")) { if (lock.has()) lock.pad(t("Код от полки"), lock.check, { free: true, foot: `<button class="plainbtn" data-no>${t("Отмена")}</button>` }).then(ok => { if (ok) { lock.drop(); care(); } }); else lock.setup().then(care); } else if (e.target.closest("#copy")) copyCard(); else if (e.target.closest("#tongues")) tongueCard(); else if (e.target.closest("#about")) aboutCard(); });
 function wireTags(c, b) { const box = c.querySelector(".tagl"); box.onchange = async x => { if (x.target.dataset.tag) { await shelves.tag(b, x.target.dataset.tag, x.target.checked); redraw(); } }; box.querySelector("form").onsubmit = async x => { x.preventDefault(); await shelves.newTag(b, x.target[0].value); redraw(); c.innerHTML = shelves.tagCard(b); wireTags(c, b); }; }
 async function own_(e) { // действия на карточке своей книги; true: нажатие обработано
   const c = $("card"), box = e.target.closest("[data-id]"), act = e.target.closest("[data-do]")?.dataset.do; if (e.target.closest("[data-read]")) { c.close(); return false; } if (e.target.closest("[data-toscreen]")) { c.close(); phone.install(c, store.all, reader()); return true; }
@@ -664,7 +677,7 @@ async function inbox() { // файлы, которые прислали кноп
   try { const c = await caches.open("inbox"), files = [], keys = await c.keys(); for (const k of keys) { const r = await c.match(k); files.push(new File([await r.blob()], decodeURIComponent(r.headers.get("x-name") || "book"))); } if (files.length) { await bring(files); for (const k of keys) await c.delete(k); } } catch { /* нечего забирать */ }
 }
 if (here) window.launchQueue?.setConsumer(async q => { const f = await Promise.all(q.files.map(h => h.getFile())); if (f.length) bring(f); });
-function undo(text, f) { let u = $("shelfundo"); if (!u) { u = document.createElement("div"); u.id = "shelfundo"; u.setAttribute("role", "status"); document.body.append(u); } u.innerHTML = `<span>${esc(text)}</span><button>${t("Вернуть")}</button>`; u.hidden = false; clearTimeout(undo.t); undo.t = setTimeout(() => u.hidden = true, 9000); u.querySelector("button").onclick = () => { u.hidden = true; f(); }; }
+function undo(text, f, word = t("Вернуть")) { let u = $("shelfundo"); if (!u) { u = document.createElement("div"); u.id = "shelfundo"; u.setAttribute("role", "status"); document.body.append(u); } u.innerHTML = `<span>${esc(text)}</span><button>${word}</button>`; u.hidden = false; clearTimeout(undo.t); undo.t = setTimeout(() => u.hidden = true, 9000); u.querySelector("button").onclick = () => { u.hidden = true; f(); }; }
 let screen_ = null; // что сейчас открыто: чтение или проигрыватель
 async function route() {
   let id = location.hash.slice(1); try { id = decodeURIComponent(id); } catch { /* оставляем как есть */ }
@@ -679,14 +692,14 @@ async function route() {
   const b = catalog.find(x => x.id === id);
   if ($("card").open) $("card").close(); if (id.startsWith("zapiska=")) { history.replaceState(null, "", "#"); const code = id.slice(8); id = ""; await route(); return ledger.receive(code); }
   if ("#" + id === hall.HASH) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("hall").hidden = false; scrollTo(0, 0); return hall.show(); }
-  if (id.startsWith("chitat=")) { const b = lib.find(id.slice(7)); if (!b) { history.replaceState(null, "", "#"); id = ""; } else { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("read").hidden = false; reading = true; scrollTo(0, 0); reader_.wire($("read")); if (!wiredUp) { wiredUp = true; extras(bookCard); cast.wire(); } const who = b.kind === "audio" ? await import("./read/listen.js") : reader_; if (screen_ && screen_ !== who) await screen_.close(); screen_ = who; return who.open(b.id, $("read")); } }
+  if (id.startsWith("chitat=")) { const b = lib.find(id.slice(7)); if (!b) { history.replaceState(null, "", "#"); id = ""; } else { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("read").hidden = false; reading = true; scrollTo(0, 0); reader_.wire($("read")); if (!wiredUp) { wiredUp = true; extras(bookCard); cast.wire(); if (!window.claude) sofar.wire({ charted: recap, keyForm: studio.keyForm, back: () => { $("card").close(); sofar.panel(); } }); } const who = b.kind === "audio" ? await import("./read/listen.js") : reader_; if (screen_ && screen_ !== who) await screen_.close(); screen_ = who; return who.open(b.id, $("read")); } }
   if ("#" + id === shelves.HASH) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("mybooks").hidden = false; scrollTo(0, 0); return shelves.show($("mybooks")); }
   if (id === "dobavit") { history.replaceState(null, "", "#"); id = ""; }
   if (/^metro(=|$)/.test(id)) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("metro").hidden = false; return metro.show(id.slice(6)); }
   if (!b) { $("wait").hidden = true; $("book").hidden = true; $("shelf").hidden = false; delete $("card").dataset.book; drawShelf(); return; }
   if (book?.id !== id) {
-    $("shelf").hidden = true; $("wait").hidden = false; $("wait").textContent = "Открываю книгу…";
-    try { [book, looks] = await fetchBook(id); } catch { book = null; $("wait").textContent = "Книга не загрузилась. Проверь интернет и обнови страницу."; return; }
+    $("shelf").hidden = true; $("wait").hidden = false; $("wait").textContent = $t("Открываю книгу…");
+    try { [book, looks] = await fetchBook(id); } catch { book = null; $("wait").textContent = $t("Книга не загрузилась. Проверь интернет и обнови страницу."); return; }
     text = null; tab = "now"; sel = []; focus = null; web = full = false; kind = null; spots = null; cams = {}; steps = []; step = -1; back = null; twin = null; useKinds(book.kinds); own()?.fresh();
   }
   $("book").dataset.book = $("card").dataset.book = id; for (const x of [$("book"), $("card")]) x.classList.toggle("mychart", !!b.mine);
@@ -749,7 +762,7 @@ $("view").addEventListener("input", e => {
 $("card").addEventListener("click", e => {
   if (e.target.closest("[data-do],[data-goal],[data-copy],[data-read],[data-toscreen],[data-mapof]")) return own_(e);
   const f = e.target.closest("[data-fav]");
-  if (f) { const id = f.dataset.fav, on = hall.toggle(`${book.id}/${id}`); f.setAttribute("aria-pressed", on); f.innerHTML = `${heart(on)}<span>${on ? "В любимых" : "В любимые"}</span>`; f.nextElementSibling.hidden = $("card").querySelector(".mine").hidden = !on; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
+  if (f) { const id = f.dataset.fav, on = hall.toggle(`${book.id}/${id}`); f.setAttribute("aria-pressed", on); f.innerHTML = `${heart(on)}<span>${on ? $t("В любимых") : $t("В любимые")}</span>`; f.nextElementSibling.hidden = $("card").querySelector(".mine").hidden = !on; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
   const h = e.target.closest("[data-hub]"); if (h) return showHub(h.dataset.hub);
   const w = e.target.closest("[data-who]"); if (w) openCard(w.dataset.who); else if (e.target === $("card") ? !motion.fresh() : e.target.closest(".x, [data-shut]")) $("card").close(); });
 motion.pull($("card"));
@@ -762,4 +775,6 @@ const leaving = () => { try { sessionStorage.setItem("place", JSON.stringify({ i
 let wide = innerWidth < 640, across = innerWidth; addEventListener("resize", () => { if (across !== innerWidth) { across = innerWidth; if ($("map")?.centre && !$("book").hidden) { back = steps[step]?.path; draw(); } } if (wide !== innerWidth < 640) { wide = !wide; if (!$("shelf").hidden) drawShelf(); } });
 
 if (location.search.startsWith("?v=")) history.replaceState(null, "", location.pathname + location.hash);
-try { base = catalog = await load("books/index.json"); store.boot(); if (here) { lock.ask(); lock.watch(); } if (here) await Promise.race([Promise.all([lib.load(), stock.load()]).then(lift), new Promise(r => setTimeout(r, 2500))]); await route(); keep(); if (here) { lib.sweep(); inbox(); if (!lib.mine.ready) stock.ready.then(lift).then(() => lib.load()).then(() => { if (!$("shelf").hidden) drawShelf(); }); } phone.boot(keep, leaving); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }
+const localize = root => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), l = []; while (w.nextNode()) l.push(w.currentNode); for (const n of l) { const s = n.data.trim(); if (s) n.data = n.data.replace(s, t(s)); } for (const e of root.querySelectorAll("[aria-label],[placeholder],[title]")) for (const a of ["aria-label", "placeholder", "title"]) if (e.hasAttribute(a)) e.setAttribute(a, t(e.getAttribute(a))); };
+if (tongue !== "ru") { localize(document.body); document.title = t(document.title); }
+try { base = catalog = (await load("books/index.json")).map(b => ({ ...b, title: t(b.title), author: t(b.author), raw: { title: b.title, author: b.author } })); store.boot(); if (here) { lock.ask(); lock.watch(); } if (here) await Promise.race([Promise.all([lib.load(), stock.load()]).then(lift), new Promise(r => setTimeout(r, 2500))]); await route(); keep(); if (here) { lib.sweep(); inbox(); if (!lib.mine.ready) stock.ready.then(lift).then(() => lib.load()).then(() => { if (!$("shelf").hidden) drawShelf(); }); } phone.boot(keep, leaving); } catch (e) { $("wait").textContent = $t("Полка не загрузилась. Проверь интернет и обнови страницу."); console.error(e); }

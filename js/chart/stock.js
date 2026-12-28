@@ -4,6 +4,7 @@ import { compile, pack, parse, isDraft, FORMAT, MAP } from "./format.js";
 import { align, toChart, toFile, prints } from "./align.js";
 import { whole, inner, readable } from "./whole.js";
 import { dress } from "./skin.js";
+import { dress as words, tongue } from "../say.js";
 import { hold } from "./verify.js";
 import "./stages.js";
 export const charts = new Map(), links = new Map(); export let ready = Promise.resolve(); let shelf = () => [], fetchJSON = null, mark = 0;
@@ -22,7 +23,7 @@ export async function untie(book) { links.delete(book); await vault.put("maps", 
 /* ---------- Карта как книга на полке ---------- */
 const PAINTS = ["#7a3b2e", "#2f5d62", "#5b4b8a", "#8a5a14", "#1f5a44", "#8a2a4f"];
 export const entries = () => [...charts.values()].map(c => ({ id: c.id, title: c.map.title, short: c.map.short, author: c.map.author, year: +(/\d{3,4}/.exec(c.map.year || "")?.[0] || 0), cover: c.cover || c.map.cover || "city", spine: c.spine || c.map.colors?.main || PAINTS[[...c.id].reduce((n, x) => n + x.charCodeAt(0), 0) % PAINTS.length], frame: c.frame || "plain", mine: true, by: c.made?.by }));
-export const open = id => { const c = charts.get(id); return c && [c.map, c.looks]; };
+const worn = new WeakMap(); export const open = id => { const c = charts.get(id); if (!c) return; if (!worn.has(c)) worn.set(c, c.words?.[tongue] && (c.lang || "ru").slice(0, 2) !== tongue ? words({ ...c.map, lang: c.lang }, c.words[tongue]) : c.map); return [worn.get(c), c.looks]; };
 export const linkOf = book => links.get(book), bookOf = chart => [...links].filter(([, l]) => l.chart === chart).sort((a, b) => (b[1].saved || 0) - (a[1].saved || 0)).map(x => x[0]);
 /* ---------- Линейка ---------- */
 async function source(id) { // чем сверять: у наших старых книг есть сам текст, у остальных только отпечатки
@@ -49,7 +50,7 @@ function tonesOf(id, m) { // цвета своих видов связей у н
   const e = document.createElement("i"); e.dataset.book = id; e.hidden = true; document.body.append(e); const st = getComputedStyle(e), o = {}; for (const k of Object.keys(m.kinds || {})) { const c = st.getPropertyValue("--" + k).match(/#[0-9a-f]{3,6}\b/gi); if (c) o[k] = c.slice(0, 2); } e.remove(); return o;
 }
 export async function handOut(id, entry) { // карта файлом, без текста книги
-  const c = charts.get(id); let out; if (c) { const { added, ...r } = c; out = r; } else { const [m, looks] = await fetchJSON(id), src = await source(id), rules = await fetch(`books/${id}/rules.json`).then(r => r.ok ? r.json() : {}, () => ({})); out = { format: FORMAT, version: 1, id, title: m.title, author: m.author, year: m.year, lang: "ru", spine: entry.spine, frame: entry.frame, cover: entry.cover, made: { by: "hand", name: "Книжная полка" }, map: { ...m, tones: tonesOf(id, m) }, looks, ...rules, prints: src.prints || prints(src.text) }; }
+  const c = charts.get(id); let out; if (c) { const { added, ...r } = c; out = r; } else { const [dressed, looks] = await fetchJSON(id), m = dressed.raw || dressed, src = await source(id), rules = await fetch(`books/${id}/rules.json`).then(r => r.ok ? r.json() : {}, () => ({})); out = { format: FORMAT, version: 1, id, title: m.title, author: m.author, year: m.year, lang: "ru", spine: entry.spine, frame: entry.frame, cover: entry.cover, made: { by: "hand", name: "Книжная полка" }, map: { ...m, tones: tonesOf(id, m) }, looks, ...rules, prints: src.prints || prints(src.text) }; }
   return new File([pack(out)], `${(out.map.short || out.title).replace(/[\\/:*?"<>|]/g, "")}. ${"Карта"}.json`, { type: "application/json" });
 }
 export { hold, MAP };

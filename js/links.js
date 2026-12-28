@@ -1,9 +1,10 @@
 // Связи: один герой в центре, вокруг все его люди по цветным лучам. Внуки висят на детях, а от любого соседа можно раскрыть ветку дальше.
 import { heart } from "./tree.js";
+import { t as $t, glue } from "./say.js";
 const calm = matchMedia("(prefers-reduced-motion:reduce)");
 const BASE = {
-  kin: ["родня", "Кто кому родня"], love: ["любовь", "Кто кого любит"], friend: ["дружба", "Кто с кем дружит и о ком заботится"],
-  power: ["власть", "Кто кем командует"], plan: ["расчёт", "Кто на кого имеет виды"], foe: ["вражда", "Кто с кем враждует"],
+  kin: [$t("родня"), $t("Кто кому родня")], love: [$t("любовь"), $t("Кто кого любит")], friend: [$t("дружба"), $t("Кто с кем дружит и о ком заботится")],
+  power: [$t("власть"), $t("Кто кем командует")], plan: [$t("расчёт"), $t("Кто на кого имеет виды")], foe: [$t("вражда"), $t("Кто с кем враждует")],
 };
 const PATH0 = { kin: "M-7.5 .5L0 -7L7.5 .5H5V7H1.8V2.6H-1.8V7H-5V.5Z", friend: "M-4 -1.2A3 3 0 1 1 -4 -7.2A3 3 0 0 1 -4 -1.2ZM4 -1.2A3 3 0 1 1 4 -7.2A3 3 0 0 1 4 -1.2ZM-9 6.6Q-9 .2 -4 .2Q-.9 .2 0 2.6Q.9 .2 4 .2Q9 .2 9 6.6Z", foe: "M2.6 -8.4L-6 1.4H-.8L-2.6 8.4L6 -1.4H.8Z", power: "M-8 6V-4.6L-3.9 -.6L0 -7L3.9 -.6L8 -4.6V6Z", plan: "M0 -7.6A7.6 7.6 0 1 1 0 7.6A7.6 7.6 0 0 1 0 -7.6ZM0 -4.6A4.6 4.6 0 1 0 0 4.6A4.6 4.6 0 0 0 0 -4.6ZM0 -2.1A2.1 2.1 0 1 1 0 2.1A2.1 2.1 0 0 1 0 -2.1Z" };
 export const KINDS = { ...BASE };
@@ -18,7 +19,7 @@ const pen = document.createElement("canvas").getContext("2d");
 export const wide = (s, px) => { pen.font = `600 ${px}px "Golos Text",sans-serif`; return pen.measureText(s).width; };
 export function label(words) { // имя не больше чем в две строки, как можно уже
   if (words.length < 3) return words;
-  return [[words[0], words.slice(1).join(" ")], [words.slice(0, 2).join(" "), words.slice(2).join(" ")]].sort((a, b) => Math.max(...a.map(x => x.length)) - Math.max(...b.map(x => x.length)))[0];
+  const g = glue(); return [[words[0], words.slice(1).join(g)], [words.slice(0, 2).join(g), words.slice(2).join(g)]].sort((a, b) => Math.max(...a.map(x => x.length)) - Math.max(...b.map(x => x.length)))[0];
 }
 
 /* ---------- Герой в центре: подбираем самые крупные портреты, при которых никто никого не задевает ---------- */

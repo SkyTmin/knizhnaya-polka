@@ -1,6 +1,7 @@
 // Закладки, выделения и заметки. Место хранится номерами знаков, поэтому пометка стоит на своих словах при любом шрифте.
 import * as vault from "./vault.js";
 import * as reader from "./reader.js";
+import { HL } from "./ink.js";
 import { t, tn } from "../say.js";
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const COLORS = ["y", "g", "b", "p", "o", "u"]; // пять цветов и подчёркивание
@@ -20,10 +21,10 @@ export async function toggle() { const m = here(); if (m) return drop([m.id]); c
 async function snippet(at) { const { eng } = reader.now(); if (eng.range) { const r = eng.range(at, at + 110); if (r) return r.toString().replaceAll("\u00ad", "").replace(/\s+/g, " ").trim().replace(/^\p{Ll}\S*\s/u, "…").replace(/\s\S*$/, "") + "…"; } return ""; }
 
 /* ---------- Цветные выделения ---------- */
-const HL = globalThis.CSS?.highlights; export function draw() {
+export function draw() {
   const { eng, b } = reader.now(); if (!eng || !b || b.id !== book) return; const l = all().filter(m => m.kind === "hl" && (m.space || "") === space());
-  if (b.kind === "pages" && !reader.now().textMode) return drawPages(l); if (!HL) return; for (const c of COLORS) { const rs = l.filter(m => m.color === c).flatMap(m => pieces(eng, m.a, m.b)); rs.length ? HL.set("ink-" + c, new Highlight(...rs)) : HL.delete("ink-" + c); }
-  const dots = l.filter(m => m.note).flatMap(m => pieces(eng, m.b - 1, m.b)); dots.length ? HL.set("ink-note", new Highlight(...dots)) : HL.delete("ink-note");
+  if (b.kind === "pages" && !reader.now().textMode) return drawPages(l); for (const c of COLORS) { const rs = l.filter(m => m.color === c).flatMap(m => pieces(eng, m.a, m.b)); rs.length ? HL.set("ink-" + c, rs) : HL.delete("ink-" + c); }
+  const dots = l.filter(m => m.note).flatMap(m => pieces(eng, m.b - 1, m.b)); dots.length ? HL.set("ink-note", dots) : HL.delete("ink-note");
 }
 export function pieces(eng, a, b) { const out = []; for (const s of eng.live()) { const p = eng.d.parts[s.n], x = Math.max(a, p.start), y = Math.min(b, p.start + p.len); if (y > x) { const r = eng.range(x, y); if (r) out.push(r); } } return out; }
 function drawPages(l) { for (const leaf of document.querySelectorAll(".pgleaf")) { const n = +leaf.dataset.n; leaf.querySelectorAll(".pgmark").forEach(x => x.remove()); const { eng } = reader.now(), c = eng.look.crop && eng.boxes.get(n) || [0, 0, 1, 1]; for (const m of l) for (const [p, x, y, w, h] of m.rects || []) if (p === n) { const d = document.createElement("i"); d.className = "pgmark ink-" + m.color; Object.assign(d.style, { left: (x - c[0]) / c[2] * 100 + "%", top: (y - c[1]) / c[3] * 100 + "%", width: w / c[2] * 100 + "%", height: h / c[3] * 100 + "%" }); leaf.append(d); } } }
@@ -32,10 +33,11 @@ export function at(x, y, e) { // нажали на выделение: откр�
   const o = point(e.clientX, e.clientY); if (o == null) return false; const m = all().filter(m => m.kind === "hl" && (m.space || "") === space() && o >= m.a && o < m.b).sort((p, q) => p.b - p.a - (q.b - q.a))[0]; if (!m) return false; edit(m); return true;
 }
 export function point(x, y) { const { eng } = reader.now(), p = document.caretPositionFromPoint?.(x, y), r = p ? null : document.caretRangeFromPoint?.(x, y), node = p?.offsetNode || r?.startContainer, off = p ? p.offset : r?.startOffset; if (!node || node.nodeType !== 3) return null; const q = document.createRange(); q.setStart(node, Math.max(0, off - 1)); q.setEnd(node, Math.min(node.data.length, off + 1)); if (![...q.getClientRects()].some(c => x > c.left - 14 && x < c.right + 14 && y > c.top - 6 && y < c.bottom + 6)) return null; return eng.offsetAt?.(node, off) ?? null; }
-export async function paint(sel, color) { // sel: { a, b, text, rects? } → пометка
-  const { b } = reader.now(), over = all().filter(m => m.kind === "hl" && !m.rects && !sel.rects && (m.space || "") === space() && m.a < sel.b && m.b > sel.a), same = over.find(m => m.a === sel.a && m.b === sel.b); if (same) { same.color = color; await save(same); return same; }
-  const notes = over.map(m => m.note).filter(Boolean).join("\n"), a = Math.min(sel.a, ...over.map(m => m.a)), z = Math.max(sel.b, ...over.map(m => m.b)); let text = sel.text; if (over.length) { const { eng } = reader.now(); text = pieces(eng, a, z).map(r => r.toString()).join(" ").replaceAll("\u00ad", "") || text; for (const m of over) { m.gone = m.saved = Date.now(); await vault.put("notes", m); } } // перекрылись, значит одна
-  const m = { id: nid(), book: b.id, kind: "hl", color, a, b: z, space: space(), text: text.replace(/\s+/g, " ").trim().slice(0, 4000), note: notes, made: Date.now(), ...(sel.rects ? { rects: sel.rects } : {}) }; try { localStorage.setItem("ink", color); } catch { /* в другой раз */ } await save(m); return m;
+export async function paint(sel, color) { const q = lay(sel, color); await q.saved; return q.m; }
+export function lay(sel, color) { // sel: { a, b, text, rects? } → пометка сразу, запись следом. Ждать нельзя: айфон открывает клавиатуру только в миг нажатия
+  const { b } = reader.now(), over = all().filter(m => m.kind === "hl" && !m.rects && !sel.rects && (m.space || "") === space() && m.a < sel.b && m.b > sel.a), same = over.find(m => m.a === sel.a && m.b === sel.b); if (same) { same.color = color; return { m: same, saved: save(same) }; }
+  const notes = over.map(m => m.note).filter(Boolean).join("\n"), past = [], a = Math.min(sel.a, ...over.map(m => m.a)), z = Math.max(sel.b, ...over.map(m => m.b)); let text = sel.text; if (over.length) { const { eng } = reader.now(); text = pieces(eng, a, z).map(r => r.toString()).join(" ").replaceAll("\u00ad", "") || text; for (const m of over) { m.gone = m.saved = Date.now(); past.push(vault.put("notes", m)); } } // перекрылись, значит одна
+  const m = { id: nid(), book: b.id, kind: "hl", color, a, b: z, space: space(), text: text.replace(/\s+/g, " ").trim().slice(0, 4000), note: notes, made: Date.now(), ...(sel.rects ? { rects: sel.rects } : {}) }; try { localStorage.setItem("ink", color); } catch { /* в другой раз */ } return { m, saved: Promise.all([...past, save(m)]) };
 }
 export const last = () => { const c = localStorage.getItem("ink"); return COLORS.includes(c) ? c : "y"; };
 
@@ -63,6 +65,6 @@ export function panel(id) { // без номера: открытая книга
 }
 const place = (m, eng, cur) => { if ((m.space || "") !== cur) return t("в другом виде PDF"); const p = eng.pageOf(m.a), c = reader.chapter(m.a)?.t; return [p ? t("стр. {n}", { n: p }) : "", c].filter(Boolean).join(", "); };
 export async function go(m) { if ((m.space || "") !== space()) return reader.say(t("Эта пометка сделана в другом виде PDF")); await reader.jump(m.a); if (m.kind === "hl") flash(m.a, m.b); }
-export function flash(a, b) { const { eng } = reader.now(); if (!HL || !eng?.live().length) return; HL.set("found", new Highlight(...pieces(eng, a, b))); clearTimeout(flash.t); flash.t = setTimeout(() => HL.delete("found"), 2600); }
+export function flash(a, b) { const { eng } = reader.now(); if (!eng?.live?.().length) return; HL.set("found", pieces(eng, a, b)); clearTimeout(flash.t); flash.t = setTimeout(() => HL.delete("found"), 2600); }
 function inkNames() { const d = reader.sheet(`<h2>${t("Подписать цвета")}</h2><p class="hint">${t("Например: жёлтый это «Важно», розовый это «Не согласен».")}</p>${COLORS.map(c => `<label class="inkrow"><i class="inkb ink-${c}"></i><input data-n="${c}" maxlength="24" placeholder="${base[c]()}" value="${esc(names()[c] || "")}"></label>`).join("")}<div class="btns"><button class="go" data-shut>${t("Готово")}</button></div>`); d.oninput = e => { const n = names(); n[e.target.dataset.n] = e.target.value.trim(); localStorage.setItem("inks", JSON.stringify(n)); }; }
 async function out(l) { const { b, eng } = reader.now(), cur = space(), s = `# ${b.title}\n${b.author ? b.author + "\n" : ""}\n` + l.map(m => [`## ${[m.a != null && place(m, eng, cur), { mark: t("Закладка"), hl: inkName(m.color || "y"), note: t("Заметка") }[m.kind], day(m.made)].filter(Boolean).join(" · ")}`, m.text && `> ${m.text}`, m.note].filter(Boolean).join("\n\n")).join("\n\n") + "\n"; const { hand } = await import("./library.js"); hand(new File([s], `${b.title.replace(/[\/\\:*?"<>|]/g, " ").slice(0, 60)}. ${t("Пометки")}.txt`, { type: "text/plain" })); }

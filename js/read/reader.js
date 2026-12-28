@@ -13,7 +13,7 @@ const I = { back: '<path d="M15 5l-7 7 7 7"/>', list: '<path d="M9 6h11M9 12h11M
 export const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const $ = s => root.querySelector(s); let root = null, b = null, eng = null, L = null, pos = {}, trail = [], bars = false, awakeLock = null, timer = 0, textMode = false, opened = 0, faces = [];
 export const now = () => ({ b, eng, L, pos, root, textMode }); // для закладок, поиска и прочих частей
-export const plug = { bars: [], open: [], move: [], close: [], tap: [], drawn: [], refit: [], keys: {}, actions: {} }; // сюда подключаются остальные возможности
+export const plug = { stage: [], bars: [], open: [], move: [], close: [], tap: [], drawn: [], refit: [], keys: {}, actions: {} }; // сюда подключаются остальные возможности
 
 /* ---------- Открыть и закрыть ---------- */
 export async function open(id, el) {
@@ -29,7 +29,7 @@ async function start(at) {
   at ??= textMode ? (b.tat != null && pageOfText(b.tat) === b.at ? b.tat : b.text.pageAt[b.at] || 0) : b.at || 0; eng?.close(); const stage = $(".stage2"); stage.className = "stage2"; const on = { move, tap, link, image, edge, down: () => toggle(true), up: () => toc(), drawn: x => { for (const f of plug.drawn) f(x); } };
   if (b.kind === "text" || textMode) { const d = textMode ? { ...b.text, id: b.id, pid: b.id + ":text", lang: b.lang } : b; await dressFonts(d); eng = new Flow(stage, d, on); if (d.fs == null) { eng.look = { ...L, hyph: false }; d.fs = await eng.scale(); if (!textMode) { const fs = d.fs; vault.change("books", b.id, x => x && { ...x, fs }); } } }
   else { const { Pages } = await import("./pages.js"), f = await original(b), engine = b.engine === "pdf" ? await (await import("./formats/pdf.js")).openPDF(f, b.pass) : b.engine === "djvu" ? await (await import("./formats/djvu.js")).openDJVU(f) : await (await import("./formats/comic.js")).openComic(f, b.names); eng = new Pages(stage, { ...b, engine }, on); }
-  lay(); await eng.show(at);
+  for (const f of plug.stage) f(stage); lay(); await eng.show(at);
 }
 let sheetCss = null; async function dressFonts(d) { // стили и шрифты самой книги
   sheetCss ||= document.head.appendChild(document.createElement("style")); sheetCss.textContent = d.css || ""; for (const f of faces) document.fonts.delete(f); faces = []; if (L.own) for (const f of d.faces || []) try { const r = await vault.get("assets", [b.id, f.key]), face = new FontFace(f.name, r.data, { weight: f.weight, style: f.style }); await face.load(); document.fonts.add(face); faces.push(face); } catch { /* этот шрифт не прочёлся */ }

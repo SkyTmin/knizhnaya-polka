@@ -1,6 +1,7 @@
 // Вид карты, которую добавил читатель: сама раскладывает схему «кто кому кто» и красит страницу выбранной палитрой.
 import { weave } from "../weave.js";
 import { KINDS } from "../links.js";
+import { t as $t } from "../say.js";
 /* ---------- Где кто стоит ---------- */
 const plans = new WeakMap();
 export function plan(book) { // раскладку считаем один раз по всей книге: места не прыгают, пока читаешь. Пустые ряды складываются, поэтому впереди ничего не видно
@@ -28,7 +29,7 @@ export function dress(id, name, tones = {}) { // краски страницы �
   if (!css.length) return s?.remove(); if (!s) { s = document.createElement("style"); s.id = "skin-" + id; document.head.append(s); } s.textContent = `[data-book="${id}"]{${css.join(";")}}${bonds}`;
 }
 /* ---------- То, что app.js ждёт от вида книги ---------- */
-const skins = new WeakMap(), TABS = [["now", "Сейчас"], ["people", "Герои"], ["tree", "Связи"], ["past", "История"], ["words", "Слова"]];
+const skins = new WeakMap(), TABS = [["now", $t("Сейчас")], ["people", $t("Герои")], ["tree", $t("Связи")], ["past", $t("История")], ["words", $t("Слова")]];
 export function skinOf(book) { // у книги с родовым древом остаётся общий семейный вид
-  if (book.tree) return undefined; if (!skins.has(book)) skins.set(book, { TABS, fresh() {}, NAMES: { tree: "Кто кому кто", empty: "Пока известно слишком мало людей. Загляни через страницу." }, grove: (ids, ties, o) => weave({ ...plan(book), KIND: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])) }, ids, ties, o) }); return skins.get(book);
+  if (book.tree) return undefined; if (!skins.has(book)) skins.set(book, { TABS, fresh() {}, NAMES: { tree: $t("Кто кому кто"), empty: $t("Пока известно слишком мало людей. Загляни через страницу.") }, grove: (ids, ties, o) => weave({ ...plan(book), KIND: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])) }, ids, ties, o) }); return skins.get(book);
 }

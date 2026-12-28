@@ -1,6 +1,7 @@
+import { t as $t, folds } from "./say.js";
 // Схема «кто кому кто» линиями: сама прокладывает линии между портретами, чтобы они не шли через лица и не ложились друг на друга.
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const wrap = t => { const out = []; for (const w of t.split(" ")) out.length && (out.at(-1) + " " + w).length < 15 ? out.push(out.pop() + " " + w) : out.push(w); return out; };
+const wrap = t => folds(t, 15);
 const track = pts => pts.map(([x, y], i) => { if (!i) return `M${x} ${y}`; const b = pts[i + 1]; if (!b) return `L${x} ${y}`; const a = pts[i - 1], la = Math.hypot(x - a[0], y - a[1]) || 1, lb = Math.hypot(b[0] - x, b[1] - y) || 1, q = Math.min(11, la / 2, lb / 2); return `L${(x + (a[0] - x) / la * q).toFixed(1)} ${(y + (a[1] - y) / la * q).toFixed(1)}Q${x} ${y} ${(x + (b[0] - x) / lb * q).toFixed(1)} ${(y + (b[1] - y) / lb * q).toFixed(1)}`; }).join("");
 export function weave({ SPOT, VIA, MORE = [], KIND, COL = 156 }, ids, ties, o) { // SPOT: место героя [столбец, ряд]; VIA: к кому ведёт его главная линия; MORE: ещё пары; KIND: слова в легенде; o: name(id), face(id), fresh(id)
   const on = ids.filter(id => SPOT[id]); if (on.length < 2) return null;
@@ -35,7 +36,7 @@ export function weave({ SPOT, VIA, MORE = [], KIND, COL = 156 }, ids, ties, o) {
   const mates = id => nodes.filter(n => n.id !== id && tie(id, n.id)).map(n => n.id), xs = nodes.map(n => n.x), x0 = Math.min(...xs) - 68, bottom = Math.max(...nodes.map(n => n.y + n.deep)) + 8, used = new Set(ties.map(t => t.type));
   return { by, near: id => new Set([id, ...mates(id)]), edges: id => new Set(lines.filter(l => l.a.id === id || l.b.id === id).map(l => l.key)), extra: id => mates(id).filter(m => !drawn.has(key(id, m))).map(m => arc(id, m, tie(id, m).type)).join(""),
     tag: (id, hub) => { const w = told(id, hub), [a, b] = text(id, w); return `<text class="sign" y="50">${a.map(t => `<tspan class="nm" x="0" dy="20">${esc(t)}</tspan>`).join("")}${b.map(t => `<tspan x="0" dy="20" style="fill:var(--${w.type})">${esc(t)}</tspan>`).join("")}</text>`; },
-    legend: `<details class="legend"><summary>Линии</summary><div>${Object.entries(KIND).filter(([k]) => used.has(k)).map(([k, t]) => `<p><svg viewBox="0 0 46 24" aria-hidden="true"><path class="bond ${k}" d="M2 12H44"/></svg>${t}</p>`).join("")}</div></details>`,
+    legend: `<details class="legend"><summary>${$t("Линии")}</summary><div>${Object.entries(KIND).filter(([k]) => used.has(k)).map(([k, t]) => `<p><svg viewBox="0 0 46 24" aria-hidden="true"><path class="bond ${k}" d="M2 12H44"/></svg>${t}</p>`).join("")}</div></details>`,
     bounds: { x: x0, y: -56, w: Math.max(...xs) + 68 - x0, h: bottom + 56 },
     html: `<clipPath id="disc"><circle r="38"/></clipPath><g class="wires">${lines.map(l => `<path class="bond ${l.c}" data-edge="${l.key}" d="${l.d()}"/>`).join("")}</g><g class="threads"></g>${nodes.map(n => `<g class="mn" tabindex="0" role="button" data-id="${n.id}" aria-label="${esc(o.name(n.id))}" transform="translate(${n.x} ${n.y})"><circle class="hit" r="48"/><circle class="disc" r="38"/><g clip-path="url(#disc)"><g transform="translate(-41 -40) scale(.41)">${o.face(n.id)}</g></g><circle class="bead" r="40"/><circle class="ring" r="44"/>${o.fresh(n.id) ? '<circle class="fresh" cx="-31" cy="-32" r="8"/>' : ""}<g class="hang"></g></g>`).join("")}` };
 }

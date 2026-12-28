@@ -20,7 +20,7 @@ export class Flow {
   count(s) { const { W, m, cw, cols } = this.box; s.pages = Math.max(1, Math.ceil(Math.round((s.bk.scrollWidth + 2 * m) / (cw + 2 * m)) / cols)); return s; }
   async sheet(n) { // готовый кусок в режиме страниц
     if (n < 0 || n >= this.d.parts.length) return null; const life = this.life; let s = this.sheets.get(n); if (s) return s.ready;
-    s = {}; s.ready = (async () => { const x = await this.make(n); if (life !== this.life) return null; x.el.style.visibility = "hidden"; this.stage.append(x.el); this.count(x); Object.assign(s, x); return s; })(); this.sheets.set(n, s); return s.ready;
+    s = {}; s.ready = (async () => { const x = await this.make(n); if (life !== this.life) return null; x.el.style.visibility = "hidden"; this.stage.append(x.el); this.count(x); Object.assign(s, x); this.on.drawn?.(s); return s; })(); this.sheets.set(n, s); return s.ready;
   }
   async scale() { // издатель мог набрать всю книгу мелко или крупно: находим её обычный размер, чтобы «19» у всех книг значило одно и то же
     const p = this.d.parts, n = p.reduce((a, x, i) => x.len > p[a].len ? i : a, 0), x = await this.make(n, true), sum = {}; x.el.classList.add("bkghost"); this.stage.style.setProperty("--fs", "100px"); this.stage.append(x.el); const base = 100, w = document.createTreeWalker(x.bk, 4); for (let k = 0; w.nextNode() && k < 900; k++) { const l = w.currentNode.data.trim().length; if (l) { const z = (parseFloat(getComputedStyle(w.currentNode.parentElement).fontSize) / base).toFixed(3); sum[z] = (sum[z] || 0) + l; } } x.el.remove();
@@ -68,6 +68,7 @@ export class Flow {
   }
   pageOf(at) { if (!this.counts) return 0; const n = partOf(this.d.parts, at), p = this.d.parts[n]; return this.before(n) + Math.min(this.counts[n], Math.floor((at - p.start) / (p.len || 1) * this.counts[n]) + 1); }
   atPage(no) { if (!this.counts) return null; let n = 0; no = Math.max(1, Math.min(no, this.total())); while (n < this.counts.length - 1 && no > this.counts[n]) no -= this.counts[n++]; const p = this.d.parts[n]; return p.start + Math.floor(p.len * (no - 1) / this.counts[n]); }
+  async goPage(no) { if (!this.counts || this.box.scroll) return this.show(this.atPage(no) ?? 0); let n = 0; no = Math.max(1, Math.min(no, this.total())); while (n < this.counts.length - 1 && no > this.counts[n]) no -= this.counts[n++]; const life = this.life, s = await this.sheet(n); if (!s || life !== this.life) return; this.n = n; this.page = Math.min(s.pages, no) - 1; this.at = this.d.parts[n].start + this.pageStart(s, this.page); this.place(); this.settle(); }
   async turn(d, from = 0) { // d: +1 вперёд, -1 назад; from: насколько страницу уже сдвинули пальцем
     if (this.box.scroll) { this.stage.scrollBy({ top: d * (this.box.H - this.look.size * 2.4), behavior: calm.matches ? "auto" : "smooth" }); return true; }
     if (this.turning) await this.turning; const s = this.sheets.get(this.n); if (!s?.el) return false; let n = this.n, page = this.page + d; if (page < 0 || page >= s.pages) { n += d; const t = await this.sheet(n); if (!t) { this.back(from); this.on.edge(d); return false; } page = d > 0 ? 0 : t.pages - 1; }
@@ -84,7 +85,7 @@ export class Flow {
     while (this.stage.scrollHeight < this.stage.clientHeight * 3 && this.lo + this.sheets.size < this.d.parts.length) await this.add(this.lo + this.sheets.size, true); if (n) await this.add(n - 1, false);
     this.stage.scrollTop = Math.max(0, this.topOf(s, at - this.d.parts[n].start) - 14); this.n = n; this.quiet = false; this.at = at; this.see(true); this.rest = this.stage.scrollTop;
   }
-  async add(n, down) { if (n < 0 || n >= this.d.parts.length || this.sheets.has(n)) return null; const life = this.life, x = await this.make(n); if (life !== this.life) return null; const s = { ...x }; if (down) { this.stage.append(s.el); if (!this.sheets.size) this.lo = n; } else { const h = this.stage.scrollHeight, t = this.stage.scrollTop; this.stage.prepend(s.el); this.lo = n; this.stage.scrollTop = t + this.stage.scrollHeight - h; } this.sheets.set(n, s); return s; }
+  async add(n, down) { if (n < 0 || n >= this.d.parts.length || this.sheets.has(n)) return null; const life = this.life, x = await this.make(n); if (life !== this.life) return null; const s = { ...x }; if (down) { this.stage.append(s.el); if (!this.sheets.size) this.lo = n; } else { const h = this.stage.scrollHeight, t = this.stage.scrollTop; this.stage.prepend(s.el); this.lo = n; this.stage.scrollTop = t + this.stage.scrollHeight - h; } this.sheets.set(n, s); this.on.drawn?.(s); return s; }
   see(first) { // что сейчас видно в ленте
     if (this.quiet || !this.box.scroll || (!first && Math.abs(this.stage.scrollTop - this.rest) < 4)) return; this.rest = null; const top = this.stage.getBoundingClientRect().top, list = [...this.sheets.values()].sort((a, b) => a.n - b.n); let s = list[0], e = s; for (const x of list) { const r = x.el.getBoundingClientRect(); if (r.top <= top + 8) s = x; if (r.top < top + this.box.H) e = x; } if (!s) return;
     this.n = s.n; const at = this.d.parts[s.n].start + this.offAtY(s, 4); if (!first) this.at = Math.min(at, this.d.chars - 1); this.start = this.at; this.end = this.d.parts[e.n].start + this.offAtY(e, this.box.H - 10); this.tell();
@@ -108,5 +109,5 @@ export class Flow {
   range(a, b) { // видимый кусок текста по номерам знаков; если он не на экране, null
     const n = partOf(this.d.parts, a), s = this.sheets.get(n); if (!s?.bk) return null; const p = this.d.parts[n]; return rangeAt(s.bk, a - p.start, Math.min(b, p.start + p.len) - p.start); }
   live() { return [...this.sheets.values()].filter(s => s.bk); }
-  close() { this.life++; this.job++; for (const u of this.urls.values()) u.then(x => x && URL.revokeObjectURL(x)); this.sheets.clear(); this.stage.replaceChildren(); }
+  close() { this.life++; this.job++; const old = [...this.urls.values()]; setTimeout(() => { for (const u of old) u.then(x => x && URL.revokeObjectURL(x)); }, 4000); /* соседние картинки могут ещё догружаться */ this.sheets.clear(); this.stage.replaceChildren(); }
 }

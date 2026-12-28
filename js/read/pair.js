@@ -1,0 +1,16 @@
+// Две книги рядом: например, оригинал и перевод. Вторая едет за первой по главам, а внутри главы по доле.
+import * as reader from "./reader.js";
+import { Flow } from "./flow.js";
+import { mine } from "./library.js";
+import { t } from "../say.js";
+const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); let two = null, sync = true, other = null; export const can = () => innerWidth >= 700; export const on = () => !!two;
+export function pick() { const { b } = reader.now(), l = mine.list.filter(x => x.id !== b.id && x.kind === "text"); if (!l.length) return reader.say(t("Сначала добавь вторую книгу на полку")); const d = reader.sheet(`<h2>${t("Какую поставить рядом")}</h2><ul class="tocl">${l.map(x => `<li style="--l:0"><button data-id="${x.id}"><span>${esc(x.title)}</span><i>${esc(x.lang?.slice(0, 2) || "")}</i></button></li>`).join("")}</ul>`); d.onclick = e => { const i = e.target.closest("[data-id]"); if (i) { d.close(); start(i.dataset.id); } }; }
+const heads = d => { const l = d.toc || []; if (l.length < 2) return [{ at: 0 }]; const m = Math.min(...l.map(x => x.level)), one = l.filter(x => x.level === m); return one.length > 1 ? one : l; };
+export function match(a, b, at) { const x = heads(a), y = heads(b); let i = 0; while (i + 1 < x.length && x[i + 1].at <= at) i++; if (x.length === y.length || Math.abs(x.length - y.length) <= 1) { const j = Math.min(i, y.length - 1), end = x[i + 1]?.at ?? a.chars, e2 = y[j + 1]?.at ?? b.chars; return Math.floor(y[j].at + Math.max(0, at - x[i].at) / Math.max(1, end - x[i].at) * (e2 - y[j].at)); } return Math.floor(at / a.chars * b.chars); }
+export async function start(id) {
+  stop(); other = mine.list.find(x => x.id === id); const { root, eng, L } = reader.now(); root.classList.add("split"); const st = document.createElement("div"); st.className = "stage2 stage3 scroll"; root.append(st); const bar = document.createElement("div"); bar.className = "pairbar"; bar.innerHTML = `<b>${esc(other.title)}</b><button data-p="sync" aria-pressed="true">${t("Вместе")}</button><button data-p="off" aria-label="${t("Закрыть вторую книгу")}">×</button>`; root.append(bar); bar.onclick = e => { const p = e.target.closest("[data-p]")?.dataset.p; if (p === "off") { stop(); reader.prefer({}); } if (p === "sync") { sync = !sync; e.target.closest("button").setAttribute("aria-pressed", sync); if (sync) moved(); } };
+  const off = () => {}; two = new Flow(st, other, { move: off, tap: () => reader.toggle(), link: at => two.show(at), image: off, edge: off }); two.look = { ...L, hyph: false }; other.fs ??= await two.scale(); two.setup({ ...L, flow: "scroll" }); sync = true; reader.prefer({}); await two.show(match(eng.d, other, reader.now().pos.at));
+}
+let tm = 0; export function moved() { if (!two || !sync) return; clearTimeout(tm); tm = setTimeout(() => { const { eng, pos } = reader.now(); if (two && eng) two.show(match(eng.d, other, pos.start ?? pos.at)); }, 250); }
+export function refit() { if (two) { two.setup({ ...reader.now().L, flow: "scroll" }); moved(); } }
+export function stop() { two?.close(); two = null; const { root } = reader.now(); root?.classList.remove("split"); root?.querySelectorAll(".stage3,.pairbar").forEach(x => x.remove()); }

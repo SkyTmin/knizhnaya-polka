@@ -13,6 +13,13 @@ import * as motion from "./motion.js";
 import { setup } from "./hall.js";
 import { setup as underground } from "./metro.js";
 import { stage, icon, label, KINDS, useKinds } from "./links.js";
+import * as lib from "./read/library.js";
+import * as reader_ from "./read/reader.js";
+import { sayError } from "./read/sorry.js";
+import { t, tn } from "./say.js";
+
+// Чужие книги показываем у себя, поэтому запрещаем странице любые программы, кроме собственных. Внутри Claude страница живёт в чужой рамке, там правила свои
+if (!window.claude) { const m = document.createElement("meta"); m.httpEquiv = "Content-Security-Policy"; m.content = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"; document.head.prepend(m); }
 
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -566,14 +573,47 @@ function unwrap(name) {
 function drawShelf() {
   const n = innerWidth < 640 ? 2 : 4, books = catalog.map(b => { const s = store.get(b.id), pct = s ? Math.max(1, Math.round((s.done ? 1 : (s.page - 1) / s.total) * 100)) : 0;
     return `<div class="slot"><a class="vol ${esc(b.skin || "")}" href="#${esc(b.id)}" style="--spine:${esc(b.spine)}"><span class="t"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></span><span class="art">${backdrop(b.cover, "bg", b.fit || "YMax")}</span><span class="p"><i style="width:${pct}%"></i>${s ? s.done ? "Прочитана" : `<em>Страница </em>${s.page} из ${s.total}` : "Начать"}</span></a></div>`; });
-  const cells = [...books, `<div class="slot"><p class="free">Здесь встанет следующая книга</p>${THINGS[1]()}</div>`]; let k = 2;
+  const cells = [...books, ...lib.mine.list.map(lib.card), `<div class="slot"><p class="free">Здесь встанет следующая книга</p>${THINGS[1]()}</div>`]; let k = 2;
   while (cells.length < (n === 2 ? 6 : 8) || cells.length % n) { cells.push(`<div class="slot">${THINGS[k++ % THINGS.length]()}</div>`); }
   let html = ""; for (let i = 0; i < cells.length; i += n) html += `<div class="row" style="--n:${n}">${cells.slice(i, i + n).join("")}</div><div class="plank"></div>`;
   $("under").innerHTML = catalog.map((b, i) => { const s = store.get(b.id); return `<i style="--c:${esc(b.spine)}"${s ? s.done ? ' class="done"' : ' class="part"' : ""}></i>`; }).join("");
-  $("rows").innerHTML = html; $("intro").hidden = catalog.some(b => store.get(b.id)); const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
+  care(); $("rows").innerHTML = html; $("intro").hidden = catalog.some(b => store.get(b.id)); const who = reader(); $("hello").hidden = !who; $("hello").textContent = who ? `Привет, ${who}!` : "";
 }
+/* ---------- Свои книги ---------- */
+const here = !window.claude && location.protocol.startsWith("http"); let reading = false, warned = false;
+function care() { // под книгами: добавить и сохранить копию
+  $("addbook").hidden = !here || lib.mine.off; const n = lib.mine.list.length; $("care").hidden = !here || lib.mine.off; $("care").innerHTML = `${n && copyDue(n) ? `<p>${t("Книги и заметки лежат только в этом телефоне. Сделай копию, чтобы не потерять.")}</p>` : ""}<button id="copy">${t("Резервная копия")}</button><button id="about">${t("О приложении")}</button>`;
+}
+const copyDue = n => { try { return Date.now() - Math.max(+localStorage.getItem("copied") || 0, Math.min(...lib.mine.list.map(b => b.added))) > 21 * 864e5; } catch { return false; } };
+async function bring(files) { files = [...files]; if (!files.length) return; if (files.length === 1 && /\.zip$/i.test(files[0].name)) { const { isCopy } = await import("./read/backup.js"), z = await isCopy(files[0]); if (z) return restore(z); } delete $("card").dataset.book; await lib.bring(files, { card: $("card"), redraw: () => { if (!$("shelf").hidden) drawShelf(); } }); }
+async function restore(z) {
+  const { restore: run } = await import("./read/backup.js"), c = $("card"); c.innerHTML = `<div class="adding"><h2>${t("Возвращаю книги")}</h2><div class="meter"><i id="addbar"></i></div></div>`; if (!c.open) c.showModal();
+  try { const r = await run(z, x => $("addbar").style.width = Math.round(x * 100) + "%"); store.boot(); await lib.load(); drawShelf(); c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Копия возвращена")}</h2><p>${t("Книги")}: ${r.books}. ${t("Пометки")}: ${r.notes}.</p>${r.lost.length ? `<p class="badfile"><b>${t("Файлов этих книг в копии нет")}</b>${r.lost.map(esc).join(", ")}. ${t("Добавь их заново, место и пометки вернутся.")}</p>` : ""}</div>`; } catch (e) { console.error(e); c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Не получилось")}</h2><p>${esc(sayError(e))}</p></div>`; }
+}
+function copyCard() {
+  const c = $("card"), n = lib.mine.list.length, mb = Math.round(lib.mine.list.reduce((a, b) => a + b.size, 0) / 1e6); delete c.dataset.book; c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Резервная копия")}</h2><p>${t("Один файл: места в книгах, закладки, заметки и любимые герои. Сохрани его в «Файлы» или отправь себе в мессенджер.")}</p><div class="deeds">${n ? `<button data-copy="1">${t("Сохранить вместе с книгами")} (${Math.max(1, mb)} ${t("МБ")})</button>` : ""}<button data-copy="0">${n ? t("Сохранить без книг") : t("Сохранить копию")}</button><label class="filebtn">${t("Вернуть из копии")}<input type="file" id="copyfile"></label></div><p id="copysay" role="status" class="dim"></p></div>`; if (!c.open) c.showModal(); c.scrollTop = 0;
+  $("copyfile").onchange = async e => { const { isCopy } = await import("./read/backup.js"), z = e.target.files[0] && await isCopy(e.target.files[0]); if (z) restore(z); else $("copysay").textContent = t("Это не резервная копия полки."); };
+}
+const CREDITS = [["foliate-js", "John Factotum", "MIT", "vendor/foliate/LICENSE.txt"], ["PDF.js", "Mozilla", "Apache 2.0", "vendor/pdfjs/LICENSE.txt"], ["fflate", "Arjun Barrett", "MIT", "vendor/fflate/LICENSE.txt"], ["Literata", "TypeTogether", "OFL", "fonts/literata-license.txt"], ["PT Serif", "ParaType", "OFL", "fonts/ptserif-license.txt"]];
+function aboutCard() { const c = $("card"); delete c.dataset.book; c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("О приложении")}</h2><p>${t("Твои книги лежат только в этом телефоне и никуда не отправляются. Чужая защита с книг не снимается.")}</p><h3>${t("Помогли открытые проекты")}</h3><ul>${CREDITS.map(([n, w, l, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${n}</a>, ${w} (${l})</li>`).join("")}</ul></div>`; if (!c.open) c.showModal(); c.scrollTop = 0; }
+$("bookfile").addEventListener("click", e => { if (phone.installed || !phone.apple || warned || lib.mine.list.length) return; warned = true; e.preventDefault(); const c = $("card"); delete c.dataset.book; c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Сначала поставь полку на экран")}</h2><p>${t("Айфон стирает данные сайтов, куда не заходили неделю. У полки на экране память своя, и книги, добавленные здесь, туда не переедут.")}</p><div class="deeds"><button data-toscreen>${t("Поставить на экран")}</button><label class="filebtn">${t("Всё равно добавить здесь")}<input type="file" multiple id="anyway"></label></div></div>`; c.showModal(); $("anyway").onchange = q => bring(q.target.files); });
+$("bookfile").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; bring(f); });
+if (here) { const s = $("shelf"); let deep = 0; const files = e => [...e.dataTransfer?.types || []].includes("Files"); s.dataset.drop = t("Отпусти, поставлю на полку"); addEventListener("dragenter", e => { if (files(e) && !s.hidden) { deep++; s.classList.add("dropping"); } }); addEventListener("dragleave", e => { if (files(e) && --deep <= 0) { deep = 0; s.classList.remove("dropping"); } }); addEventListener("dragover", e => { if (files(e)) e.preventDefault(); }); addEventListener("drop", e => { if (!files(e)) return; e.preventDefault(); deep = 0; s.classList.remove("dropping"); if (!s.hidden) bring(e.dataTransfer.files); }); }
+$("shelf").addEventListener("click", e => { const m = e.target.closest("[data-more]"); if (m) { const b = lib.find(m.dataset.more), c = $("card"); if (!b) return; delete c.dataset.book; c.innerHTML = lib.info(b); c.showModal(); c.scrollTop = 0; } else if (e.target.closest("#copy")) copyCard(); else if (e.target.closest("#about")) aboutCard(); });
+async function own_(e) { // действия на карточке своей книги; true: нажатие обработано
+  const c = $("card"), box = e.target.closest("[data-id]"), act = e.target.closest("[data-do]")?.dataset.do; if (e.target.closest("[data-read]")) { c.close(); return false; } if (e.target.closest("[data-toscreen]")) { c.close(); phone.install(c, store.all, reader()); return true; }
+  const cp = e.target.closest("[data-copy]"); if (cp) { const s = $("copysay"); s.textContent = t("Собираю копию…"); try { const { make } = await import("./read/backup.js"), f = await make(cp.dataset.copy === "1", x => s.textContent = t("Собираю копию…") + " " + Math.round(x * 100) + "%"); s.innerHTML = `<button class="go">${t("Отдать файл")}</button>`; s.firstChild.onclick = async () => { if (await lib.hand(f)) { s.textContent = t("Готово."); care(); } }; } catch (x) { s.textContent = sayError(x); } return true; }
+  if (!act || !box) return false; const b = lib.find(box.dataset.id); if (!b) return false;
+  if (act === "edit") { c.innerHTML = lib.edit(b); c.querySelector("form").onsubmit = async x => { x.preventDefault(); await lib.saveEdit(x.target); c.close(); drawShelf(); }; } else if (act === "done" || act === "undone") { await lib.update(b.id, () => ({ done: act === "done" })); c.innerHTML = lib.info(b); drawShelf(); } else if (act === "save") { try { await lib.hand(await lib.original(b)); } catch (x) { console.error(x); } } else if (act === "gone") { await lib.away(b.id); c.close(); drawShelf(); undo(t("«{name}» убрана с полки", { name: b.title }), async () => { await lib.back(b.id); drawShelf(); }); } return true;
+}
+async function inbox() { // файлы, которые прислали кнопкой «Поделиться» или открыли двойным щелчком
+  try { const c = await caches.open("inbox"), files = [], keys = await c.keys(); for (const k of keys) { const r = await c.match(k); files.push(new File([await r.blob()], decodeURIComponent(r.headers.get("x-name") || "book"))); } if (files.length) { await bring(files); for (const k of keys) await c.delete(k); } } catch { /* нечего забирать */ }
+}
+if (here) window.launchQueue?.setConsumer(async q => { const f = await Promise.all(q.files.map(h => h.getFile())); if (f.length) bring(f); });
+function undo(text, f) { let u = $("shelfundo"); if (!u) { u = document.createElement("div"); u.id = "shelfundo"; u.setAttribute("role", "status"); $("shelf").append(u); } u.innerHTML = `<span>${esc(text)}</span><button>${t("Вернуть")}</button>`; u.hidden = false; clearTimeout(undo.t); undo.t = setTimeout(() => u.hidden = true, 9000); u.querySelector("button").onclick = () => { u.hidden = true; f(); }; }
 async function route() {
   let id = location.hash.slice(1); try { id = decodeURIComponent(id); } catch { /* оставляем как есть */ }
+  if (reading && !id.startsWith("chitat=")) { reading = false; $("read").hidden = true; await reader_.close(); }
   $("gift").hidden = $("hall").hidden = true; hall.leave(); metro.leave(); $("metro").hidden = true;
   if (id.startsWith("dlya=") && id.length > 5) { if ($("card").open) $("card").close(); return unwrap(id.slice(5).replaceAll("+", " ").trim().slice(0, 30)); }
   if (id.startsWith("moi=")) { // полку открыли с иконки, в адресе приехали страницы
@@ -584,6 +624,8 @@ async function route() {
   const b = catalog.find(x => x.id === id);
   if ($("card").open) $("card").close();
   if ("#" + id === hall.HASH) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("hall").hidden = false; scrollTo(0, 0); return hall.show(); }
+  if (id.startsWith("chitat=")) { const b = lib.find(id.slice(7)); if (!b) { history.replaceState(null, "", "#"); id = ""; } else { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("read").hidden = false; reading = true; scrollTo(0, 0); reader_.wire($("read")); return reader_.open(b.id, $("read")); } }
+  if (id === "dobavit") { history.replaceState(null, "", "#"); id = ""; }
   if (/^metro(=|$)/.test(id)) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("metro").hidden = false; return metro.show(id.slice(6)); }
   if (!b) { $("wait").hidden = true; $("book").hidden = true; $("shelf").hidden = false; delete $("card").dataset.book; drawShelf(); return; }
   if (book?.id !== id) {
@@ -648,12 +690,13 @@ $("view").addEventListener("input", e => {
   $("nobody").hidden = n > 0;
 });
 $("card").addEventListener("click", e => {
+  if (e.target.closest("[data-do],[data-copy],[data-read],[data-toscreen]")) return own_(e);
   const f = e.target.closest("[data-fav]");
   if (f) { const id = f.dataset.fav, on = hall.toggle(`${book.id}/${id}`); f.setAttribute("aria-pressed", on); f.innerHTML = `${heart(on)}<span>${on ? "В любимых" : "В любимые"}</span>`; f.nextElementSibling.hidden = $("card").querySelector(".mine").hidden = !on; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
   const h = e.target.closest("[data-hub]"); if (h) return showHub(h.dataset.hub);
   const w = e.target.closest("[data-who]"); if (w) openCard(w.dataset.who); else if (e.target === $("card") ? !motion.fresh() : e.target.closest(".x, [data-shut]")) $("card").close(); });
 motion.pull($("card"));
-$("rows").addEventListener("click", e => { const v = e.target.closest(".vol"); if (v && !e.metaKey && !e.ctrlKey && !e.shiftKey) motion.openBook(v); });
+$("rows").addEventListener("click", e => { const v = e.target.closest(".vol"); if (v && !v.dataset.own && !e.metaKey && !e.ctrlKey && !e.shiftKey) motion.openBook(v); });
 addEventListener("hashchange", route);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && book && !$("book").hidden) maybeRecall(); });
 const keep = () => { $("keep").innerHTML = phone.strip(); };
@@ -662,4 +705,4 @@ const leaving = () => { try { sessionStorage.setItem("place", JSON.stringify({ i
 let wide = innerWidth < 640, across = innerWidth; addEventListener("resize", () => { if (across !== innerWidth) { across = innerWidth; if ($("map")?.centre && !$("book").hidden) { back = steps[step]?.path; draw(); } } if (wide !== innerWidth < 640) { wide = !wide; if (!$("shelf").hidden) drawShelf(); } });
 
 if (location.search.startsWith("?v=")) history.replaceState(null, "", location.pathname + location.hash);
-try { catalog = await load("books/index.json"); store.boot(); await route(); keep(); phone.boot(keep, leaving); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }
+try { catalog = await load("books/index.json"); store.boot(); if (here) await Promise.race([lib.load(), new Promise(r => setTimeout(r, 2500))]); await route(); keep(); if (here) { lib.sweep(); inbox(); if (!lib.mine.ready) lib.load().then(() => { if (!$("shelf").hidden) drawShelf(); }); } phone.boot(keep, leaving); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }

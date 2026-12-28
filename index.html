@@ -5,6 +5,7 @@
 <title>Книжная полка</title>
 <meta name="claude:search" content="Книжная полка с помощником для чтения без спойлеров. Выбираешь книгу, вводишь страницу и видишь нарисованных героев, которые уже появились, что сейчас происходит, кто кому кем приходится, события и старые слова с объяснением. Любимые герои из разных книг собираются на стене портретов в рамах. Для «Ста лет одиночества» есть растущее семейное древо Буэндиа, подсказка про тёзок и сундук находок. Яркий рисованный сайт с деревянными полками, путеводитель по роману, справочник персонажей.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d5c3f">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Полка">
@@ -17,12 +18,15 @@
 <link rel="stylesheet" href="css/etch.css">
 <link rel="stylesheet" href="css/hall.css">
 <link rel="stylesheet" href="css/metro.css">
+<link rel="stylesheet" href="css/read.css">
 </head>
 <body>
 <main id="shelf" hidden>
   <header class="sign"><p id="hello" hidden></p><h1>Книжная полка</h1><p id="intro">Выбери книгу, введи страницу и вспомни, кто есть кто. Дальше твоей страницы сайт не заглядывает.</p><a id="fame" href="#lyubimye" aria-label="Любимые герои"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.4A4.9 4.9 0 0 1 12 6.6A4.9 4.9 0 0 1 21.5 8.4C21.5 12 19 15.5 12 20.5Z" fill="currentColor"/></svg></i>Любимые</a></header>
   <div id="rows"></div>
+  <label id="addbook" hidden><span class="em" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><span><b>Добавить книгу</b>Выбери файл и читай прямо здесь</span><input type="file" id="bookfile" multiple aria-label="Добавить книгу"></label>
   <a id="tometro" href="#metro"><span class="em" aria-hidden="true">М</span><span><b>Метро</b>Все древа на одной карте и сколько героев ты уже знаешь</span><span id="under" aria-hidden="true"></span></a>
+  <div id="care"></div>
   <div id="keep"></div>
 </main>
 <main id="hall" hidden>
@@ -35,6 +39,7 @@
 </main>
 <main id="metro" hidden></main>
 <main id="gift" hidden></main>
+<main id="read" hidden></main>
 <main id="book" hidden>
   <header class="top"><a href="#" class="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Полка</a><h1 id="title"></h1></header>
   <div class="bar">

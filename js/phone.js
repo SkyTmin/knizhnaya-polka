@@ -1,8 +1,8 @@
 // Полка на экране телефона и без интернета
 const nav = navigator, web = !window.claude && location.protocol.startsWith("http"); // внутри Claude этого нельзя, там страница живёт в чужой рамке
-const apple = /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
+export const apple = /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
 export const installed = matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
-let ask = null, ready = false, tell = () => {};
+let ask = null, ready = false, full = false, tell = () => {};
 
 /* На айфоне у иконки своя память, отдельная от Safari. Поэтому страницы едут в неё прямо в адресе: иконка запоминает адрес, с которым её поставили */
 const pack = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
@@ -21,7 +21,7 @@ const SHARE = '<svg viewBox="0 0 24 24" role="img" aria-label="квадрат с
 const PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8.5v7M8.5 12h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 export const strip = () => {
   const can = web && !installed && (apple || ask);
-  return `${can ? '<button id="install"><img src="icons/icon-192.png" width="48" height="48" alt=""><span><b>Поставить полку на экран</b>Будет открываться как приложение</span></button>' : ""}${ready ? `<p>Полка сохранена в телефоне и откроется без интернета.</p><button id="renew">Проверить обновление</button>${news ? `<p role="status">${news}</p>` : ""}` : ""}`;
+  return `${can ? '<button id="install"><img src="icons/icon-192.png" width="48" height="48" alt=""><span><b>Поставить полку на экран</b>Будет открываться как приложение</span></button>' : ""}${ready ? `<p>${full ? "Всё готово для чтения без интернета." : "Полка сохранена в телефоне и откроется без интернета."}</p><button id="renew">Проверить обновление</button>${news ? `<p role="status">${news}</p>` : ""}` : ""}`;
 };
 export async function install(card, all, name) {
   if (ask) { const a = ask; ask = null; a.prompt(); await a.userChoice.catch(() => {}); return tell(); }
@@ -41,7 +41,7 @@ let reg = null, old = false, touched = false, seen = 0, news = "";
 const go = () => { if (reg?.waiting) reg.waiting.postMessage("go"); };
 const busy = () => document.getElementById("card").open;
 function offer() {
-  if (!reg.waiting || !old) return;
+  if (!reg.waiting || !old) return; if (!document.hidden && document.documentElement.classList.contains("reading")) return; // посреди книги полоской не мешаем
   if (!busy() && (!touched || document.hidden)) return go();
   if (document.getElementById("update")) return;
   const b = document.createElement("div"); b.id = "update"; b.setAttribute("role", "status"); b.innerHTML = '<span>Вышла новая версия полки</span><button>Обновить</button><button class="x" aria-label="Позже">×</button>'; b.children[1].onclick = go; b.lastChild.onclick = () => b.remove(); document.body.append(b);
@@ -68,11 +68,12 @@ export async function boot(changed, leave) {
   for (const t of ["pointerdown", "keydown"]) addEventListener(t, () => { touched = true; }, true);
   try {
     old = !!sw.controller; seen = Date.now();
-    sw.addEventListener("controllerchange", () => { if (!old) { old = true; return; } leave(); location.reload(); });
+    sw.addEventListener("controllerchange", () => { if (!old) { old = true; return; } const again = () => { leave(); location.reload(); }; busy() ? document.getElementById("card").addEventListener("close", again, { once: true }) : again(); }); // открыта карточка или книга ещё встаёт на полку: ждём
     reg = await sw.register("sw.js", { updateViaCache: "none" });
     const follow = () => { if (reg.installing) loaded(reg.installing).then(ok => ok && offer()); };
     reg.addEventListener("updatefound", follow); follow(); offer();
-    sw.ready.then(() => { ready = true; tell(); });
+    sw.ready.then(r => { ready = true; tell(); setTimeout(() => r.active?.postMessage("heavy"), 4000); }); // тяжёлое докачиваем, когда полка уже открылась
+    sw.addEventListener("message", e => { if (e.data?.heavy) { full = true; tell(); } }); addEventListener("online", () => full || sw.controller?.postMessage("heavy"));
     // иконка на айфоне чаще всего не открывает полку заново, а достаёт её из фона, поэтому проверяем и тут
     document.addEventListener("visibilitychange", () => { if (document.hidden) return offer(); touched = false; offer(); check(); });
     for (const t of ["pageshow", "online"]) addEventListener(t, check);

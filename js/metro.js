@@ -95,7 +95,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
   async function gather() {
     data ||= await load("books/metro.json"); const list = shelf(), order = [...new Set(list.map(b => b.author))];
     const cities = await Promise.all(list.map(async b => {
-      const s = store.get(b.id), C = s ? city(await open(b.id)) : null, t = C && town(b, C), year = data.years[b.id] || 0, name = titled(t?.short || b.title), wide = Math.max(...name.map(x => x.length)) * 47 + 150, lines = name.length;
+      const s = store.get(b.id), C = s ? city(await open(b.id)) : null, t = C && town(b, C), year = data.years[b.id] || b.year || 0, name = titled(t?.short || b.title), wide = Math.max(...name.map(x => x.length)) * 47 + 150, lines = name.length;
       const base = { id: b.id, book: b, author: b.author, year, name, state: !s ? "shut" : s.done ? "done" : "part", page: s, head: HUB + 24 + lines * LINE + (t?.by.size ? 164 : 84) };
       if (!t?.by.size) return { ...base, t: null, w: Math.max(480, wide + 110), h: base.head + 90 };
       const w = Math.max(wide, t.bounds.w) + PAD * 2, h = base.head + t.bounds.h + PAD; return { ...base, t, w, h, dx: (w - t.bounds.w) / 2 - t.bounds.x, dy: base.head - t.bounds.y };
@@ -138,7 +138,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
   function paint() {
     const W = world;
     const swap = new Set(W.links.flatMap(l => [l.a, l.b]));
-    const hub = c => { const col = data.lines[c.author]?.color || "#d3202c", [x, y] = c.hub, shut = c.state === "shut"; return `<g class="hub${shut ? " shut" : ""}" data-id="@${c.id}" tabindex="0" role="button" aria-label="Книга «${esc(c.name.join(" "))}»" transform="translate(${n1(x)} ${n1(y)})"><circle r="${HUB}" class="dot" style="stroke:${shut ? "#8a9299" : col}"/><circle r="100" fill="transparent"/><text class="yr" x="${HUB + 24}" y="-22">${c.year}</text></g>`; };
+    const hub = c => { const col = data.lines[c.author]?.color || "#d3202c", [x, y] = c.hub, shut = c.state === "shut"; return `<g class="hub${shut ? " shut" : ""}" data-id="@${c.id}" tabindex="0" role="button" aria-label="Книга «${esc(c.name.join(" "))}»" transform="translate(${n1(x)} ${n1(y)})"><circle r="${HUB}" class="dot" style="stroke:${shut ? "#8a9299" : col}"/><circle r="100" fill="transparent"/><text class="yr" x="${HUB + 24}" y="-22">${c.year || ""}</text></g>`; };
     root.querySelector(".cam").innerHTML = `<g class="rails">${W.legs.map(l => l.ferry ? `<path class="boat" d="${l.d}"/>` : `<path class="bed" d="${l.d}"/><path class="rail" d="${l.d}" style="stroke:${l.line?.color || "#d3202c"}"/>`).join("")}</g>
       ${W.cities.map(c => c.t ? cityG(c, c.t.wires, "wiring") : "").join("")}
       ${W.cities.map(c => `<g data-book="${c.id}" class="cap ${c.state}"><text class="name" transform="translate(${n1(c.x + c.w / 2)} ${n1(c.y + HUB + 24)})">${c.name.map((t, i) => `<tspan x="0" dy="${i ? .98 : .86}em">${esc(t)}</tspan>`).join("")}</text><text class="soon" x="${n1(c.x + c.w / 2)}" y="${n1(c.y + c.head + (c.t ? -34 : 34))}">${c.t ? `${count(c.t.by.size, HEROES)} · ${count(c.t.twos.length, TIES)}` : c.page ? "Героев пока нет" : "Ещё не начата"}</text></g>`).join("")}

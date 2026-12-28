@@ -21,6 +21,11 @@ import * as shelves from "./read/shelves.js";
 import * as goals from "./read/goals.js";
 import * as lock from "./read/lock.js";
 import { t, tn } from "./say.js";
+import * as stock from "./chart/stock.js";
+import { skinOf } from "./chart/skin.js";
+import * as cast from "./read/cast.js";
+import { readable } from "./chart/whole.js";
+import * as ledger from "./chart/ledger.js";
 
 // Чужие книги показываем у себя, поэтому запрещаем странице любые программы, кроме собственных. Внутри Claude страница живёт в чужой рамке, там правила свои
 if (!window.claude) { const m = document.createElement("meta"); m.httpEquiv = "Content-Security-Policy"; m.content = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"; document.head.prepend(m); }
@@ -36,9 +41,9 @@ const TINT = { family: "#ffd97a", house: "#f7b3c6", guests: "#a9d8f2", servants:
 
 // Книга со своим видом (поле skin): свои вкладки, портреты, экраны. Чего в нём нет, берётся общее
 const SKINS = { desk, candle, cameo, etch };
-const own = () => SKINS[book?.skin], planted = () => !!(book.tree || own()?.grove); // есть ли у книги древо: родовое или своё
+const own = () => SKINS[book?.skin] || (book && stock.charts.has(book.id) ? skinOf(book) : undefined), planted = () => !!(book.tree || own()?.grove); // есть ли у книги древо: родовое или своё
 const ctx = pos => ({ book, pos, got: new Set(cur().got || []), isNew: x => isNew(x, pos) });
-let catalog = [], book = null, looks = {}, text = null, tab = "now", pending = null, sel = [], focus = null, web = false, full = false, map = null, kind = null, wish = null, spots = null, cams = {}, steps = [], step = -1, stepsOf = "", back = null;
+let base = [], catalog = [], book = null, looks = {}, text = null, tab = "now", pending = null, sel = [], focus = null, web = false, full = false, map = null, kind = null, wish = null, spots = null, cams = {}, steps = [], step = -1, stepsOf = "", back = null;
 const groupOf = p => (p.moves || []).filter(m => m.at <= place()).at(-1)?.group ?? p.group; // ряд героя на этой странице
 const tint = p => book.groups.find(g => g.id === groupOf(p))?.tint || TINT[groupOf(p)];
 const person = id => book.people.find(p => p.id === id);
@@ -62,7 +67,7 @@ const store = {
       if (!db || !user) return;
       this.uid = await user.id(); this.db = db;
       if (!this.uid) return;
-      for (const b of [...catalog, { id: "wall" }, { id: "metro" }]) { // wall: порядок и подписи на стене любимых, metro: какие древа уже показаны на карте
+      for (const b of [...catalog, { id: "wall" }, { id: "metro" }, { id: "mail" }]) { // wall: порядок и подписи на стене любимых, metro: какие древа уже показаны на карте
         const snap = await db.doc(`data/users/${this.uid}/${b.id}`).get();
         if (snap.metadata?.fromCache && !snap.exists) return;
         const far = snap.exists ? snap.data() : null, near = this.all[b.id];
@@ -89,13 +94,16 @@ const store = {
 /* ---------- Страница → место в книге ---------- */
 // Точки привязки: первая страница = начало, за последней = конец, между ними места, найденные по словам.
 // lead: сколько страниц в файле стоит до начала рассказа
-const knots = s => { const a = 1 + Math.min(book?.lead || 0, Math.max(0, s.total - 2)); return [[a, 0], ...(s.marks || []).filter(m => m[0] > a), [s.total + 1, 1]]; };
+const knots = (s, lead = book?.lead || 0) => { const a = 1 + Math.min(lead, Math.max(0, s.total - 2)); return [[a, 0], ...(s.marks || []).filter(m => m[0] > a), [s.total + 1, 1]]; };
+const lift = () => { catalog = [...base, ...stock.entries()]; }; // к нашим книгам добавляем карты читателя
 const interp = (k, x, a, b) => { let i = 1; while (i < k.length - 1 && x > k[i][a]) i++; const p = k[i - 1], q = k[i]; return p[b] + (q[b] - p[b]) * Math.min(1, Math.max(0, (x - p[a]) / (q[a] - p[a] || 1))); };
-const toPos = (s, page) => interp(knots(s), page, 0, 1);
+const toPos = (s, page) => s.pos != null && page === s.page ? s.pos : interp(knots(s), page, 0, 1); // pos: точное место, если книгу читают прямо здесь
 const cur = () => store.get(book.id);
-const place = () => { const s = cur(); return !s ? -1 : s.done ? 1 : toPos(s, s.page); };
+let held = null; // место, на котором показываем героя прямо из текста книги
+const place = () => { if (held != null) return held; const s = cur(); return !s ? -1 : s.done ? 1 : toPos(s, s.page); };
 const since = () => cur()?.from ?? -1;
 
+const keepsake = s => s?.guess ? { guess: s.guess } : {}; // догадки не зависят от того, как меняется страница
 function move(page, total, sure) {
   const s = cur(), limit = Math.max(20, total * .08);
   if (s && !sure && !s.done && page > s.page * total / s.total + limit) {
@@ -108,12 +116,22 @@ function move(page, total, sure) {
   const before = s ? place() : -1;
   let marks = s?.marks || [];
   if (s && s.total !== total) marks = marks.map(([p, a]) => [1 + (p - 1) * total / s.total, a]).filter(([p]) => p > 1 && p < total + 1);
-  const next = { page, total, read: Date.now(), marks, fav: s?.fav || [], got: s?.got || [] };
+  const next = { page, total, read: Date.now(), marks, fav: s?.fav || [], got: s?.got || [], ...keepsake(s) };
   const now = toPos(next, page);
   next.from = !s ? -1 : now > before ? before : Math.min(s.from ?? -1, now);
   store.set(book.id, next);
   $("msg").textContent = ""; pending = null; draw(true);
   if (s) motion.roll($("page"), s.page, page);
+}
+const near100 = x => x >= 1 ? 100 : Math.min(99, Math.round(x * 100)); let bypage = false; // читатель сам захотел вписать страницу, хотя книга читается здесь
+function hereBar(s) { // читаешь прямо здесь: вместо номера страницы доля книги и кнопка обратно в текст
+  const el = $("herebar"), b = here && lib.find(stock.bookOf(book.id)[0]), live = s?.pos != null && b, can = here && !lib.mine.off && (b || !(book.search || stock.charts.has(book.id))); $("pageform").hidden = !!live && !bypage; el.hidden = !can || (!s && !live); if (el.hidden) return void (el.innerHTML = "");
+  el.innerHTML = live && !bypage ? `<b>${s.done ? "Прочитана" : `Прочитано ${near100(s.pos)}%`}</b><a class="go" href="#chitat=${esc(b.id)}">${s.done ? "Открыть книгу" : "Читать дальше"}</a><button id="bypage" aria-label="Вписать страницу">№</button>` : `<button data-readhere>${b ? "Открыть книгу здесь" : "Читать прямо здесь"}</button>${live ? '<button id="byplace">Скрыть номер</button>' : ""}`;
+}
+$("herebar").addEventListener("click", e => { if (e.target.closest("#bypage,#byplace")) { bypage = !bypage; fillForm(); } else if (e.target.closest("[data-readhere]")) readHere(book.id); });
+async function readHere(id) { // книга с полки: раскладываем её текст в память и открываем
+  const old = stock.bookOf(id).find(x => lib.find(x)); if (old) return void (location.hash = "chitat=" + old); const c = $("card"); delete c.dataset.book; c.innerHTML = `<div class="adding"><h2>${t("Открываю книгу")}</h2><div class="meter"><i id="addbar"></i></div></div>`; if (!c.open) c.showModal();
+  try { const e = catalog.find(x => x.id === id), [m] = await fetchBook(id), { settle } = await import("./read/home.js"), bid = await settle(e, m, backdrop(e.cover, "bg", e.fit || "YMax"), x => { const i = $("addbar"); if (i) i.style.width = 5 + x * 70 + "%"; }), b = lib.find(bid); await stock.tie(b, id); await cast.joined(b); c.close(); location.hash = "chitat=" + bid; } catch (x) { console.error(x); c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Не получилось")}</h2><p>${esc(sayError(x))}</p></div>`; }
 }
 const num = id => { const v = $(id).value.trim(); return /^\d+$/.test(v) ? +v : NaN; };
 function submit() {
@@ -127,7 +145,7 @@ function fillForm() {
   const s = cur();
   $("page").value = s?.page ?? ""; $("total").value = s?.total ?? "";
   $("minus").hidden = $("plus").hidden = !s; $("minus").disabled = !s || s.page < 2; $("plus").disabled = !s || s.page >= s.total;
-  $("show").hidden = !!s;
+  $("show").hidden = !!s; hereBar(s);
 }
 
 /* ---------- Что известно на этом месте ---------- */
@@ -155,15 +173,15 @@ const views = {
     const fresh = ev.filter(e => isNew(e, pos)), show = fresh.length > 3 ? fresh.slice(-8) : ev.slice(-3), q = book.questions.filter(x => x.at <= pos && x.to > pos);
     return `<div class="stage">${backdrop(sc.bg)}<div class="place"><b>${esc(sc.place)}</b>${esc(sc.time)}</div><div class="air" data-air="${esc(sc.bg)}"></div>
       <div class="crowd">${who.map(p => `<button class="fig${who.length < 4 ? " few" : who.length > 8 ? " many" : ""}" data-who="${p.id}">${pic(p, pos)}<span>${esc(shortOf(p, pos))}</span></button>`).join("")}</div></div>
-      <section><p class="lead">${esc(sc.text)}</p>${who.length ? '<p class="dim">Нажми на героя, чтобы вспомнить, кто это.</p>' : ""}${ev.length > 1 && !s.done ? `<button class="ghost" id="recall">Напомнить, что было</button>` : ""}${s.done ? `<a class="tolook" href="#metro=${esc(book.id)}">Древо этой книги на карте метро</a>` : ""}${gift(pos)}</section>
+      <section><p class="lead">${esc(sc.text)}</p>${who.length ? '<p class="dim">Нажми на героя, чтобы вспомнить, кто это.</p>' : ""}${ev.length > 1 && !s.done ? `<button class="ghost" id="recall">Напомнить, что было</button>` : ""}${s.done ? `<a class="tolook" href="#metro=${esc(book.id)}">Древо этой книги на карте метро</a>` : ""}${gift(pos)}</section>${ledger.letters(book.id, pos)}
       ${own()?.extra?.(ctx(pos)) || ""}
       ${show.length ? `<section><h2>${fresh.length ? "Что нового" : "Что было только что"}</h2>${log(show, pos)}</section>` : ""}
-      ${q.length ? `<section><h2>Пока непонятно</h2><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul></section>` : ""}
-      ${s.page >= s.total - (book.tail || 0) && !s.done ? `<section>${book.tail ? '<p class="dim" style="margin-bottom:10px">Последние страницы файла это примечания. Если рассказ уже кончился, нажми.</p>' : ""}<button class="go" id="fin">Книга дочитана</button></section>` : ""}
-      <section><details class="fit" id="fit"><summary>Сайт показывает не то место?</summary>
+      ${q.length ? `<section><h2>Пока непонятно</h2>${ledger.asks(q, s)}</section>` : ""}${ledger.solved(book, s, pos)}
+      ${s.page >= s.total - (book.tail || 0) && !s.done && s.pos == null ? `<section>${book.tail ? '<p class="dim" style="margin-bottom:10px">Последние страницы файла это примечания. Если рассказ уже кончился, нажми.</p>' : ""}<button class="go" id="fin">Книга дочитана</button></section>` : ""}
+      ${s.pos != null ? "" : `<section><details class="fit" id="fit"><summary>Сайт показывает не то место?</summary>
         <p>В электронной книге номер страницы зависит от размера шрифта, поэтому возможен сдвиг в пару страниц. Впиши первые ${book.search ? "7–8" : "5–6"} слов со своей страницы, и сайт подстроится.</p>
         <div class="find"><input id="phrase" aria-label="Первые слова со страницы" autocomplete="off" placeholder="Первые слова страницы"><button class="go" id="seek">Найти место</button></div>
-        <p id="found" role="status"></p>${book.search ? "" : '<p class="dim" id="peek"></p>'}</details></section>`;
+        <p id="found" role="status"></p>${book.search ? "" : '<p class="dim" id="peek"></p>'}</details></section>`}${extrasOf(s)}`;
   },
   people(pos) {
     const all = known(pos);
@@ -214,6 +232,8 @@ const views = {
       ${l.length ? `<div class="finds">${l.map(f => got.has(f.pic) ? `<div class="find">${find(f.pic, esc(f.name))}<b>${esc(f.name)}</b><span>${esc(f.text)}</span></div>` : `<button class="find shut" data-find="${f.pic}">${BOX}<b>Новая находка</b><span>Нажми, чтобы открыть</span></button>`).join("")}</div>` : '<p class="empty">Сундук пока пуст. Первая находка уже близко.</p>'}</section>${views.words(pos)}`;
   },
 };
+// Всё, что можно сделать с самой картой: отдать, написать записку, нарисовать итог
+const extrasOf = s => `<section><details class="fit also"><summary>Ещё с этой книгой</summary><div class="deeds">${s.done ? '<button data-chart="sum">Итог книги картинкой</button>' : ""}<button data-chart="write">Записка другу к этой странице</button><button data-chart="paste">Мне прислали записку</button>${here ? '<button data-chart="give">Отдать карту файлом</button>' : ""}${stock.charts.has(book.id) ? '<button data-chart="drop" class="risky">Убрать карту с полки</button>' : ""}</div></details></section>`;
 const BOX = '<svg viewBox="0 0 120 112" aria-hidden="true"><path d="M18 52H102V100H18Z" fill="#8a4b2c"/><path d="M18 52Q18 22 46 22H74Q102 22 102 52Z" fill="#b3653a"/><path d="M34 24V100M86 24V100" stroke="#ffd23f" stroke-width="8"/><path d="M18 52H102" stroke="#5d3218" stroke-width="5"/><rect x="49" y="44" width="22" height="26" rx="4" fill="#ffd23f"/><circle cx="60" cy="55" r="4" fill="#5d3218"/><path d="M58 56h4v9h-4z" fill="#5d3218"/></svg>';
 const gender = id => id === "s17" ? 2 : person(id).female ? 1 : 0;
 const two = n => { const w = n.replaceAll("\u00ad", "").split(" "); return w.length < 2 ? n : w.length === 2 ? w.join("|") : w[0] + " " + w[1] + "|" + w.slice(2).join(" "); };
@@ -414,7 +434,7 @@ const rel = (list, pos, kind) => list.map(([p, t]) => `<button data-${kind}="${p
 
 const loved = id => hall.has(`${book.id}/${id}`);
 // Комната «Любимые герои» смотрит в несколько книг сразу: as на миг открывает нужную и считает всё на её странице
-const library = new Map(), fetchBook = id => { if (!library.has(id)) library.set(id, Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]).catch(e => { library.delete(id); throw e; })); return library.get(id); };
+const library = new Map(), fetchBook = id => { if (stock.charts.has(id)) return Promise.resolve(stock.open(id)); if (!library.has(id)) library.set(id, Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`)]).catch(e => { library.delete(id); throw e; })); return library.get(id); };
 const as = (b, look) => { const was = [book, looks]; [book, looks] = b; try { return look(place()); } finally { [book, looks] = was; } };
 // Всё, что известно о герое на этой странице: для карточки в комнате любимых
 function dossier(p, pos) {
@@ -462,7 +482,7 @@ function recall() {
   const same = p => p.clan && known(pos).filter(x => x.clan === p.clan).length > 1 && last(p.mark || [], pos)?.text; // у тёзок полезнее не роль, а отличие
   const ties = R.ties ? pairs(pos).filter(t => !t.tree && R.ties.kinds.includes(t.type) && (ids.has(t.a) || ids.has(t.b))).sort((a, b) => b.at - a.at).slice(0, 4) : [];
   $("card").innerHTML = `<div class="recall"><div class="view">${backdrop(sc.bg)}<button class="x" aria-label="Закрыть">×</button></div><div class="in">
-    <h2>${esc(R.title || "Где мы остановились")}</h2><p class="dim">${esc([`Страница ${s.page} из ${s.total}`, ch?.name.replace(/^Глава/, "глава")].filter(Boolean).join(", "))}${days > 0 ? `. Книга ждала ${days}\u00a0${plural(days, "день", "дня", "дней")}` : ""}.</p>
+    <h2>${esc(R.title || "Где мы остановились")}</h2><p class="dim">${esc([s.pos != null ? `Прочитано ${near100(s.pos)}%` : `Страница ${s.page} из ${s.total}`, ch?.name.replace(/^Глава/, "глава")].filter(Boolean).join(", "))}${days > 0 ? `. Книга ждала ${days}\u00a0${plural(days, "день", "дня", "дней")}` : ""}.</p>
     <h3>${esc(R.before || "Перед этим")}</h3><ol class="trail">${ev.map(e => `<li>${esc(e.text)}</li>`).join("")}<li class="here"><b>${esc(sc.place)}. ${esc(sc.time)}.</b> ${esc(sc.text)}</li></ol>
     ${here.length ? `<h3>${esc(R.near || "Кто сейчас рядом")}</h3><div class="rel">${here.map(p => row(p, pos, same(p) || last(p.names, pos).role)).join("")}</div>` : ""}
     ${ties.length ? `<h3>${esc(R.ties.title)}</h3><ul class="feud">${ties.map(t => `<li><span class="two">${pic(person(t.a), pos)}${pic(person(t.b), pos)}</span><span><b>${esc(shortOf(person(t.a), pos))} и ${esc(shortOf(person(t.b), pos))}</b><br>${esc(t.text)}</span></li>`).join("")}</ul>` : ""}
@@ -522,7 +542,7 @@ async function seek(sure) {
   const marks = (s.marks || []).filter(([p, a]) => (p < s.page && a < r.at) || (p > s.page && a > r.at));
   if (s.page > 1 && r.at > 0) marks.push([s.page, r.at]);
   marks.sort((a, b) => a[0] - b[0]);
-  store.set(book.id, { page: s.page, total: s.total, read: Date.now(), marks, from: Math.min(s.from ?? -1, r.at), fav: s.fav || [], got: s.got || [] });
+  store.set(book.id, { page: s.page, total: s.total, read: Date.now(), marks, from: Math.min(s.from ?? -1, r.at), fav: s.fav || [], got: s.got || [], ...keepsake(s) });
   draw();
   const shift = Math.round(Math.abs(r.at - before) * s.total);
   $("fit").open = true; $("found").textContent = shift ? `Нашёл и подвинул на ${shift} ${plural(shift, "страницу", "страницы", "страниц")}. Дальше страницы будут считаться точнее.` : "Нашёл. Страница и так считалась верно.";
@@ -541,7 +561,7 @@ function draw(top) {
   $("tabs").hidden = pos < 0;
   $("tabs").innerHTML = (own()?.TABS || (book.tree ? FAMILY : TABS)).map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}<i></i></button>`).join("");
   if (pos < 0) {
-    bindMap(pos); $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».</p><p style="margin-top:12px">Сайт покажет героев и события только до начала твоей страницы.</p></section>`;
+    bindMap(pos); $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».</p>${here && !lib.mine.off && !book.search && !stock.charts.has(book.id) ? '<p style="margin-top:14px"><button class="go" data-readhere>Читать прямо здесь</button></p><p class="dim" style="margin-top:8px">Тогда страницу вписывать не нужно.</p>' : ""}<p style="margin-top:12px">Сайт покажет героев и события только до начала твоей страницы.</p></section>`;
     return;
   }
   leave(); $("view").innerHTML = own()?.views?.[tab]?.(ctx(pos)) ?? views[tab](pos);
@@ -575,8 +595,8 @@ function unwrap(name) {
   $("unwrap").onclick = () => { if ($("gift").className) return; $("gift").className = "open"; $("hint").hidden = true; const box = $("gift").querySelector(".air"); if (!calm.matches) for (let i = 0; i < 26; i++) setTimeout(() => butterfly(box, 50, 50, true), i * 60); setTimeout(() => { $("after").hidden = false; if (!calm.matches) for (let i = 0; i < 4; i++) butterfly(box, 8 + Math.random() * 80, 8 + Math.random() * 70); }, calm.matches ? 0 : 900); };
 }
 function drawShelf() {
-  const n = innerWidth < 640 ? 2 : 4, books = catalog.map(b => { const s = store.get(b.id), pct = s ? Math.max(1, Math.round((s.done ? 1 : (s.page - 1) / s.total) * 100)) : 0;
-    return `<div class="slot"><a class="vol ${esc(b.skin || "")}" href="#${esc(b.id)}" style="--spine:${esc(b.spine)}"><span class="t"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></span><span class="art">${backdrop(b.cover, "bg", b.fit || "YMax")}</span><span class="p"><i style="width:${pct}%"></i>${s ? s.done ? "Прочитана" : `<em>Страница </em>${s.page} из ${s.total}` : "Начать"}</span></a></div>`; });
+  const n = innerWidth < 640 ? 2 : 4, loose = catalog.filter(b => b.mine && !stock.bookOf(b.id).some(x => lib.find(x))), books = [...base, ...loose].map(b => { const s = store.get(b.id), pct = s ? Math.max(1, Math.round((s.done ? 1 : s.pos ?? (s.page - 1) / s.total) * 100)) : 0;
+    return `<div class="slot"><a class="vol ${esc(b.skin || "")}" href="#${esc(b.id)}" style="--spine:${esc(b.spine)}"><span class="t"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></span><span class="art">${backdrop(b.cover, "bg", b.fit || "YMax")}</span><span class="p"><i style="width:${pct}%"></i>${s ? s.done ? "Прочитана" : s.pos != null ? `${pct}%` : `<em>Страница </em>${s.page} из ${s.total}` : "Начать"}</span></a></div>`; });
   const cells = [...books, ...ownRow().map(lib.card), `<div class="slot"><p class="free">Здесь встанет следующая книга</p>${THINGS[1]()}</div>`]; let k = 2;
   while (cells.length < (n === 2 ? 6 : 8) || cells.length % n) { cells.push(`<div class="slot">${THINGS[k++ % THINGS.length]()}</div>`); }
   let html = ""; for (let i = 0; i < cells.length; i += n) html += `<div class="row" style="--n:${n}">${cells.slice(i, i + n).join("")}</div><div class="plank"></div>`;
@@ -585,15 +605,19 @@ function drawShelf() {
 }
 /* ---------- Свои книги ---------- */
 const here = !window.claude && location.protocol.startsWith("http"); let reading = false, warned = false, wiredUp = false;
-const ownRow = () => shelves.sorted(lib.mine.list.filter(b => !b.hidden)).slice(0, 8); // на полке самые нужные, остальные на странице «Мои книги»
+const ownRow = () => shelves.sorted(lib.mine.list.filter(b => !b.hidden && !b.home)).slice(0, 8); // на полке самые нужные, остальные на странице «Мои книги»
 function care() { // под книгами: добавить и сохранить копию
   $("addbook").hidden = !here || lib.mine.off; const n = lib.mine.list.length; $("care").hidden = !here || lib.mine.off; $("care").innerHTML = `${n && copyDue(n) ? `<p>${t("Книги и заметки лежат только в этом телефоне. Сделай копию, чтобы не потерять.")}</p>` : ""}${n ? `<a href="${shelves.HASH}">${t("Все мои книги")}: ${n}</a>` : ""}<button id="aims">${t("Цели")}</button><button id="copy">${t("Резервная копия")}</button><button id="locker">${lock.has() ? t("Снять замок") : t("Замок")}</button><button id="about">${t("О приложении")}</button>`;
 }
 const copyDue = n => { try { return Date.now() - Math.max(+localStorage.getItem("copied") || 0, Math.min(...lib.mine.list.map(b => b.added))) > 21 * 864e5; } catch { return false; } };
-async function bring(files) { files = [...files]; if (!files.length) return; if (files.length === 1 && /\.zip$/i.test(files[0].name)) { const { isCopy } = await import("./read/backup.js"), z = await isCopy(files[0]); if (z) return restore(z); } delete $("card").dataset.book; await lib.bring(files, { card: $("card"), redraw: () => redraw() }); }
+async function bring(files) { files = [...files]; if (!files.length) return; if (files.length === 1 && /\.zip$/i.test(files[0].name)) { const { isCopy } = await import("./read/backup.js"), z = await isCopy(files[0]); if (z) return restore(z); }
+  if (files.length === 1 && /\.json$/i.test(files[0].name) && files[0].size < 12e6 && (await files[0].slice(0, 4000).text()).includes("polka-chart")) return ledger.take(files[0]); const had = new Set(lib.mine.list.map(b => b.id)); delete $("card").dataset.book; await lib.bring(files, { card: $("card"), redraw: () => redraw() }); fit(lib.mine.list.filter(b => !had.has(b.id)).slice(0, 12)); }
+async function fit(l) { // только что добавленным книгам ищем карту
+  for (const b of l) { const c = await stock.match(b).catch(() => null); if (!c) continue; await tied(b); redraw(); const box = $("card").querySelector(`.about[data-id="${b.id}"]`); if ($("card").open && box) box.querySelector(".go").insertAdjacentHTML("beforebegin", `<p class="hasmap"><b>${t("К книге есть карта")}</b>${t("Нажимай на имена прямо в тексте: вспомнишь, кто это, без спойлеров.")}</p>`); }
+}
 async function restore(z) {
   const { restore: run } = await import("./read/backup.js"), c = $("card"); c.innerHTML = `<div class="adding"><h2>${t("Возвращаю книги")}</h2><div class="meter"><i id="addbar"></i></div></div>`; if (!c.open) c.showModal();
-  try { const r = await run(z, x => $("addbar").style.width = Math.round(x * 100) + "%"); store.boot(); await lib.load(); drawShelf(); c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Копия возвращена")}</h2><p>${t("Книги")}: ${r.books}. ${t("Пометки")}: ${r.notes}.</p>${r.lost.length ? `<p class="badfile"><b>${t("Файлов этих книг в копии нет")}</b>${r.lost.map(esc).join(", ")}. ${t("Добавь их заново, место и пометки вернутся.")}</p>` : ""}</div>`; } catch (e) { console.error(e); c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Не получилось")}</h2><p>${esc(sayError(e))}</p></div>`; }
+  try { const r = await run(z, x => $("addbar").style.width = Math.round(x * 100) + "%"); store.boot(); await lib.load(); await stock.load(); lift(); drawShelf(); c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Копия возвращена")}</h2><p>${t("Книги")}: ${r.books}. ${t("Пометки")}: ${r.notes}.</p>${r.lost.length ? `<p class="badfile"><b>${t("Файлов этих книг в копии нет")}</b>${r.lost.map(esc).join(", ")}. ${t("Добавь их заново, место и пометки вернутся.")}</p>` : ""}</div>`; } catch (e) { console.error(e); c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Не получилось")}</h2><p>${esc(sayError(e))}</p></div>`; }
 }
 function copyCard() {
   const c = $("card"), n = lib.mine.list.length, mb = Math.round(lib.mine.list.reduce((a, b) => a + b.size, 0) / 1e6); delete c.dataset.book; c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Резервная копия")}</h2><p>${t("Один файл: места в книгах, закладки, заметки и любимые герои. Сохрани его в «Файлы» или отправь себе в мессенджер.")}</p><div class="deeds">${n ? `<button data-copy="1">${t("Сохранить вместе с книгами")} (${Math.max(1, mb)} ${t("МБ")})</button>` : ""}<button data-copy="0">${n ? t("Сохранить без книг") : t("Сохранить копию")}</button><label class="filebtn">${t("Вернуть из копии")}<input type="file" id="copyfile"></label></div><p id="copysay" role="status" class="dim"></p></div>`; if (!c.open) c.showModal(); c.scrollTop = 0;
@@ -604,9 +628,28 @@ function aboutCard() { const c = $("card"); delete c.dataset.book; c.innerHTML =
 $("bookfile").addEventListener("click", e => { if (phone.installed || !phone.apple || warned || lib.mine.list.length) return; warned = true; e.preventDefault(); const c = $("card"); delete c.dataset.book; c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Сначала поставь полку на экран")}</h2><p>${t("Айфон стирает данные сайтов, куда не заходили неделю. У полки на экране память своя, и книги, добавленные здесь, туда не переедут.")}</p><div class="deeds"><button data-toscreen>${t("Поставить на экран")}</button><label class="filebtn">${t("Всё равно добавить здесь")}<input type="file" multiple id="anyway"></label></div></div>`; c.showModal(); $("anyway").onchange = q => bring(q.target.files); });
 $("bookfile").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; bring(f); });
 if (here) { const s = $("shelf"); let deep = 0; const files = e => [...e.dataTransfer?.types || []].includes("Files"); s.dataset.drop = t("Отпусти, поставлю на полку"); addEventListener("dragenter", e => { if (files(e) && !s.hidden) { deep++; s.classList.add("dropping"); } }); addEventListener("dragleave", e => { if (files(e) && --deep <= 0) { deep = 0; s.classList.remove("dropping"); } }); addEventListener("dragover", e => { if (files(e)) e.preventDefault(); }); addEventListener("drop", e => { if (!files(e)) return; e.preventDefault(); deep = 0; s.classList.remove("dropping"); if (!s.hidden) bring(e.dataTransfer.files); }); }
-const bookCard = async b => { const c = $("card"); if (!b) return; delete c.dataset.book; await goals.load(); const d = goals.finishDate(b), left = b.kind === "text" && !b.done ? goals.span(goals.minutes(b.chars - (b.far || 0))) : ""; c.innerHTML = lib.info(b, false, [left && `<p class="dim">${t("Осталось читать")}: ${left}</p>`, d && `<p class="dim">${t("Дочитаешь примерно")} ${d.toLocaleDateString(document.documentElement.lang, { day: "numeric", month: "long" })}</p>`].filter(Boolean).join("")); if (!c.open) c.showModal(); c.scrollTop = 0; };
+const bookCard = async b => { const c = $("card"); if (!b) return; delete c.dataset.book; await goals.load(); const d = goals.finishDate(b), left = b.kind === "text" && !b.done ? goals.span(goals.minutes(b.chars - (b.far || 0))) : ""; c.innerHTML = lib.info(b, false, [left && `<p class="dim">${t("Осталось читать")}: ${left}</p>`, d && `<p class="dim">${t("Дочитаешь примерно")} ${d.toLocaleDateString(document.documentElement.lang, { day: "numeric", month: "long" })}</p>`, chartRow(b)].filter(Boolean).join("")); if (!c.open) c.showModal(); c.scrollTop = 0; };
 const aimsCard = async () => { const c = $("card"); delete c.dataset.book; c.innerHTML = await goals.card(lib.mine.list); if (!c.open) c.showModal(); };
-const redraw = () => { if (!$("shelf").hidden) drawShelf(); if (!$("mybooks").hidden) shelves.draw(); };
+const redraw = () => { if (!$("shelf").hidden) drawShelf(); if (!$("mybooks").hidden) shelves.draw(); if (!$("book").hidden && book) { const y = scrollY; draw(); scrollTo(0, y); } };
+/* ---------- Карта и книга вместе ---------- */
+const chartRow = b => { if (!readable(b)) return ""; const l = stock.linkOf(b.id), c = l && catalog.find(x => x.id === l.chart); return c ? `<div class="maprow"><a class="go" href="#${esc(c.id)}" data-read>${t("Карта книги")}</a><button data-mapof>${t("Другая карта")}</button></div>` : `<div class="maprow"><button data-mapof>${t("Подключить карту")}</button></div>`; };
+const leads = new Map(), standing = id => { const s = store.get(id); return !s ? -1 : s.done ? 1 : s.pos != null ? s.pos : interp(knots(s, leads.get(id) || 0), s.page, 0, 1); }; // где читатель на карте, даже если она не открыта
+const loaded = new Map(), chartOf = async id => { const B = await fetchBook(id); loaded.set(id, B); leads.set(id, B[0].lead || 0); return B; };
+async function tied(b) { const l = stock.linkOf(b.id); if (l) { await chartOf(l.chart); await cast.joined(b); } }
+function follow(b, id, pos, began) { // карта идёт за чтением: только вперёд, назад её не уводит
+  const s = store.get(id), was = standing(id); if (pos < 0) return; if (s && pos <= was + 1e-7) { if (s.via !== b.id) store.set(id, { ...s, via: b.id }); return; } const total = s?.total || Math.max(20, Math.round((stock.linkOf(b.id)?.length || b.chars) / 1800)), page = Math.max(1, Math.min(total, Math.floor(interp(knots({ total, marks: s?.marks }, leads.get(id) || 0), pos, 1, 0))));
+  store.set(id, { fav: [], got: [], ...s, page, total, marks: s?.marks || [], pos: Math.min(1, pos), via: b.id, read: Date.now(), from: began, done: !!s?.done || pos >= .9995 }); const news = ledger.mail(id).filter(m => m.at <= pos && m.at > was); if (news.length) reader_.say(t("Тебе записка") + (news[0].from ? " " + t("от") + " " + news[0].from : ""), t("Открыть"), () => { location.hash = id; });
+}
+const peek_ = (id, pos, f) => { const was = [book, looks, held]; [book, looks] = loaded.get(id); held = pos; useKinds(book.kinds); try { return f(); } finally { [book, looks, held] = was; useKinds(book?.kinds); } };
+const facesOf = (ids, pos) => `<div class="rel">${ids.map(person).filter(p => p && p.names[0].at <= pos).map(p => row(p, pos, last(p.names, pos).role)).join("")}</div>`;
+const theatre = { // то, что чтению нужно от карты
+  load: chartOf, start: standing, follow, pick: b => ledger.pick(b), go: (id, who) => { guest = { id, who: who || "", hub: !!who }; location.hash = id; }, faces: (id, ids, pos) => peek_(id, pos, () => facesOf(ids, pos)),
+  hero: (id, who, pos) => peek_(id, pos, () => { const p = person(who), n = last(p.names, pos); return `<div class="herocard" data-book="${esc(id)}"><div class="hero" style="--c:${tint(p)}">${pic(p, pos)}<div><h2>${esc(n.name)}</h2><p>${esc(n.role)}</p></div></div><div class="in">${dossier(p, pos)}<button class="ghost" data-goto="${esc(who)}">${t("Кто ему кто на карте").replace("ему", p.female ? "ей" : "ему")}</button></div></div>`; }),
+  story: (id, pos, ids) => peek_(id, pos, () => { const sc = sceneAt(pos), ev = book.events.filter(e => e.at <= pos).slice(-6), q = book.questions.filter(x => x.at <= pos && x.to > pos).slice(-3), l = ids.length ? ids : present(sc, pos).slice(0, 6).map(p => p.id); return `<div class="herocard" data-book="${esc(id)}"><div class="in"><h2>${t("Что было")}</h2>${sc.at <= pos ? `<p><b>${esc(sc.place)}.</b> ${esc(sc.text)}</p>` : ""}${ev.length ? `<ul class="log">${ev.map(e => `<li>${esc(e.text)}</li>`).join("")}</ul>` : `<p class="dim">${t("Книга только началась.")}</p>`}${l.length ? `<h3>${ids.length ? t("На этой странице") : t("Кто рядом")}</h3>${facesOf(l, pos)}` : ""}${q.length ? `<h3>${t("Пока непонятно")}</h3><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul>` : ""}</div></div>`; }),
+};
+cast.meet(theatre); stock.setup({ shelf: () => catalog, load: fetchBook });
+ledger.setup({ card: $("card"), store, catalog: () => catalog, native: () => base, books: () => lib.mine.list, standing, redraw, lift, tied, art: c => backdrop(c.cover, "bg", c.fit || "YMax"), more: b => "", act: () => {}, changed: () => { redraw(); if (reading) cast.begin(); },
+  stats: async id => { const B = await chartOf(id); return peek_(id, standing(id), () => { const pos = place(), s = store.get(id), top = [...new Set([...(s.fav || []), ...known(pos).map(p => [p.id, pairs(pos).filter(t => t.a === p.id || t.b === p.id).length]).sort((a, b) => b[1] - a[1]).map(x => x[0])])].map(person).filter(p => p && p.names[0].at <= pos).slice(0, 6), g = Object.values(s.guess || {}).filter(x => x.ok != null); return { people: known(pos).length, ties: pairs(pos).length, events: B[0].events.filter(e => e.at <= pos).length, guessed: g.length ? g.filter(x => x.ok).length : null, faces: top.map(p => ({ name: shortOf(p, pos).replaceAll("\u00ad", ""), tint: tint(p), svg: pic(p, pos) })) }; }); } });
 $("mybooks").addEventListener("click", e => { const m = e.target.closest("[data-more]"); if (m) bookCard(lib.find(m.dataset.more)); });
 $("shelf").addEventListener("click", e => { const m = e.target.closest("[data-more]"); if (m) bookCard(lib.find(m.dataset.more)); else if (e.target.closest("#aims")) aimsCard(); else if (e.target.closest("#locker")) { if (lock.has()) lock.pad(t("Код от полки"), lock.check, { free: true, foot: `<button class="plainbtn" data-no>${t("Отмена")}</button>` }).then(ok => { if (ok) { lock.drop(); care(); } }); else lock.setup().then(care); } else if (e.target.closest("#copy")) copyCard(); else if (e.target.closest("#about")) aboutCard(); });
 function wireTags(c, b) { const box = c.querySelector(".tagl"); box.onchange = async x => { if (x.target.dataset.tag) { await shelves.tag(b, x.target.dataset.tag, x.target.checked); redraw(); } }; box.querySelector("form").onsubmit = async x => { x.preventDefault(); await shelves.newTag(b, x.target[0].value); redraw(); c.innerHTML = shelves.tagCard(b); wireTags(c, b); }; }
@@ -614,7 +657,7 @@ async function own_(e) { // действия на карточке своей к
   const c = $("card"), box = e.target.closest("[data-id]"), act = e.target.closest("[data-do]")?.dataset.do; if (e.target.closest("[data-read]")) { c.close(); return false; } if (e.target.closest("[data-toscreen]")) { c.close(); phone.install(c, store.all, reader()); return true; }
   const cp = e.target.closest("[data-copy]"); if (cp) { const s = $("copysay"); s.textContent = t("Собираю копию…"); try { const { make } = await import("./read/backup.js"), f = await make(cp.dataset.copy === "1", x => s.textContent = t("Собираю копию…") + " " + Math.round(x * 100) + "%"); s.innerHTML = `<button class="go">${t("Отдать файл")}</button>`; s.firstChild.onclick = async () => { if (await lib.hand(f)) { s.textContent = t("Готово."); care(); } }; } catch (x) { s.textContent = sayError(x); } return true; }
   const g = e.target.closest("[data-goal]")?.dataset.goal; if (g) { if (g === "ics") lib.hand(goals.ics($("rtime").value)); else { goals.act(g); const y = c.scrollTop; await aimsCard(); c.scrollTop = y; } return true; }
-  if (!act || !box) return false; const b = lib.find(box.dataset.id); if (!b) return false;
+  if (!box || !(act || e.target.closest("[data-mapof]"))) return false; const b = lib.find(box.dataset.id); if (!b) return false; if (!act) { ledger.pick(b); return true; }
   if (act === "edit") { c.innerHTML = lib.edit(b); c.querySelector("form").onsubmit = async x => { x.preventDefault(); await lib.saveEdit(x.target); c.close(); redraw(); }; } else if (act === "done" || act === "undone") { await lib.update(b.id, () => ({ done: act === "done", ...(act === "done" ? { finished: Date.now() } : {}) })); await bookCard(b); redraw(); } else if (act === "tags") { c.innerHTML = shelves.tagCard(b); wireTags(c, b); } else if (act === "hide" || act === "unhide") { await lib.update(b.id, () => ({ hidden: act === "hide" })); c.close(); redraw(); if (act === "hide") undo(t("«{name}» скрыта. Она в «Моих книгах», раздел «Скрытые»", { name: b.title }), async () => { await lib.update(b.id, () => ({ hidden: false })); redraw(); }); } else if (act === "save") { try { await lib.hand(await lib.original(b)); } catch (x) { console.error(x); } } else if (act === "gone") { await lib.away(b.id); c.close(); redraw(); undo(t("«{name}» убрана с полки", { name: b.title }), async () => { await lib.back(b.id); redraw(); }); } return true;
 }
 async function inbox() { // файлы, которые прислали кнопкой «Поделиться» или открыли двойным щелчком
@@ -634,9 +677,9 @@ async function route() {
     history.replaceState(null, "", "#"); id = "";
   }
   const b = catalog.find(x => x.id === id);
-  if ($("card").open) $("card").close();
+  if ($("card").open) $("card").close(); if (id.startsWith("zapiska=")) { history.replaceState(null, "", "#"); const code = id.slice(8); id = ""; await route(); return ledger.receive(code); }
   if ("#" + id === hall.HASH) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("hall").hidden = false; scrollTo(0, 0); return hall.show(); }
-  if (id.startsWith("chitat=")) { const b = lib.find(id.slice(7)); if (!b) { history.replaceState(null, "", "#"); id = ""; } else { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("read").hidden = false; reading = true; scrollTo(0, 0); reader_.wire($("read")); if (!wiredUp) { wiredUp = true; extras(bookCard); } const who = b.kind === "audio" ? await import("./read/listen.js") : reader_; if (screen_ && screen_ !== who) await screen_.close(); screen_ = who; return who.open(b.id, $("read")); } }
+  if (id.startsWith("chitat=")) { const b = lib.find(id.slice(7)); if (!b) { history.replaceState(null, "", "#"); id = ""; } else { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("read").hidden = false; reading = true; scrollTo(0, 0); reader_.wire($("read")); if (!wiredUp) { wiredUp = true; extras(bookCard); cast.wire(); } const who = b.kind === "audio" ? await import("./read/listen.js") : reader_; if (screen_ && screen_ !== who) await screen_.close(); screen_ = who; return who.open(b.id, $("read")); } }
   if ("#" + id === shelves.HASH) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("mybooks").hidden = false; scrollTo(0, 0); return shelves.show($("mybooks")); }
   if (id === "dobavit") { history.replaceState(null, "", "#"); id = ""; }
   if (/^metro(=|$)/.test(id)) { $("wait").hidden = $("shelf").hidden = $("book").hidden = true; $("metro").hidden = false; return metro.show(id.slice(6)); }
@@ -646,11 +689,11 @@ async function route() {
     try { [book, looks] = await fetchBook(id); } catch { book = null; $("wait").textContent = "Книга не загрузилась. Проверь интернет и обнови страницу."; return; }
     text = null; tab = "now"; sel = []; focus = null; web = full = false; kind = null; spots = null; cams = {}; steps = []; step = -1; back = null; twin = null; useKinds(book.kinds); own()?.fresh();
   }
-  $("book").dataset.book = $("card").dataset.book = id;
+  $("book").dataset.book = $("card").dataset.book = id; for (const x of [$("book"), $("card")]) x.classList.toggle("mychart", !!b.mine);
   $("wait").hidden = true; $("shelf").hidden = true; $("book").hidden = false; $("title").textContent = book.short; $("msg").textContent = ""; let was = null; try { was = JSON.parse(sessionStorage.getItem("place")); sessionStorage.removeItem("place"); } catch { /* места нет */ }
   if (was?.id === id && Date.now() - was.at < 6e4 && views[was.tab]) ({ tab, web, kind, focus } = was); else was = null;
-  const who = guest?.id === id ? guest.who : null; guest = null; if (who) { tab = "people"; was = null; }
-  draw(true); if (who) return openCard(who); if (was) scrollTo(0, was.y); motion.settled().then(maybeRecall);
+  const who = guest?.id === id ? guest.who : null, hub = guest?.hub; if (guest?.id === id && !who) tab = "now"; guest = null; if (who && !hub) { tab = "people"; was = null; }
+  draw(true); if (who && hub) return showHub(who); if (who) return openCard(who); if (was) scrollTo(0, was.y); motion.settled().then(maybeRecall);
 }
 
 /* ---------- События ---------- */
@@ -685,7 +728,8 @@ $("view").addEventListener("click", e => {
   if (hub) return showHub(hub);
   if (near("#whose")) return chooser();
   if (near("#unsel")) return map.tap(null);
-  if (near("#recall")) return recall();
+  if (near("#recall")) return recall(); if (near("[data-guess]")) { const k = near("[data-guess]").dataset.guess; return ledger.guess(book.id, k, book.questions.find(q => q.at.toFixed(6) === k)?.text); } if (near("[data-right]")) return ledger.right(book.id, near("[data-right]").dataset.right); if (near("[data-burn]")) return ledger.burn(near("[data-burn]").dataset.burn); if (near("[data-readhere]")) return readHere(book.id);
+  const deed = near("[data-chart]")?.dataset.chart; if (deed === "sum") return ledger.picture(book.id); if (deed === "write") return ledger.write(book.id); if (deed === "paste") return ledger.paste(); if (deed === "give") return ledger.give(book.id); if (deed === "drop") { const id = book.id, c = stock.charts.get(id); return stock.drop(id).then(() => { lift(); location.hash = ""; undo(t("Карта «{name}» убрана с полки", { name: c.map.title }), async () => { const { added, ...chart } = c; await stock.add(chart); lift(); redraw(); }); }); }
   if (near("#jump")) return seek(true);
   if (w) openCard(w.dataset.who);
   else if (e.target.id === "seek") seek();
@@ -703,7 +747,7 @@ $("view").addEventListener("input", e => {
   $("nobody").hidden = n > 0;
 });
 $("card").addEventListener("click", e => {
-  if (e.target.closest("[data-do],[data-goal],[data-copy],[data-read],[data-toscreen]")) return own_(e);
+  if (e.target.closest("[data-do],[data-goal],[data-copy],[data-read],[data-toscreen],[data-mapof]")) return own_(e);
   const f = e.target.closest("[data-fav]");
   if (f) { const id = f.dataset.fav, on = hall.toggle(`${book.id}/${id}`); f.setAttribute("aria-pressed", on); f.innerHTML = `${heart(on)}<span>${on ? "В любимых" : "В любимые"}</span>`; f.nextElementSibling.hidden = $("card").querySelector(".mine").hidden = !on; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
   const h = e.target.closest("[data-hub]"); if (h) return showHub(h.dataset.hub);
@@ -718,4 +762,4 @@ const leaving = () => { try { sessionStorage.setItem("place", JSON.stringify({ i
 let wide = innerWidth < 640, across = innerWidth; addEventListener("resize", () => { if (across !== innerWidth) { across = innerWidth; if ($("map")?.centre && !$("book").hidden) { back = steps[step]?.path; draw(); } } if (wide !== innerWidth < 640) { wide = !wide; if (!$("shelf").hidden) drawShelf(); } });
 
 if (location.search.startsWith("?v=")) history.replaceState(null, "", location.pathname + location.hash);
-try { catalog = await load("books/index.json"); store.boot(); if (here) { lock.ask(); lock.watch(); } if (here) await Promise.race([lib.load(), new Promise(r => setTimeout(r, 2500))]); await route(); keep(); if (here) { lib.sweep(); inbox(); if (!lib.mine.ready) lib.load().then(() => { if (!$("shelf").hidden) drawShelf(); }); } phone.boot(keep, leaving); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }
+try { base = catalog = await load("books/index.json"); store.boot(); if (here) { lock.ask(); lock.watch(); } if (here) await Promise.race([Promise.all([lib.load(), stock.load()]).then(lift), new Promise(r => setTimeout(r, 2500))]); await route(); keep(); if (here) { lib.sweep(); inbox(); if (!lib.mine.ready) stock.ready.then(lift).then(() => lib.load()).then(() => { if (!$("shelf").hidden) drawShelf(); }); } phone.boot(keep, leaving); } catch (e) { $("wait").textContent = "Полка не загрузилась. Проверь интернет и обнови страницу."; console.error(e); }

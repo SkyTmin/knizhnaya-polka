@@ -65,7 +65,7 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   async function gather(ids = [...new Set(keys().map(k => k.split("/")[0]))]) {
     const got = new Map(await Promise.all(ids.map(async id => [id, await open(id)])));
     return { got, items: keys().map(key => { const [b, id] = key.split("/"), B = got.get(b); if (!B) return null; const c = shelf().find(x => x.id === b);
-      return as(B, pos => { const p = known(pos).find(p => p.id === id), s = store.get(b); return p && { key, b, id, frame: c.frame, spine: c.spine, book: B[0].short, page: s.done ? "книга прочитана" : `страница ${s.page} из ${s.total}`, name: nameOf(p, pos), short: shortOf(p, pos), role: role(p, pos), tint: tint(p), art: face(p, pos), pic: pic(p, pos), bio: dossier(p, pos) }; }); }).filter(Boolean) };
+      return as(B, pos => { const p = known(pos).find(p => p.id === id), s = store.get(b); return p && { key, b, id, frame: c.frame, spine: c.spine, book: B[0].short, page: s.done ? "книга прочитана" : s.pos != null ? `прочитано ${Math.floor(s.pos * 100)}%` : `страница ${s.page} из ${s.total}`, name: nameOf(p, pos), short: shortOf(p, pos), role: role(p, pos), tint: tint(p), art: face(p, pos), pic: pic(p, pos), bio: dossier(p, pos) }; }); }).filter(Boolean) };
   }
 
   /* ---------- Заметки: сколько угодно, каждая помнит страницу и день. why: единственная подпись из первой версии, она становится заметкой ---------- */
@@ -73,7 +73,7 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   const write = (key, l) => { const w = wall(), why = { ...w.why }; delete why[key]; store.set("wall", { ...w, why, notes: { ...w.notes, [key]: l } }); };
   const hung = key => { const l = listOf(key); return l.find(n => n.pin) || l.at(-1); }; // какая висит под портретом: выбранная, а если не выбирал, последняя
   const draft = { get() { try { return JSON.parse(localStorage.getItem("note-draft") || "{}"); } catch { return {}; } }, set(key, t) { try { t ? localStorage.setItem("note-draft", JSON.stringify({ key, t })) : localStorage.removeItem("note-draft"); } catch { /* останется в поле */ } } };
-  const stamp = n => [n.end ? "Книга прочитана" : n.p ? `Страница ${n.p}` : "", n.d ? new Date(n.d).toLocaleDateString("ru", { day: "numeric", month: "long", ...(new Date(n.d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) }) : ""].filter(Boolean).join(", ");
+  const stamp = n => [n.end ? "Книга прочитана" : n.p ? `Страница ${n.p}` : n.q != null ? `Прочитано ${n.q}%` : "", n.d ? new Date(n.d).toLocaleDateString("ru", { day: "numeric", month: "long", ...(new Date(n.d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) }) : ""].filter(Boolean).join(", ");
   let edit = -1, gone = null;
   function notes(key) {
     const l = listOf(key), d = draft.get(), top = hung(key), act = (k, i, name, word = name) => `<button data-act="${k}" data-i="${i}" aria-label="${name}">${word}</button>`;
@@ -86,7 +86,7 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   function commit() { // дописанное не теряется, даже если карточку просто смахнули
     const box = $("card").querySelector("[data-notes]"); if (!box) return false; const key = box.dataset.notes, neu = box.querySelector("#note"), old = box.querySelector("#edit"), l = [...listOf(key)]; let did = false;
     if (old && l[edit] && tidy(old.value) && tidy(old.value) !== l[edit].t) { l[edit] = { ...l[edit], t: tidy(old.value) }; did = true; } edit = -1;
-    if (tidy(neu.value)) { const s = store.get(key.split("/")[0]); l.push({ t: tidy(neu.value), d: Date.now(), ...(s?.done ? { end: true } : s && { p: s.page }) }); neu.value = ""; draft.set(); did = true; }
+    if (tidy(neu.value)) { const s = store.get(key.split("/")[0]); l.push({ t: tidy(neu.value), d: Date.now(), ...(s?.done ? { end: true } : s && (s.pos != null ? { q: Math.floor(s.pos * 100) } : { p: s.page })) }); neu.value = ""; draft.set(); did = true; }
     if (did) write(key, l); return did;
   }
   const redo = key => { $("card").querySelector("[data-notes]").outerHTML = notes(key); const n = $("card").querySelector("[data-n]"); if (n) n.textContent = listOf(key).length || ""; };

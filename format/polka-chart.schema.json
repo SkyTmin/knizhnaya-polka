@@ -1,0 +1,1713 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Карта книги для «Книжной полки»",
+ "type": "object",
+ "properties": {
+  "format": {
+   "const": "polka-chart"
+  },
+  "version": {
+   "const": 1
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+  },
+  "title": {
+   "type": [
+    "string",
+    "number"
+   ],
+   "maxLength": 200
+  },
+  "author": {
+   "type": [
+    "string",
+    "number"
+   ],
+   "maxLength": 160
+  },
+  "year": {
+   "type": [
+    "string",
+    "number"
+   ],
+   "maxLength": 20
+  },
+  "lang": {
+   "type": [
+    "string",
+    "number"
+   ],
+   "maxLength": 12
+  },
+  "spine": {
+   "type": "string",
+   "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+  },
+  "frame": {
+   "type": "string",
+   "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+  },
+  "cover": {
+   "type": "string",
+   "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+  },
+  "fit": {
+   "type": "string",
+   "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+  },
+  "made": {
+   "type": "object",
+   "properties": {
+    "by": {
+     "type": "string",
+     "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+    },
+    "name": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 80
+    },
+    "date": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 20
+    }
+   }
+  },
+  "prints": {
+   "type": "object",
+   "properties": {
+    "step": {
+     "type": "number"
+    },
+    "length": {
+     "type": "number"
+    },
+    "bags": {
+     "type": "array",
+     "maxItems": 60000,
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "quotes": {
+   "type": "array",
+   "maxItems": 20000,
+   "items": {
+    "type": "array",
+    "maxItems": 2,
+    "items": {
+     "type": [
+      "string",
+      "number"
+     ]
+    }
+   }
+  },
+  "ok": {
+   "type": "array",
+   "maxItems": 2000,
+   "items": {
+    "type": [
+     "string",
+     "number"
+    ],
+    "maxLength": 400
+   }
+  },
+  "apart": {
+   "type": "array",
+   "maxItems": 4000,
+   "items": {
+    "type": [
+     "string",
+     "number"
+    ],
+    "maxLength": 90
+   }
+  },
+  "map": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+    },
+    "title": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 200
+    },
+    "short": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 80
+    },
+    "author": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 160
+    },
+    "year": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 20
+    },
+    "lang": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 12
+    },
+    "pages": {
+     "type": "number"
+    },
+    "lead": {
+     "type": "number"
+    },
+    "tail": {
+     "type": "number"
+    },
+    "length": {
+     "type": "number"
+    },
+    "colors": {
+     "type": "object",
+     "properties": {
+      "main": {
+       "type": "string",
+       "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+      },
+      "soft": {
+       "type": "string",
+       "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+      },
+      "accent": {
+       "type": "string",
+       "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+      }
+     }
+    },
+    "cover": {
+     "type": "string",
+     "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+    },
+    "skin": {
+     "type": "string",
+     "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+    },
+    "paint": {
+     "type": "string",
+     "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+    },
+    "air": {
+     "type": "string",
+     "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+    },
+    "search": {
+     "type": "string",
+     "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+    },
+    "faces": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 600
+    },
+    "chest": {
+     "type": [
+      "string",
+      "number"
+     ],
+     "maxLength": 60
+    },
+    "kinds": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 2,
+      "maxItems": 3
+     }
+    },
+    "tones": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+       "type": "string",
+       "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+      }
+     }
+    },
+    "recall": {
+     "type": "object",
+     "properties": {
+      "title": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "maxLength": 80
+      },
+      "before": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "maxLength": 80
+      },
+      "near": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "maxLength": 80
+      },
+      "asks": {
+       "type": [
+        "string",
+        "number"
+       ],
+       "maxLength": 80
+      },
+      "ties": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": [
+          "string",
+          "number"
+         ],
+         "maxLength": 80
+        },
+        "kinds": {
+         "type": "array",
+         "maxItems": 12,
+         "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         }
+        }
+       }
+      }
+     }
+    },
+    "chapters": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "part": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 120
+       },
+       "name": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 200
+       }
+      }
+     }
+    },
+    "groups": {
+     "type": "array",
+     "maxItems": 40,
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "name": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 80
+       },
+       "tint": {
+        "type": "string",
+        "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+       }
+      }
+     }
+    },
+    "people": {
+     "type": "array",
+     "maxItems": 600,
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "group": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "names": {
+        "type": "array",
+        "maxItems": 60,
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "name": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 120
+          },
+          "short": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 60
+          },
+          "role": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 160
+          }
+         }
+        }
+       },
+       "alias": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 400
+       },
+       "look": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "female": {
+        "type": "boolean"
+       },
+       "facts": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "text": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 400
+          }
+         }
+        }
+       },
+       "want": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "text": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 300
+          }
+         }
+        }
+       },
+       "mark": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "text": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 200
+          }
+         }
+        }
+       },
+       "stages": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "text": {
+           "type": "string",
+           "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+          }
+         }
+        }
+       },
+       "moves": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "group": {
+           "type": "string",
+           "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+          }
+         }
+        }
+       },
+       "seen": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "clan": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 60
+       },
+       "dead": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "ties": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "a": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "b": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "type": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 300
+       },
+       "say": {
+        "type": "array",
+        "maxItems": 2,
+        "items": {
+         "type": [
+          "string",
+          "number"
+         ],
+         "maxLength": 60
+        }
+       },
+       "to": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       }
+      }
+     }
+    },
+    "scenes": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "bg": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "place": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 120
+       },
+       "time": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 120
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 400
+       },
+       "who": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+          },
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "to": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "events": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 400
+       },
+       "hour": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 20
+       },
+       "said": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 120
+       }
+      }
+     }
+    },
+    "questions": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "to": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 300
+       }
+      }
+     }
+    },
+    "glossary": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "term": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 120
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 500
+       }
+      }
+     }
+    },
+    "tree": {
+     "type": "object",
+     "properties": {
+      "names": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 60
+       }
+      },
+      "full": {
+       "type": "boolean"
+      },
+      "raised": {
+       "type": "array",
+       "maxItems": 4,
+       "items": {}
+      },
+      "root": {
+       "type": "string",
+       "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+      },
+      "unions": {
+       "type": "array",
+       "maxItems": 4000,
+       "items": {
+        "type": "object",
+        "properties": {
+         "a": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         },
+         "b": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         },
+         "at": {
+          "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "string",
+            "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+           }
+          ]
+         },
+         "wed": {
+          "type": "boolean"
+         }
+        }
+       }
+      },
+      "rows": {
+       "type": "array",
+       "maxItems": 20,
+       "items": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "string",
+         "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+        }
+       }
+      },
+      "bonds": {
+       "type": "array",
+       "maxItems": 4000,
+       "items": {
+        "type": "object",
+        "properties": {
+         "a": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         },
+         "b": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         },
+         "at": {
+          "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "string",
+            "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+           }
+          ]
+         },
+         "kind": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         }
+        }
+       }
+      },
+      "children": {
+       "type": "array",
+       "maxItems": 4000,
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         },
+         "a": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         },
+         "b": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "at": {
+          "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "string",
+            "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+           }
+          ]
+         },
+         "adopted": {
+          "type": "boolean"
+         }
+        }
+       }
+      },
+      "kin": {
+       "type": "array",
+       "maxItems": 4000,
+       "items": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         },
+         "a": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+         },
+         "b": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "at": {
+          "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "string",
+            "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "finds": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "pic": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "name": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 80
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 300
+       }
+      }
+     }
+    },
+    "places": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "bg": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 200
+       }
+      }
+     }
+    },
+    "spots": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "name": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 120
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 300
+       }
+      }
+     }
+    },
+    "walks": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "day": {
+        "type": "number"
+       },
+       "who": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "string",
+         "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+        }
+       },
+       "name": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 120
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 300
+       },
+       "stops": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "spot": {
+           "type": "string",
+           "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "stack": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "n": {
+        "type": "number"
+       },
+       "s": {
+        "type": "number"
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 200
+       }
+      }
+     }
+    },
+    "ideas": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "quote": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 300
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 600
+       },
+       "weigh": {
+        "type": "boolean"
+       },
+       "was": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 200
+       }
+      }
+     }
+    },
+    "order": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "who": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "when": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 120
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 300
+       }
+      }
+     }
+    },
+    "things": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "pic": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "name": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 80
+       },
+       "price": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 80
+       },
+       "cost": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "notes": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "text": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 300
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "secrets": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 300
+       },
+       "knows": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+          },
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "to": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "text": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 300
+          }
+         }
+        }
+       },
+       "hide": {
+        "type": "array",
+        "maxItems": 4000,
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+          },
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "to": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "text": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 300
+          }
+         }
+        }
+       },
+       "over": {
+        "type": "object",
+        "properties": {
+         "at": {
+          "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "string",
+            "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+           }
+          ]
+         },
+         "text": {
+          "type": [
+           "string",
+           "number"
+          ],
+          "maxLength": 300
+         }
+        }
+       }
+      }
+     }
+    },
+    "letters": {
+     "type": "array",
+     "maxItems": 4000,
+     "items": {
+      "type": "object",
+      "properties": {
+       "at": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "a": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "b": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "text": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 300
+       }
+      }
+     }
+    }
+   },
+   "required": [
+    "people",
+    "events"
+   ]
+  },
+  "looks": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "properties": {
+     "hair": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+       "type": "string",
+       "description": "Слово из набора или цвет"
+      }
+     },
+     "back": {
+      "type": "string",
+      "description": "Слово из набора или цвет"
+     },
+     "w": {
+      "type": "number"
+     },
+     "h": {
+      "type": "number"
+     },
+     "jaw": {
+      "type": "number"
+     },
+     "fat": {
+      "type": "number"
+     },
+     "neck": {
+      "type": "number"
+     },
+     "my": {
+      "type": "number"
+     },
+     "gap": {
+      "type": "number"
+     },
+     "browW": {
+      "type": "number"
+     },
+     "skin": {
+      "type": "string",
+      "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+     },
+     "browC": {
+      "type": "string",
+      "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+     },
+     "eyes": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+       "type": "string",
+       "description": "Слово из набора или цвет"
+      }
+     },
+     "brow": {
+      "type": "string",
+      "description": "Слово из набора или цвет"
+     },
+     "nose": {
+      "type": "string",
+      "description": "Слово из набора или цвет"
+     },
+     "mouth": {
+      "type": "string",
+      "description": "Слово из набора или цвет"
+     },
+     "beard": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+       "type": "string",
+       "description": "Слово из набора или цвет"
+      }
+     },
+     "cloth": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+       "type": "string",
+       "description": "Слово из набора или цвет"
+      }
+     },
+     "extra": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+       "type": "string",
+       "description": "Слово из набора или цвет"
+      }
+     }
+    }
+   }
+  }
+ },
+ "required": [
+  "format",
+  "version",
+  "map"
+ ]
+}

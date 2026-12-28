@@ -1,3 +1,4 @@
+import { sections } from "./chart/parts.js";
 import { portrait, shadow, svg } from "./portrait.js";
 import { backdrop, THINGS } from "./scenes.js";
 import { find, flying } from "./macondo.js";
@@ -170,7 +171,8 @@ function fillForm() {
 /* ---------- Что известно на этом месте ---------- */
 const last = (list, pos) => list.filter(x => x.at <= pos).at(-1);
 const known = pos => book.people.filter(p => p.names[0].at <= pos);
-const face = (p, pos) => own()?.face ? own().face(p, pos) : p.look <= pos && looks[p.id] ? portrait(looks[p.stages && last(p.stages, pos)?.text] || looks[p.id]) : shadow(p.female);
+const face = (p, pos) => own()?.face ? own().face(p, pos) : p.look <= pos && looks[p.id] ? portrait(looks[p.stages && last(p.stages, pos)?.text] || looks[p.id]) : shadow(p.female, stock.charts.has(book.id) ? esc([...shortOf(p, pos)][0].toUpperCase()) : undefined); // в картах из файлов без портрета бывает половина героев: по букве их хоть отличишь
+const unseen = (p, pos) => stock.charts.has(book.id) && !(p.look <= pos && looks[p.id]) ? `<p class="dim">${$t("Портрета пока нет: до этой страницы на карте не записано, как выглядит этот герой.")}</p>` : "";
 const nameOf = (p, pos) => last(p.names, pos).name;
 const shortOf = (p, pos) => last(p.names, pos).short;
 const pic = (p, pos) => svg(face(p, pos), esc(nameOf(p, pos)));
@@ -225,6 +227,7 @@ const views = {
     const spans = known(pos).map(p => ({ p, s: scenesOf(p, pos) })).map(x => ({ ...x, sum: x.s.reduce((n, [a, b]) => n + b - a, 0) })).filter(x => x.sum > 0).sort((a, b) => b.sum - a.sum).slice(0, 14);
     const pct = Math.floor(pos * 100);
     return `<section><h2>${$t("Прочитано {a}%", { a: pct })}</h2><div class="track" role="img" aria-label="${$t("Прочитано {a}% книги", { a: pct })}">${book.chapters.map((c, i) => `<i style="flex:${end(i) - c.at}"><b style="width:${Math.min(100, Math.max(0, (pos - c.at) / (end(i) - c.at) * 100))}%"></b></i>`).join("")}</div><p class="dim">${$t("Каждый кусочек полосы это глава. Чем он длиннее, тем длиннее глава.")}</p></section>
+      ${sections(book, pos, { fresh: x => since() >= 0 && x.at > since(), who: id => { const p = person(id); return p && p.names[0].at <= pos ? { id, name: shortOf(p, pos).replaceAll("\u00ad", ""), pic: pic(p, pos) } : null; } })}
       <section><h2>${$t("По главам")}</h2>${parts.length ? parts.map((c, i) => `${c.part !== parts[i - 1]?.part ? `<p class="dim" style="margin-top:12px">${esc(c.part)}</p>` : ""}<details class="chap"${i === parts.length - 1 || c.ev.some(e => isNew(e, pos)) ? " open" : ""}><summary>${esc(c.name)}</summary>${c.ev.length ? log(c.ev, pos) : `<p class="dim">${$t("Важных событий здесь пока не было.")}</p>`}</details>`).join("") : `<p class="dim">${$t("Книга только началась.")}</p>`}</section>
       ${places(pos)}
       ${spans.length ? `<section><h2>${$t("Кто когда появлялся")}</h2><p class="dim" style="margin-top:6px">${$t("Слева начало книги, справа твоя страница. Закрашено там, где герой участвует в сцене.")}</p><div class="heat">${spans.map(({ p, s }) => `<span>${esc(nameOf(p, pos))}</span><div>${s.map(([a, b]) => `<i style="left:${a / pos * 100}%;width:${(b - a) / pos * 100}%"></i>`).join("")}</div>`).join("")}</div></section>` : ""}`;
@@ -482,7 +485,7 @@ function openCard(id) {
   const list = tiesOf(id, pos).map(([o, t]) => [book.people.find(x => x.id === o), t]);
   $("card").innerHTML = `<div class="hero" style="--c:${tint(p)}">${pic(p, pos)}<div><h2>${esc(n.name)}</h2><p>${esc(n.role)}</p><button class="fav" data-fav="${id}" aria-pressed="${loved(id)}">${heart(loved(id))}<span>${loved(id) ? $t("В любимых") : $t("В любимые")}</span></button><a class="tolook" href="${hall.HASH}"${loved(id) ? "" : " hidden"}>${$t("Посмотреть на стене")}</a></div><button class="x" aria-label="${$t("Закрыть")}">×</button></div><div class="in">
     <details class="mine"${loved(id) ? "" : " hidden"}><summary>${$t("Мои заметки")}</summary>${hall.notes(`${book.id}/${id}`)}</details>
-    ${want ? `<h3>${$t("Чего хочет")}</h3><p>${esc(want)}</p>` : ""}${facts.length ? `<h3>${$t("Что уже известно")}</h3>${log(facts, pos)}` : `<p class="dim">${$t("Пока об этом герое почти ничего не сказано.")}</p>`}
+    ${unseen(p, pos)}${want ? `<h3>${$t("Чего хочет")}</h3><p>${esc(want)}</p>` : ""}${facts.length ? `<h3>${$t("Что уже известно")}</h3>${log(facts, pos)}` : `<p class="dim">${$t("Пока об этом герое почти ничего не сказано.")}</p>`}
     ${list.length ? `<h3>${$t("Связи")}</h3><button class="ghost" data-hub="${id}" style="margin:2px 0 10px">${$t("Показать на карте")}</button><div class="rel">${rel(list, pos, "who")}</div>` : ""}</div>`;
   if (!$("card").open) $("card").showModal();
   $("card").scrollTop = 0;
@@ -641,7 +644,7 @@ function care() { // под книгами: добавить и сохранит
 }
 const copyDue = n => { try { return Date.now() - Math.max(+localStorage.getItem("copied") || 0, Math.min(...lib.mine.list.map(b => b.added))) > 21 * 864e5; } catch { return false; } };
 async function bring(files) { files = [...files]; if (!files.length) return; if (files.length === 1 && /\.zip$/i.test(files[0].name)) { const { isCopy } = await import("./read/backup.js"), z = await isCopy(files[0]); if (z) return restore(z); }
-  if (files.length === 1 && /\.json$/i.test(files[0].name) && files[0].size < 12e6 && (await files[0].slice(0, 4000).text()).includes("polka-chart")) return ledger.take(files[0]); const had = new Set(lib.mine.list.map(b => b.id)); delete $("card").dataset.book; await lib.bring(files, { card: $("card"), redraw: () => redraw() }); fit(lib.mine.list.filter(b => !had.has(b.id)).slice(0, 12)); }
+  if (files.length === 1 && /\.json$/i.test(files[0].name) && files[0].size < 12e6 && /polka-chart|"(?:people|groups|style|ties|events)"\s*:/.test(await files[0].slice(0, 4000).text())) return ledger.take(files[0]); const had = new Set(lib.mine.list.map(b => b.id)); delete $("card").dataset.book; await lib.bring(files, { card: $("card"), redraw: () => redraw() }); fit(lib.mine.list.filter(b => !had.has(b.id)).slice(0, 12)); }
 async function fit(l) { // только что добавленным книгам ищем карту
   for (const b of l) { const c = await stock.match(b).catch(() => null); if (!c) { if (canMake(b) && $("card").open) $("card").querySelector(`.about[data-id="${b.id}"] .go`)?.insertAdjacentHTML("afterend", offer()); continue; } await tied(b); redraw(); const box = $("card").querySelector(`.about[data-id="${b.id}"]`); if ($("card").open && box) box.querySelector(".go").insertAdjacentHTML("beforebegin", `<p class="hasmap"><b>${t("К книге есть карта")}</b>${t("Нажимай на имена прямо в тексте: вспомнишь, кто это, без спойлеров.")}</p>`); }
 }
@@ -688,7 +691,7 @@ const theatre = { // то, что чтению нужно от карты
   story: (id, pos, ids) => peek_(id, pos, () => { const sc = sceneAt(pos), ev = book.events.filter(e => e.at <= pos).slice(-6), q = book.questions.filter(x => x.at <= pos && x.to > pos).slice(-3), l = ids.length ? ids : present(sc, pos).slice(0, 6).map(p => p.id); return `<div class="herocard" data-book="${esc(id)}"><div class="in"><h2>${t("Что было")}</h2>${sc.at <= pos ? `<p><b>${esc(sc.place)}.</b> ${esc(sc.text)}</p>` : ""}${ev.length ? `<ul class="log">${ev.map(e => `<li>${esc(e.text)}</li>`).join("")}</ul>` : `<p class="dim">${t("Книга только началась.")}</p>`}${l.length ? `<h3>${ids.length ? t("На этой странице") : t("Кто рядом")}</h3>${facesOf(l, pos)}` : ""}${q.length ? `<h3>${t("Пока непонятно")}</h3><ul class="ask">${q.map(x => `<li>${esc(x.text)}</li>`).join("")}</ul>` : ""}</div></div>`; }),
 };
 cast.meet(theatre); stock.setup({ shelf: () => catalog, load: fetchBook });
-ledger.setup({ card: $("card"), store, catalog: () => catalog, native: () => base, books: () => lib.mine.list, standing, redraw, lift, tied, art: c => backdrop(c.cover, "bg", c.fit || "YMax"), can: b => canMake(b), begun: b => studio.begun(b), more: (b, now) => canMake(b) ? `<button data-mind>${now?.by === "ai" ? t("Дополнить карту") : t("Создать свою карту")}</button>` : "", act: (e, b) => { const w = e.target.closest("[data-way]")?.dataset.way; if (w) studio.start(b, w); else if (e.target.closest("[data-mind]")) studio.start(b); }, changed: () => { redraw(); if (reading) cast.begin(); },
+ledger.setup({ card: $("card"), store, catalog: () => catalog, native: () => base, books: () => lib.mine.list, standing, redraw, lift, tied, art: c => backdrop(c.cover, "bg", c.fit || "YMax"), can: b => canMake(b), begun: b => studio.begun(b), isAnswer: s => studio.isAnswer(s), waits: () => lib.find(studio.waiting()), answer: (b, s) => studio.accept(b, s), more: (b, now) => canMake(b) ? `<button data-mind>${now?.by === "ai" ? t("Дополнить карту") : t("Создать свою карту")}</button>` : "", act: (e, b) => { const w = e.target.closest("[data-way]")?.dataset.way; if (w) studio.start(b, w); else if (e.target.closest("[data-mind]")) studio.start(b); }, changed: () => { redraw(); if (reading) cast.begin(); },
   stats: async id => { const B = await chartOf(id); return peek_(id, standing(id), () => { const pos = place(), s = store.get(id), top = [...new Set([...(s.fav || []), ...known(pos).map(p => [p.id, pairs(pos).filter(t => t.a === p.id || t.b === p.id).length]).sort((a, b) => b[1] - a[1]).map(x => x[0])])].map(person).filter(p => p && p.names[0].at <= pos).slice(0, 6), g = Object.values(s.guess || {}).filter(x => x.ok != null); return { people: known(pos).length, ties: pairs(pos).length, events: B[0].events.filter(e => e.at <= pos).length, guessed: g.length ? g.filter(x => x.ok).length : null, faces: top.map(p => ({ name: shortOf(p, pos).replaceAll("\u00ad", ""), tint: tint(p), svg: pic(p, pos) })) }; }); } });
 studio.setup({ card: $("card"), pick: b => ledger.pick(b, true), report: (r, b) => ledger.report(r, b), renew: (r, b) => ledger.renew(r, b), has: id => stock.charts.has(id), say: (text, open) => undo(text, open, t("Открыть")) });
 const recap = async b => { const l = stock.linkOf(b.id); if (!l) return ""; const [m] = await chartOf(l.chart), pos = standing(l.chart); return m.events.filter(e => e.at <= pos).slice(-40).map(e => "- " + e.text).join("\n"); }; // события карты, до которых читатель уже дошёл
@@ -709,7 +712,7 @@ async function inbox() { // файлы, которые прислали кноп
 if (here) window.launchQueue?.setConsumer(async q => { const f = await Promise.all(q.files.map(h => h.getFile())); if (f.length) bring(f); });
 function undo(text, f, word = t("Вернуть")) { let u = $("shelfundo"); if (!u) { u = document.createElement("div"); u.id = "shelfundo"; u.setAttribute("role", "status"); document.body.append(u); } u.innerHTML = `<span>${esc(text)}</span><button>${word}</button>`; u.hidden = false; clearTimeout(undo.t); undo.t = setTimeout(() => u.hidden = true, 9000); u.querySelector("button").onclick = () => { u.hidden = true; f(); }; }
 let replied = false; function reply() { // ушёл в чат с файлом, а полка тем временем закрылась: напомнить, куда нести ответ. Один раз за открытие
-  if (replied || !here) return; replied = true; const b = lib.find(studio.waiting()); if (b) undo(t("Чат ответил про «{name}»?", { name: b.title }), () => studio.answer(b), t("Вставить ответ"));
+  if (replied || !here) return; replied = true; const b = lib.find(studio.waiting()); if (b) undo(t("Чат ответил про «{name}»?", { name: b.title }), () => studio.answer(b), t("Отдать ответ"));
 }
 let screen_ = null; // что сейчас открыто: чтение или проигрыватель
 async function route() {

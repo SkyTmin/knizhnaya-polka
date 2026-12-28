@@ -133,6 +133,6 @@ export function portrait(o) {
     + (o.beard && o.beard[0] !== "stubble" ? beards[o.beard[0]](w, h, o.beard[1]) + (o.beard[0] === "full" ? mouths[o.mouth || "flat"](my + 2) : "") : "")
     + hairFront[o.hair?.[0] || "none"](w, h, hc) + put(["blanket", "bandage", "tattoo", "medallion", "epaulets", "cross", "accordion", "leash", "hoops", "tuft", "ringlets", "cap", "bonnet", "hat", "boater", "helmet", "crown", "roses", "halo", "butterflies", "glasses", "lorgnette", "bow", "medal", "star", "sweat", "beads"]) + "</g>";
 }
-// Пока внешность не описана, показываем тень со знаком вопроса
-export const shadow = female => `<g fill="currentColor" opacity=".42">${female ? '<circle cx="100" cy="44" r="17"/>' : ""}<ellipse cx="100" cy="98" rx="38" ry="48"/><path d="M84 132V168C52 176 20 194 20 244H180C180 194 148 176 116 168V132Z"/></g><text x="100" y="118" text-anchor="middle" font-size="56" font-weight="700" fill="#fff">?</text>`;
+// Пока внешность не описана, показываем тень со знаком вопроса или с первой буквой имени
+export const shadow = (female, sign = "?") => `<g fill="currentColor" opacity=".42">${female ? '<circle cx="100" cy="44" r="17"/>' : ""}<ellipse cx="100" cy="98" rx="38" ry="48"/><path d="M84 132V168C52 176 20 194 20 244H180C180 194 148 176 116 168V132Z"/></g><text x="100" y="118" text-anchor="middle" style="font:700 56px 'Golos Text',sans-serif;fill:#fff;stroke:none">${sign}</text>`;
 export const svg = (inner, label) => `<svg viewBox="0 0 200 240" role="img" aria-label="${label}">${inner}</svg>`;

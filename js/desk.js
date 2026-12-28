@@ -158,7 +158,7 @@ export function grove(ids, ties, o) { // o: name(id), face(id), fresh(id). word(
   add("liza", "vasya", side); add("vasya", "arkady", side); add("arkady", "mavra", side);
   if (tie("arkady", "liza")?.type === "love") add("arkady", "liza", (a, b) => `M${a.x - 24} ${a.y - 39}C${a.x - 62} ${a.y - 92} ${b.x + 62} ${b.y - 92} ${b.x + 24} ${b.y - 39}`, "crush");
   add("yulian", "arkady", (a, b) => `M${a.x} ${low("yulian")}V${b.y - 46}`); add("yulian", "vasya", (a, b) => `M${a.x - 46} ${a.y}H76Q63 ${a.y} 63 ${a.y + 13}V${b.y - 78}Q63 ${b.y - 52} 34 ${b.y - 31}`);
-  by.has("vasya") && tie("leru", "vasya") ? add("leru", "vasya", (a, b) => `M${a.x} ${low("leru")}V${b.y - 46}`) : add("leru", "arkady", (a, b) => elbow(a.x, low("leru"), b.x, b.y - 46, b.y - 72));
+  by.has("vasya") && tie("leru", "vasya") ? add("leru", "vasya", (a, b) => `M${a.x} ${low("leru")}V${b.y - 46}`) : add("leru", "arkady", (a, b) => elbow(a.x, low("leru"), b.x - 14, b.y - 44, b.y - 72));
   add("mashka", "mavra", (a, b) => `M${a.x} ${low("mashka")}V${b.y - 46}`);
   add("liza", "ex", (a, b) => elbow(a.x, low("liza"), b.x, b.y - 46, b.y - 76)); add("vasya", "clerk", (a, b) => elbow(a.x - 12, low("vasya"), b.x, b.y - 46, b.y - 76));
   for (const id of ["horoh", "esper", "ploh"]) add("arkady", id, (a, b) => elbow(a.x, low("arkady"), b.x, b.y - 46, b.y - 66));

@@ -1,0 +1,22 @@
+// Свои разделы книги: то, что есть именно в ней. Улики, путь, долги, заклинания, кто за кого. Что показывать, решает карта, как показывать, описано здесь.
+// Новый вид раздела: дописать сюда функцию, строку в site/format/karta.md и случай в tools/check_sections.js. Незнакомый вид показываем списком, поэтому карты из будущего открываются и в старом приложении.
+import { t as $t } from "../say.js";
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]), num = n => String(Math.round(n * 100) / 100).replace(".", ",");
+function latest(items) { // запись с тем же id позже меняет прежнюю: показываем последнюю, прежние под ней
+  const by = new Map(), out = []; for (const x of items) { const was = x.id && by.get(x.id); if (was) { was.old.push(was.now); was.now = x; } else { const e = { now: x, old: [] }; if (x.id) by.set(x.id, e); out.push(e); } } return out;
+}
+const got = (e, k) => e.now[k] ?? e.old.findLast(x => x[k] != null)?.[k], nameOf = e => got(e, "name") || ""; // в новой записи пишут только то, что изменилось: остальное берём из прежней
+const body = (e, o) => { const x = e.now, who = (got(e, "who") || []).map(o.who).filter(Boolean), old = e.old.map(q => [q.state, q.text].filter(Boolean).join(". ")).filter(Boolean); return `${x.when ? `<small>${esc(x.when)}</small>` : ""}<b>${o.fresh(x) ? `<span class="tag">${$t("Новое.")}</span> ` : ""}${esc(nameOf(e))}${x.state ? ` <em>${esc(x.state)}</em>` : ""}</b>${x.text ? `<p>${esc(x.text)}</p>` : ""}${old.length ? `<p class="dim">${$t("Раньше")}: ${old.map(esc).join(" → ")}</p>` : ""}${who.length ? `<div class="with">${who.map(w => `<button data-who="${esc(w.id)}">${w.pic}<span>${esc(w.name)}</span></button>`).join("")}</div>` : ""}`; };
+const VIEWS = {
+  list: (s, l, o) => `<div class="own-list">${latest(l).toReversed().map(e => `<article>${body(e, o)}</article>`).join("")}</div>`,
+  line: (s, l, o) => `<ol class="own-line">${latest(l).map(e => `<li>${body(e, o)}</li>`).join("")}</ol>`,
+  path: (s, l, o) => `<ol class="own-line own-path">${l.map(x => `<li>${body({ now: x, old: [] }, o)}</li>`).join("")}</ol>`,
+  sides: (s, l, o) => { const m = new Map(); for (const e of latest(l)) { const k = got(e, "side") || $t("Остальные"); m.has(k) || m.set(k, []); m.get(k).push(e); } return `<div class="own-sides">${[...m].map(([k, v]) => `<div><h3>${esc(k)}</h3>${v.map(e => `<article>${body(e, o)}</article>`).join("")}</div>`).join("")}</div>`; },
+  table: (s, l) => { const n = Math.max(1, s.cols?.length || 0, ...l.map(x => (x.cells?.length || 0) + 1)), row = (x, tag) => `<tr>${Array.from({ length: n }, (_, i) => `<${tag}>${esc(x[i])}</${tag}>`).join("")}</tr>`; return `<div class="own-table"><table>${s.cols?.length ? `<thead>${row(s.cols, "th")}</thead>` : ""}<tbody>${latest(l).map(e => row([nameOf(e), ...got(e, "cells") || []], "td")).join("")}</tbody></table></div>`; },
+  count: (s, l, o) => { const v = l.filter(x => typeof x.n === "number"); if (!v.length) return VIEWS.list(s, l, o); const lo = Math.min(0, ...v.map(x => x.n)), hi = Math.max(lo + 1, ...v.map(x => x.n)), X = i => 8 + i * 304 / Math.max(1, v.length - 1), Y = n => 82 - (n - lo) / (hi - lo) * 70, now = v.at(-1);
+    return `<p class="own-now"><b>${num(now.n)}</b> ${esc(s.unit || "")}</p>${v.length > 1 ? `<svg class="own-count" viewBox="0 0 320 90" role="img" aria-label="${$t("Как менялось")}: ${v.map(x => num(x.n)).join(", ")}"><path d="M${v.map((x, i) => i ? `H${X(i).toFixed(1)}V${Y(x.n).toFixed(1)}` : `${X(0)} ${Y(x.n).toFixed(1)}`).join("")}"/>${v.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.n).toFixed(1)}" r="4"/>`).join("")}</svg>` : ""}<ol class="own-line">${l.toReversed().slice(0, 12).map(x => `<li>${body({ now: { ...x, state: x.n == null ? x.state : `${num(x.n)} ${s.unit || ""}`.trim() }, old: [] }, o)}</li>`).join("")}</ol>`; },
+};
+export const VIEW_NAMES = Object.keys(VIEWS);
+export function sections(book, pos, o) { // o: who(id) → { id, name, pic } или null, fresh(запись)
+  return (book.sections || []).filter(s => s.from <= pos).map(s => { const l = s.items.filter(x => x.at <= pos); return l.length ? `<section class="own" data-part="${esc(s.id)}"><h2>${esc(s.name)}</h2>${s.note ? `<p class="dim">${esc(s.note)}</p>` : ""}${(Object.hasOwn(VIEWS, s.view || "") ? VIEWS[s.view] : VIEWS.list)(s, l, o)}</section>` : ""; }).join("");
+}

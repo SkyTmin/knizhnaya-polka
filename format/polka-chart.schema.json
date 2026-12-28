@@ -60,6 +60,17 @@
   "upto": {
    "type": "number"
   },
+  "wish": {
+   "type": "array",
+   "maxItems": 20,
+   "items": {
+    "type": [
+     "string",
+     "number"
+    ],
+    "maxLength": 200
+   }
+  },
   "made": {
    "type": "object",
    "properties": {
@@ -934,6 +945,149 @@
          "number"
         ],
         "maxLength": 500
+       }
+      }
+     }
+    },
+    "sections": {
+     "type": "array",
+     "maxItems": 10,
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "from": {
+        "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "string",
+          "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+         }
+        ]
+       },
+       "name": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 40
+       },
+       "note": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 200
+       },
+       "view": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+       },
+       "unit": {
+        "type": [
+         "string",
+         "number"
+        ],
+        "maxLength": 20
+       },
+       "cols": {
+        "type": "array",
+        "maxItems": 5,
+        "items": {
+         "type": [
+          "string",
+          "number"
+         ],
+         "maxLength": 30
+        }
+       },
+       "items": {
+        "type": "array",
+        "maxItems": 300,
+        "items": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "description": "Доля книги от 0 до 1. В черновике строка: номер абзаца или «номер|фраза». Число 9 или never: никогда",
+           "anyOf": [
+            {
+             "type": "number"
+            },
+            {
+             "type": "string",
+             "pattern": "^(never|\\s*#?\\d+\\s*(\\|[\\s\\S]*)?)$"
+            }
+           ]
+          },
+          "id": {
+           "type": "string",
+           "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+          },
+          "name": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 80
+          },
+          "text": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 300
+          },
+          "state": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 40
+          },
+          "when": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 60
+          },
+          "side": {
+           "type": [
+            "string",
+            "number"
+           ],
+           "maxLength": 40
+          },
+          "n": {
+           "type": "number"
+          },
+          "cells": {
+           "type": "array",
+           "maxItems": 5,
+           "items": {
+            "type": [
+             "string",
+             "number"
+            ],
+            "maxLength": 80
+           }
+          },
+          "who": {
+           "type": "array",
+           "maxItems": 8,
+           "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][\\w-]{0,39}$"
+           }
+          }
+         }
+        }
        }
       }
      }

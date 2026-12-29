@@ -28,7 +28,6 @@ export async function flush() { clearTimeout(timer); bank(); if (sec < 1) return
 export async function days_(book, s) { const id = key(), r = await vault.change("days", id, d => { d ||= { id, s: 0, b: {} }; d.s += s; const x = d.b[book] ||= { s: 0, c: 0 }; x.s += s; d.saved = Date.now(); return d; }).catch(() => null); if (r) days?.set(id, r); } export { days_ as days }; // прослушанное тоже идёт в цель дня
 /* ---------- Скорость ---------- */
 export const span = m => m < 60 ? t("{n} мин", { n: m }) : `${t("{n} ч", { n: Math.floor(m / 60) })}${m % 60 ? " " + t("{n} мин", { n: m % 60 }) : ""}`;
-export const about = m => span(m < 60 ? m : m < 600 ? Math.round(m / 5) * 5 : Math.round(m / 60) * 60); // это прогноз: лишняя точность тут обманывает
 export const remains = b => b.done || b.kind === "audio" ? 0 : b.kind === "text" ? tempo.left(b, false, b.chars - (b.far || 0)) : b.view === "text" && b.text ? tempo.left(b, true, b.text.chars - (b.tat || 0)) : tempo.left(b, false, b.chars - (b.far || 0)); // минут до конца книги, 0 если ещё не знаем
 export function finishDate(b) { // по последним двум неделям
   if (!days || b.done || b.kind !== "text") return null; let c = 0, first = 0; for (let i = 0; i < 14; i++) { const d = new Date(); d.setDate(d.getDate() - i); const x = days.get(key(d))?.b?.[b.id]; if (x?.c) { c += x.c; first = i + 1; } } if (c < 4000) return null; const per = c / Math.max(2, first), left = b.chars - (b.far || 0), n = Math.ceil(left / per); if (n > 400) return null; const d = new Date(); d.setDate(d.getDate() + n); return d;

@@ -6,7 +6,7 @@ import { find, update, original } from "./library.js";
 import { sayError } from "./sorry.js";
 import { t, tn } from "../say.js";
 import * as motion from "../motion.js";
-import { about } from "./goals.js";
+import { span } from "./goals.js";
 import * as grab from "./grab.js";
 import * as tempo from "./tempo.js";
 
@@ -59,7 +59,7 @@ function move(p) {
   const s = $("#sure"); s.hidden = !(b.away && at > (b.far || 0)); if (!s.hidden) { s.querySelector("span").textContent = t("Ты заглянул вперёд"); s.querySelector("button").textContent = t("Я дочитал досюда"); } returns(); for (const f of plug.move) f(pos); remain(); if (p.end >= scale() - 1 && !b.away && !b.done && !p.first) finish();
 }
 function remain() { // сколько ещё читать: по скорости в этой книге, пока её не знаем, только страницы
-  if (!b || pos.at == null) return; const l = eng.d.toc || [], n = l.find(x => x.at > pos.at), from = pos.start ?? pos.at, end = scale(), last = pos.end >= end - 1, whole = b.done && last ? 0 : tempo.left(b, textMode, end - from), part = n && tempo.left(b, textMode, n.at - from), B = whole && about(whole), A = part && about(part), closing = n && (pos.left === 0 || pos.end >= n.at), text = b.kind === "text" || textMode;
+  if (!b || pos.at == null) return; const l = eng.d.toc || [], n = l.find(x => x.at > pos.at), from = pos.start ?? pos.at, end = scale(), last = pos.end >= end - 1, whole = b.done && last ? 0 : tempo.left(b, textMode, end - from), part = n && tempo.left(b, textMode, n.at - from), B = whole && span(whole), A = part && span(part), closing = n && (pos.left === 0 || pos.end >= n.at), text = b.kind === "text" || textMode;
   const say = last ? [t("Конец книги")] : !whole ? [pos.left > 0 && pos.page ? t("До конца главы {n} стр.", { n: pos.left }) : closing ? t("Конец главы") : ""] : closing ? [t("Конец главы, до конца книги {b}", { b: B }), t("Конец главы, книга {b}", { b: B }), t("Книга {b}", { b: B })] : A ? [t("До конца: глава {a}, книга {b}", { a: A, b: B }), t("Глава {a}, книга {b}", { a: A, b: B }), t("Книга {b}", { b: B })] : [t("До конца книги {b}", { b: B }), t("Книга {b}", { b: B })];
   const e = $("#leftin"), f = $(".run.foot"); for (const s of say) { e.textContent = s; if (f.scrollWidth <= f.clientWidth) break; } // самое полное, что влезает
   const r = tempo.rate(b, textMode), own = tempo.own(b, textMode), sec = r && pos.end > from ? (text ? eng.usual?.() || pos.end - from : pos.end - from) / r : 0, m = $("#tempo"), bits = [pos.left > 0 && pos.page && t("В главе ещё {n} стр.", { n: pos.left }), sec && (sec < 90 ? t("Страница примерно {n} сек", { n: Math.max(5, Math.round(sec / 5) * 5) }) : t("Страница примерно {n} мин", { n: Math.round(sec / 60) })), !r ? t("Время посчитаю через несколько страниц") : own < 6 && t("Пока считаю по другим книгам")].filter(Boolean);

@@ -80,6 +80,7 @@
 .bars .rbar{opacity:1;transform:none;pointer-events:auto}
 #read .ic{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:inherit;text-decoration:none;font-weight:500;font-size:15px}#read .ic svg{width:24px;height:24px;flex:none}.aa{font:400 21px/1 "Yeseva One",Georgia,serif}
 .rkeys{display:grid;grid-template-columns:repeat(5,1fr);max-width:640px;margin:2px auto 0}#read .rkeys .ic{flex-direction:column;gap:3px;padding:5px 0;font-size:12px;line-height:1.1;min-height:50px}.rkeys .aa{height:24px;line-height:24px}.rextra{display:flex}
+#tempo{max-width:640px;margin:0 auto 2px;text-align:center;font-size:13px;line-height:1.35;color:var(--soft);font-variant-numeric:tabular-nums}#leftin{min-width:0}
 .long{display:block;max-width:640px;margin:0 auto;text-align:center}.long output{display:block;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:21px}
 #read input[type=range],#pane input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;margin:0;background:none;cursor:pointer}
 #read input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--v,0%),color-mix(in srgb,var(--text) 22%,transparent) var(--v,0%))}#pane input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:color-mix(in srgb,var(--text) 25%,transparent)}

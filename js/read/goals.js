@@ -1,21 +1,35 @@
 // Время чтения, цели, дни подряд, «дочитаешь примерно к…», напоминание в календарь и перерыв для глаз. Всё остаётся в телефоне.
 import * as vault from "./vault.js";
 import * as reader from "./reader.js";
+import * as tempo from "./tempo.js";
 import { t } from "../say.js";
 export const key = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const get = () => { try { return { min: 20, books: 12, on: true, rest: 0, ...JSON.parse(localStorage.getItem("goals") || "{}") }; } catch { return { min: 20, books: 12, on: true, rest: 0 }; } }, put = g => { try { localStorage.setItem("goals", JSON.stringify(g)); } catch { /* до закрытия */ } }; export { get as goals };
-let seen = 0, last = 0, sec = 0, chars = 0, timer = 0, long = 0, days = null;
+let sec = 0, chars = 0, timer = 0, long = 0, days = null;
 export async function load() { days = new Map((await vault.all("days").catch(() => [])).filter(d => /^\d{4}-\d\d-\d\d$/.test(d.id)).map(d => [d.id, { ...d, s: +d.s || 0, p: +d.p || 0 }])); return days; }
-export function start() { seen = Date.now(); last = reader.now().pos.start ?? 0; sec = chars = 0; long = 0; }
-export function moved(p) { // страница перевернулась: прошлую читали с прошлого раза, но паузу больше трёх минут не считаем
-  const n = Date.now(), dt = (n - seen) / 1000, step = (p.start ?? p.at) - last; seen = n; last = p.start ?? p.at; if (document.hidden || dt <= 0) return; const s = Math.min(dt, 180); sec += s; long += s; const b = reader.now().b; if (step > 0 && step < 8000 && dt > 3 && dt < 180 && (b.kind === "text" || reader.now().textMode)) { chars += step; pace(step / dt * 60); } clearTimeout(timer); timer = setTimeout(flush, sec > 60 ? 0 : 4000); const g = get(); if (g.rest && long > g.rest * 60) { long = 0; reader.say(t("Ты читаешь уже {n} минут. Посмотри вдаль, дай глазам отдохнуть.", { n: g.rest }), t("Хорошо"), () => {}); }
+/* ---------- Часы страницы ---------- */
+// cur: что сейчас перед глазами. all: сколько страница открыта, eye: сколько из этого человек правда читал. was: что уже прочитано, второй раз не меряем.
+let cur = null, spent = new Map(), was = [], clock = 0, beatId = 0, voice = () => false, still = () => false;
+const flowing = () => { const { b, L, textMode } = reader.now(); return L?.flow === "scroll" && (b.kind === "text" || textMode); }, face = (p, first) => ({ a: p.start ?? p.at, e: p.end ?? p.at, to: p.start ?? p.at, eye: 0, all: 0, put: 0, bad: false, first, run: flowing() });
+export function start(o = {}) { voice = o.voice || voice; still = o.still || still; const { b, pos, textMode } = reader.now(); if (!b) return; sec = chars = long = 0; spent = new Map(); was = b.done || textMode || !b.far ? [] : [[0, b.far]]; cur = face(pos, b.far > 0 && pos.at > 0); /* открыл на середине страницы: её целиком не мерить */ clock = Date.now(); clearInterval(beatId); beatId = setInterval(beat, 1000); }
+export function stop() { beat(); clearInterval(beatId); beatId = 0; flush(); cur = null; }
+function beat() { const n = Date.now(), dt = Math.max(0, Math.min(2.5, (n - clock) / 1000)); clock = n; if (!cur || document.hidden) return; cur.all += dt; if (voice()) cur.bad = true; else if (!still()) cur.eye += dt; } // телефон уснул: часы стоят
+function bank() { if (!cur) return; const { b, textMode } = reader.now(); if (!b) return; const s = Math.max(0, Math.min(cur.all, tempo.limit(b, textMode, Math.max(1, cur.e - cur.a))) - cur.put); cur.put += s; sec += s; long += s; }
+const again = (a, e) => was.reduce((n, [x, y]) => n + Math.max(0, Math.min(e, y) - Math.max(a, x)), 0) > (e - a) * .1, passed = (a, e) => { const l = was.at(-1); if (l && Math.abs(l[1] - a) < 2) l[1] = e; else was.push([a, e]); };
+function read(a, e, eye, all, bad) { const { b, textMode } = reader.now(); if (again(a, e)) return; passed(a, e); if ((b.kind === "text" || textMode) && e - a < 8000 && all > 3) chars += e - a; if (!bad) tempo.add(b, textMode, e - a, eye); }
+export function moved(p) {
+  beat(); const a = p.start ?? p.at, e = p.end ?? a; if (!cur || cur.run !== flowing()) { bank(); cur = face(p, true); return; }
+  if (cur.run) { // лента: меряем кусками по 600 знаков; прыжок дальше экрана начинает кусок заново
+    const screen = Math.max(200, e - a) * 1.2; if (Math.abs(a - cur.to) > screen || a < cur.a - screen) { bank(); cur = face(p); } else { cur.to = a; cur.e = e; if (a - cur.a >= 600) { bank(); if (!cur.first) read(cur.a, a, cur.eye, cur.all, cur.bad); cur = face(p); } }
+  } else { if (a === cur.a) { cur.e = e; return; } bank(); const o = spent.get(cur.a), eye = cur.eye + (o?.eye || 0), bad = cur.bad || cur.first || !!o?.bad; if (a === cur.e) { spent.delete(cur.a); read(cur.a, cur.e, eye, cur.all, bad); } else spent.set(cur.a, { eye, bad }); cur = face(p); } /* ушёл назад и вернулся: время страницы складываем */
+  clearTimeout(timer); timer = setTimeout(flush, sec > 60 ? 0 : 4000); const g = get(); if (g.rest && long > g.rest * 60) { long = 0; reader.say(t("Ты читаешь уже {n} минут. Посмотри вдаль, дай глазам отдохнуть.", { n: g.rest }), t("Хорошо"), () => {}); }
 }
-export async function flush() { clearTimeout(timer); if (sec < 1) return; const s = Math.round(sec), c = chars, id = key(), book = reader.now().b?.id; sec = 0; chars = 0; const r = await vault.change("days", id, d => { d ||= { id, s: 0, b: {} }; d.s += s; if (book) { const x = d.b[book] ||= { s: 0, c: 0 }; x.s += s; x.c += c; } d.saved = Date.now(); return d; }).catch(() => null); if (r) days?.set(id, r); }
+export async function flush() { clearTimeout(timer); bank(); if (sec < 1) return; const s = Math.round(sec), c = chars, id = key(), book = reader.now().b?.id; sec = 0; chars = 0; const r = await vault.change("days", id, d => { d ||= { id, s: 0, b: {} }; d.s += s; if (book) { const x = d.b[book] ||= { s: 0, c: 0 }; x.s += s; x.c += c; } d.saved = Date.now(); return d; }).catch(() => null); if (r) days?.set(id, r); }
 export async function days_(book, s) { const id = key(), r = await vault.change("days", id, d => { d ||= { id, s: 0, b: {} }; d.s += s; const x = d.b[book] ||= { s: 0, c: 0 }; x.s += s; d.saved = Date.now(); return d; }).catch(() => null); if (r) days?.set(id, r); } export { days_ as days }; // прослушанное тоже идёт в цель дня
 /* ---------- Скорость ---------- */
-const PACE = 900; let speed = null; function pace(v) { if (v < 150 || v > 4000) return; speed = speedNow() * .92 + v * .08; try { localStorage.setItem("pace", Math.round(speed)); } catch { /* посчитаем заново */ } } // знаков в минуту; первое время считаем по средней
-export const speedNow = () => speed ||= +localStorage.getItem("pace") || PACE; export const minutes = n => Math.max(1, Math.round(n / speedNow()));
 export const span = m => m < 60 ? t("{n} мин", { n: m }) : `${t("{n} ч", { n: Math.floor(m / 60) })}${m % 60 ? " " + t("{n} мин", { n: m % 60 }) : ""}`;
+export const about = m => span(m < 60 ? m : m < 600 ? Math.round(m / 5) * 5 : Math.round(m / 60) * 60); // это прогноз: лишняя точность тут обманывает
+export const remains = b => b.done || b.kind === "audio" ? 0 : b.kind === "text" ? tempo.left(b, false, b.chars - (b.far || 0)) : b.view === "text" && b.text ? tempo.left(b, true, b.text.chars - (b.tat || 0)) : tempo.left(b, false, b.chars - (b.far || 0)); // минут до конца книги, 0 если ещё не знаем
 export function finishDate(b) { // по последним двум неделям
   if (!days || b.done || b.kind !== "text") return null; let c = 0, first = 0; for (let i = 0; i < 14; i++) { const d = new Date(); d.setDate(d.getDate() - i); const x = days.get(key(d))?.b?.[b.id]; if (x?.c) { c += x.c; first = i + 1; } } if (c < 4000) return null; const per = c / Math.max(2, first), left = b.chars - (b.far || 0), n = Math.ceil(left / per); if (n > 400) return null; const d = new Date(); d.setDate(d.getDate() + n); return d;
 }

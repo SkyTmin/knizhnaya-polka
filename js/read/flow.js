@@ -43,6 +43,7 @@ export class Flow {
     this.stage.classList.toggle("scroll", scroll); this.counts = null;
   }
   total() { return this.counts?.reduce((a, b) => a + b, 0) || 0; }
+  usual() { return this.counts ? this.d.chars / this.total() : 0; } // знаков на обычной странице
   before(n) { let k = 0; for (let i = 0; i < n; i++) k += this.counts[i]; return k; }
   async measure() { // сколько всего страниц: считаем потихоньку, пока человек читает
     const job = ++this.job, { parts } = this.d, out = []; if (this.box.scroll) return; await new Promise(r => setTimeout(r, 400));

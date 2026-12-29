@@ -22,7 +22,7 @@ import * as shelves from "./read/shelves.js";
 import * as goals from "./read/goals.js";
 import * as stats from "./read/stats.js";
 import * as lock from "./read/lock.js";
-import { t, tn, form, dress, bits, folds, glue, tongue, LANGS, READY } from "./say.js";
+import { fetched, t, tn, form, dress, bits, folds, glue, tongue, LANGS, READY } from "./say.js";
 import * as stock from "./chart/stock.js";
 import { skinOf } from "./chart/skin.js";
 import * as cast from "./read/cast.js";
@@ -460,7 +460,7 @@ const rel = (list, pos, kind) => list.map(([p, t]) => `<button data-${kind}="${p
 
 const loved = id => hall.has(`${book.id}/${id}`);
 // Комната «Любимые герои» смотрит в несколько книг сразу: as на миг открывает нужную и считает всё на её странице
-const library = new Map(), fetchBook = id => { if (stock.charts.has(id)) return Promise.resolve(stock.open(id)); if (!library.has(id)) library.set(id, Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`), tongue === "ru" ? null : load(`books/${id}/lang/${tongue}.json`).catch(() => null)]).then(([m, l, w]) => [dress(m, w), l]).catch(e => { library.delete(id); throw e; })); return library.get(id); };
+const library = new Map(), fetchBook = id => { if (stock.charts.has(id)) return Promise.resolve(stock.open(id)); if (!library.has(id)) library.set(id, Promise.all([load(`books/${id}/book.json`), load(`books/${id}/looks.json`), tongue === "ru" ? null : fetched(`books/${id}/lang/${tongue}.json`).catch(e => { if (!e.none) setTimeout(() => library.delete(id)); return null; })]).then(([m, l, w]) => [dress(m, w), l]).catch(e => { library.delete(id); throw e; })); return library.get(id); };
 const as = (b, look) => { const was = [book, looks]; [book, looks] = b; try { return look(place()); } finally { [book, looks] = was; } };
 // Всё, что известно о герое на этой странице: для карточки в комнате любимых
 function dossier(p, pos) {

@@ -1,6 +1,7 @@
 /* «Униженные и оскорблённые»: журнал 1861 года. Серая газетная бумага, тушь, жёлтый свет окон, сургуч. Краски меняются вместе с местом (data-mood). */
 @font-face{font-family:"Gazette";font-weight:500 900;font-display:swap;src:url(../fonts/display-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:"Gazette";font-weight:500 900;font-display:swap;src:url(../fonts/display-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:"Gazette";font-weight:500 900;font-display:swap;src:url(../fonts/display-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+@font-face{font-family:"Gazette";font-weight:500 900;font-display:swap;src:url(../fonts/display-ext.woff2) format("woff2");unicode-range:U+011E-011F,U+0130,U+015E-015F}
 
 /* обложка на полке: шапка журнала, под ней дом в дождь */
 .vol.etch{background:#7c8b8f}
@@ -72,7 +73,7 @@
 @media(prefers-reduced-motion:no-preference){.wnd.now>svg{animation:litwin 3.6s ease-in-out infinite}}@keyframes litwin{50%{filter:brightness(1.12)}}
 .sheet{margin:6px 0 10px;padding:14px 14px 12px;background:var(--paper);color:var(--type);border:2px solid #1b2530;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px #1b2530;font-size:16.5px;line-height:1.42}.sheet .dim{color:#505c64;margin-top:3px}.sheet .tag,.riddle .tag,.letter .tag{color:#a03826}
 .sheet ol{list-style:none;margin:10px 0 0;padding:0}.sheet li{padding:6px 0;border-top:1px solid #1b253040}.sheet small{display:block;font-size:14px;color:#505c64}
-.folk{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:10px 4px;margin-top:10px}.folk button{max-width:110px;width:100%;padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;font-weight:600;font-size:13.5px;line-height:1.12;overflow-wrap:break-word}.folk svg{width:66px;height:72px;display:block}.folk small{display:block;font-weight:400;font-size:12.5px;color:#505c64;margin-top:2px;line-height:1.15}
+.folk{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:10px 4px;margin-top:10px}.folk button{max-width:110px;width:100%;padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;font-weight:600;font-size:13.5px;line-height:1.12;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}.folk svg{width:66px;height:72px;display:block}.folk small{display:block;max-width:100%;font-weight:400;font-size:12.5px;color:#505c64;margin-top:2px;line-height:1.15}
 
 /* город */
 .city{margin-top:14px;height:min(56vh,430px);overflow:auto;border:3px solid #1b2530;background:var(--sheet);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.city svg{display:block}

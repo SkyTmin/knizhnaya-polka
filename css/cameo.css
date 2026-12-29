@@ -1,6 +1,7 @@
 /* «Кроткая»: резьба по цветному камню, как на старой броши. Цвет камня меняется вместе с местом рассказа (data-mood), золотым бывает только огонёк и ободок. */
 @font-face{font-family:"Podkova";font-weight:400 800;font-display:swap;src:url(../fonts/podkova-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-@font-face{font-family:"Podkova";font-weight:400 800;font-display:swap;src:url(../fonts/podkova-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:"Podkova";font-weight:400 800;font-display:swap;src:url(../fonts/podkova-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+2000-206F}
+@font-face{font-family:"Podkova";font-weight:400 800;font-display:swap;src:url(../fonts/podkova-ext.woff2) format("woff2");unicode-range:U+011E-011F,U+0130,U+015E-015F}
 
 /* обложка на полке: брошь, а название на бирке с верёвочкой */
 .vol.cameo{background:#6a5a8c}
@@ -71,7 +72,7 @@
 
 /* его слова и весы */
 .saying{max-width:760px;margin-top:16px;padding:14px 16px 6px;background:var(--panel);border-left:4px solid var(--line)}.saying.pro{border-color:var(--pro)}.saying.con{border-color:var(--con)}
-.saying q{display:block;font-size:20.5px;line-height:1.26;font-weight:500;quotes:"«" "»";text-wrap:pretty}.saying .tag{display:block;margin-bottom:4px}
+.saying q{display:block;font-size:20.5px;line-height:1.26;font-weight:500;quotes:var(--ql,"«") var(--qr,"»");text-wrap:pretty}.saying .tag{display:block;margin-bottom:4px}
 .saying .was{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:15px;color:var(--dim)}.saying .was q{font-size:17.5px;color:var(--ink);margin-top:2px}
 .saying details{border:0;margin:0;padding:0;background:none}.saying summary{display:inline-flex;align-items:center;min-height:44px;list-style:none;cursor:pointer;font-weight:600;font-size:15px;color:var(--pink);text-decoration:underline;text-underline-offset:4px;padding:0}.saying summary::before,.saying summary::-webkit-details-marker{display:none}.saying details p{padding:0 0 12px;font-size:17px;line-height:1.45}
 .put{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 10px}.put button{min-height:46px;border-radius:5px;font-weight:700;font-size:15.5px;border:2px solid var(--line);color:var(--ink)}.put [data-mark^="+"][aria-pressed=true]{background:var(--pro);border-color:var(--pro);color:var(--bg)}.put [data-mark^="-"][aria-pressed=true]{background:var(--con);border-color:var(--con);color:var(--bg)}

@@ -7,6 +7,7 @@ import { sayError } from "./sorry.js";
 import { t, tn } from "../say.js";
 import * as motion from "../motion.js";
 import { about } from "./goals.js";
+import * as grab from "./grab.js";
 import * as tempo from "./tempo.js";
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -27,7 +28,7 @@ export async function open(id, el) {
   $("#rwait").hidden = true; update(id, x => ({ opened: Date.now(), done: x.done && (x.at || 0) < x.chars * .98 ? false : x.done })); for (const f of plug.open) f(); stayAwake(); if (!localStorage.getItem("taught")) teach();
 }
 async function start(at) {
-  at ??= textMode ? (b.tat != null && pageOfText(b.tat) === b.at ? b.tat : b.text.pageAt[b.at] || 0) : b.at || 0; eng?.close(); const stage = $(".stage2"); stage.className = "stage2"; const on = { move, tap, link, image, edge, down: () => toggle(true), up: () => toc(), drawn: x => { for (const f of plug.drawn) f(x); } };
+  at ??= textMode ? (b.tat != null && pageOfText(b.tat) === b.at ? b.tat : b.text.pageAt[b.at] || 0) : b.at || 0; eng?.close(); const stage = $(".stage2"); stage.className = "stage2"; eye.disconnect(); eye.observe(stage); const on = { fit: lay, move, tap, link, image, edge, down: () => toggle(true), up: () => toc(), drawn: x => { for (const f of plug.drawn) f(x); } };
   if (b.kind === "text" || textMode) { const d = textMode ? { ...b.text, id: b.id, pid: b.id + ":text", lang: b.lang } : b; await dressFonts(d); eng = new Flow(stage, d, on); if (d.fs == null) { eng.look = { ...L, hyph: false }; d.fs = await eng.scale(); if (!textMode) { const fs = d.fs; vault.change("books", b.id, x => x && { ...x, fs }); } } }
   else { const { Pages } = await import("./pages.js"), f = await original(b), engine = b.engine === "pdf" ? await (await import("./formats/pdf.js")).openPDF(f, b.pass) : b.engine === "djvu" ? await (await import("./formats/djvu.js")).openDJVU(f) : await (await import("./formats/comic.js")).openComic(f, b.names); eng = new Pages(stage, { ...b, engine }, on); }
   for (const f of plug.stage) f(stage); lay(); await eng.show(at);
@@ -37,8 +38,13 @@ let sheetCss = null; async function dressFonts(d) { // стили и шрифт�
   const one = (look.FONTS.find(x => x[0] === L.font) || look.FONTS[0])[2]; if (!L.own) await Promise.race([Promise.all([document.fonts.load(`${L.bold} 19px ${one}`, "Абв"), document.fonts.load(`${L.bold} 19px ${one}`, "abc"), document.fonts.load(`italic ${L.bold} 19px ${one}`, "Абв")]), new Promise(r => setTimeout(r, 1500))]).catch(() => {}); // мерить страницы можно только нужным шрифтом
 }
 const lay = () => { look.paint(root, L); eng.setup(L); for (const f of plug.refit) f(); };
+/* Размер страницы берём у самого места под текст, а не у окна: айфон отдаёт отступы под чёлку и нижнюю полоску с опозданием и без сигнала resize. Набрано на прежний размер, значит нижняя строка срезана и на следующую страницу уже не попадёт. */
+let late = 0; const typing = () => document.activeElement?.matches("textarea,input:not([type=range],[type=checkbox])"); export const refit = () => {
+  if (!b || !eng || eng.fits()) return; clearTimeout(late); late = setTimeout(async () => { if (!b || !eng || eng.fits()) return; if (typing() || eng.moving() || grab.now() || grab.busy()) return refit(); /* посреди дела страницу не дёргаем, вернёмся чуть позже */ const at = pos.at ?? eng.at; lay(); await eng.show(at); }, 120);
+};
+const eye = new ResizeObserver(refit);
 export async function close() {
-  if (!b) return; keep(true); for (const f of plug.close) f(); eng?.close(); eng = null; const id = b.id; b = null; clearTimeout(timer); document.documentElement.classList.remove("reading"); wideScreen(false); document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#1d5c3f"); if (sheetCss) sheetCss.textContent = ""; awakeLock?.release?.().catch(() => {}); awakeLock = null; $("#rpane")?.close?.(); if (pane?.open) pane.close(); root.innerHTML = ""; return id;
+  if (!b) return; keep(true); eye.disconnect(); clearTimeout(late); for (const f of plug.close) f(); eng?.close(); eng = null; const id = b.id; b = null; clearTimeout(timer); document.documentElement.classList.remove("reading"); wideScreen(false); document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#1d5c3f"); if (sheetCss) sheetCss.textContent = ""; awakeLock?.release?.().catch(() => {}); awakeLock = null; $("#rpane")?.close?.(); if (pane?.open) pane.close(); root.innerHTML = ""; return id;
 }
 const wideScreen = on => { const m = document.querySelector("meta[name=viewport]"); if (m) m.content = "width=device-width, initial-scale=1" + (on ? ", viewport-fit=cover" : ""); }; // под чёлку заходим только в чтении: остальные экраны на это не рассчитаны
 async function stayAwake() { try { if (!document.hidden && b && !awakeLock) { awakeLock = await navigator.wakeLock?.request("screen"); awakeLock?.addEventListener("release", () => awakeLock = null); } } catch { /* телефон не разрешил, гаснет как обычно */ } }
@@ -124,6 +130,6 @@ let wired = false; export function wire(el) {
   el.addEventListener("input", e => { if (e.target.id !== "where") return; const w = e.target; w.dataset.drag = 1; w.style.setProperty("--v", w.value / 10 + "%"); const at = Math.round(w.value / 1000 * (scale() - 1)), c = chapter(at), hide = L.veil && toBook(at) > (b.far || 0); $(".long output").textContent = [eng.pageOf(at) || Math.round(w.value / 10) + "%", hide ? "" : c?.t].filter(Boolean).join(" · "); });
   el.addEventListener("change", e => { if (e.target.id !== "where") return; delete e.target.dataset.drag; jump(Math.round(e.target.value / 1000 * (scale() - 1))); });
   document.addEventListener("keydown", e => { if (!b || !eng || document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.id !== "where" || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key, rtl = mirrored() ? -1 : 1; if (e.target.id === "where" && /^Arrow/.test(k)) return; if (k === "ArrowRight") eng.turn(rtl); else if (k === "ArrowLeft") eng.turn(-rtl); else if (k === "PageDown" || (k === " " && !e.shiftKey && !e.target.closest("button,a"))) eng.turn(1); else if (k === "PageUp" || (k === " " && e.shiftKey)) eng.turn(-1); else if (k === "Escape") { if (bars) location.hash = ""; else toggle(true); } else if (k === "Enter" && e.target === document.body) toggle(); else if (plug.keys[k]) plug.keys[k](); else if (k === "/" || k === "f") plug.actions.find?.(); else if (k === "t") toc(); else return; e.preventDefault(); });
-  let size = "", tm = 0; const fit = () => { if (!b || !eng) return; const s = innerWidth + "x" + innerHeight; if (s === size) return; const was = size; size = s; if (!was) return; clearTimeout(tm); tm = setTimeout(async () => { if (!b || !eng || document.activeElement?.matches("input,textarea")) return; const at = pos.at; lay(); await eng.show(at); }, 160); }; addEventListener("resize", fit); new MutationObserver(() => size = innerWidth + "x" + innerHeight).observe(el, { attributes: true, attributeFilter: ["hidden"] });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) keep(true); else stayAwake(); }); addEventListener("pagehide", () => keep(true)); look.onNight(() => { if (b) look.paint(root, L); });
+  addEventListener("resize", refit);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) keep(true); else { stayAwake(); refit(); } }); addEventListener("pagehide", () => keep(true)); look.onNight(() => { if (b) look.paint(root, L); });
 }

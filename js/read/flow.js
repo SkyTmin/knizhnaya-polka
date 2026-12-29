@@ -37,11 +37,12 @@ export class Flow {
     this.look = look; this.life++; this.job++; for (const s of this.sheets.values()) s.el?.remove(); this.sheets.clear(); this.stage.replaceChildren(); this.stage.scrollTop = 0;
     const r = this.stage.getBoundingClientRect(), W = Math.floor(r.width), H = Math.floor(r.height), scroll = look.flow === "scroll", wide = !scroll && look.two && W >= 760 && W > H * 1.05, m = Math.round(Math.max(10, Math.min(W * .16, (wide ? W / 2 : W) * look.margin / 100)));
     const limit = Math.round(look.size * 42), cols = wide ? 2 : 1; let mm = m; if ((W - 2 * m * cols) / cols > limit) mm = Math.floor((W - limit * cols) / 2 / cols); // длинную строку читать тяжело
-    const cw = Math.floor((W - 2 * mm * cols) / cols); this.box = { W: cols * (cw + 2 * mm), H, m: mm, cw, cols, scroll, pad: Math.floor((W - cols * (cw + 2 * mm)) / 2) };
+    const cw = Math.floor((W - 2 * mm * cols) / cols); this.box = { W: cols * (cw + 2 * mm), H, m: mm, cw, cols, scroll, pad: Math.floor((W - cols * (cw + 2 * mm)) / 2), rw: W };
     const line = Math.round(look.size * look.line), h = scroll ? H : Math.floor(H / line) * line; const st = this.stage.style;
     st.setProperty("--cw", cw + "px"); st.setProperty("--m", mm + "px"); st.setProperty("--ph", h + "px"); st.setProperty("--lh", line + "px"); st.setProperty("--fs", +(look.size / (this.d.fs || 1)).toFixed(2) + "px"); st.setProperty("--mh", Math.floor(h * .96) + "px"); st.setProperty("--pw", this.box.W + "px"); st.setProperty("--cols", cols);
     this.stage.classList.toggle("scroll", scroll); this.counts = null;
   }
+  fits() { const r = this.stage.getBoundingClientRect(), w = Math.floor(r.width), h = Math.floor(r.height); return !this.box || !w || !h || (w === this.box.rw && h === this.box.H); } // место под текст всё ещё то, на которое набрано
   total() { return this.counts?.reduce((a, b) => a + b, 0) || 0; }
   usual() { return this.counts ? this.d.chars / this.total() : 0; } // знаков на обычной странице
   before(n) { let k = 0; for (let i = 0; i < n; i++) k += this.counts[i]; return k; }
@@ -58,7 +59,7 @@ export class Flow {
   topOf(s, off) { const r = rangeAt(s.bk, Math.max(0, Math.min(off, this.d.parts[s.n].len - 1))).getClientRects()[0] || s.el.getBoundingClientRect(); return r.top - this.stage.getBoundingClientRect().top + this.stage.scrollTop; }
   offAtY(s, y) { let a = 0, b = this.d.parts[s.n].len; const t = this.stage.getBoundingClientRect().top; while (a < b) { const m = a + b >> 1, r = rangeAt(s.bk, m).getClientRects()[0]; r && r.top - t >= y ? b = m : a = m + 1; } return a; }
   /* ---------- Показать место ---------- */
-  async show(at, dir) { at = Math.max(0, Math.min(at, this.d.chars - 1)); this.at = at; if (this.box.scroll) return this.showScroll(at);
+  async show(at, dir) { at = Math.max(0, Math.min(at, this.d.chars - 1)); this.at = at; if (!this.fits()) this.on.fit?.(); if (this.box.scroll) return this.showScroll(at);
     const n = partOf(this.d.parts, at), life = this.life, s = await this.sheet(n); if (!s || life !== this.life) return; const page = Math.min(s.pages - 1, Math.max(0, this.colAt(s, at - this.d.parts[n].start))); this.n = n; this.page = page; this.place(); this.settle(); if (!this.counts) this.measure(); }
   x(s, page) { return this.box.pad - page * this.box.W; }
   place(dx = 0, slide = false) {
@@ -75,8 +76,9 @@ export class Flow {
   }
   pageOf(at) { if (!this.counts) return 0; const n = partOf(this.d.parts, at), p = this.d.parts[n]; return this.before(n) + Math.min(this.counts[n], Math.floor((at - p.start) / (p.len || 1) * this.counts[n]) + 1); }
   atPage(no) { if (!this.counts) return null; let n = 0; no = Math.max(1, Math.min(no, this.total())); while (n < this.counts.length - 1 && no > this.counts[n]) no -= this.counts[n++]; const p = this.d.parts[n]; return p.start + Math.floor(p.len * (no - 1) / this.counts[n]); }
-  async goPage(no) { if (!this.counts || this.box.scroll) return this.show(this.atPage(no) ?? 0); let n = 0; no = Math.max(1, Math.min(no, this.total())); while (n < this.counts.length - 1 && no > this.counts[n]) no -= this.counts[n++]; const life = this.life, s = await this.sheet(n); if (!s || life !== this.life) return; this.n = n; this.page = Math.min(s.pages, no) - 1; this.at = this.d.parts[n].start + this.pageStart(s, this.page); this.place(); this.settle(); }
+  async goPage(no) { if (!this.fits()) return this.show(this.atPage(no) ?? this.at); if (!this.counts || this.box.scroll) return this.show(this.atPage(no) ?? 0); let n = 0; no = Math.max(1, Math.min(no, this.total())); while (n < this.counts.length - 1 && no > this.counts[n]) no -= this.counts[n++]; const life = this.life, s = await this.sheet(n); if (!s || life !== this.life) return; this.n = n; this.page = Math.min(s.pages, no) - 1; this.at = this.d.parts[n].start + this.pageStart(s, this.page); this.place(); this.settle(); }
   async turn(d, from = 0) { // d: +1 вперёд, -1 назад; from: насколько страницу уже сдвинули пальцем
+    if (!this.fits()) { if (this.turning) await this.turning; const next = d > 0 ? this.unseen() : (this.start ?? this.at) - 1; from = 0; if (!this.box.scroll && next >= 0 && next < this.d.chars) { await this.show(next); return true; } await this.show(this.box.scroll ? this.at : this.start ?? this.at); }
     if (this.box.scroll) { this.stage.scrollBy({ top: d * (this.box.H - this.look.size * 2.4), behavior: calm.matches ? "auto" : "smooth" }); return true; }
     if (this.turning) await this.turning; const s = this.sheets.get(this.n); if (!s?.el) return false; let n = this.n, page = this.page + d; if (page < 0 || page >= s.pages) { n += d; const t = await this.sheet(n); if (!t) { this.back(from); this.on.edge(d); return false; } page = d > 0 ? 0 : t.pages - 1; }
     const way = calm.matches || document.hidden ? "none" : this.look.anim; let done; this.turning = new Promise(r => done = r);
@@ -85,6 +87,8 @@ export class Flow {
     else { const root = document.documentElement; root.dataset.turn = `${way}-${(d > 0) !== !!this.d.rtl ? "next" : "prev"}`; const v = document.startViewTransition(() => { this.n = n; this.page = page; this.place(); }); try { await v.finished; } catch { /* перелистнули ещё раз */ } delete root.dataset.turn; }
     this.at = this.d.parts[n].start + this.pageStart(this.sheets.get(n), page); this.turning = null; done(); this.settle(); return true;
   }
+  unseen() { // первый знак, которого читатель ещё не видел: срезанный нижним краем или с новой страницы
+    const s = this.sheets.get(this.n), p = this.d.parts[this.n], low = this.stage.getBoundingClientRect().bottom + 1; if (!s?.bk || this.start == null) return this.end ?? this.at; for (let o = this.start; o < this.end; o += 12) { const q = rangeAt(s.bk, o - p.start).getClientRects()[0]; if (q && q.bottom > low) return Math.max(this.start, o - 12); } return this.end; }
   back(from) { if (from) { this.place(from); this.stage.offsetWidth; this.place(0, true); setTimeout(() => { if (!this.turning) this.place(); }, 270); } }
   /* ---------- Лента ---------- */
   async showScroll(at) {

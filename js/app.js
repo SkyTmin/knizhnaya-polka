@@ -475,7 +475,7 @@ const hall = setup({ $, esc, plural, store, shelf: () => catalog, open: fetchBoo
 function plot(pos) {
   useKinds(book.kinds); const all = known(pos), ties = pairs(pos), grown = own()?.grove, who = new Map(all.map(p => [p.id, { name: nameOf(p, pos), short: shortOf(p, pos).replaceAll("\u00ad", ""), role: last(p.names, pos).role, tint: tint(p) }]));
   const B = book, G = grown && own().grove(all.map(p => p.id), ties, { name: id => who.get(id).short, face: () => "", fresh: () => false }), L = !grown && book.tree && treeOf(pos);
-  return { pos, who, ties, early: (a, b) => B.ties.find(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))?.at ?? 1, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])), short: book.short, lead: book.lead || 0, tail: book.tail || 0, events: book.events.filter(e => e.at <= pos).length, by: (G || L)?.by || new Map(), bounds: (G || L)?.bounds, tag: G?.tag, blood: L?.blood || [],
+  return { pos, who, ties, early: (a, b) => B.ties.find(t => (t.a === a && t.b === b) || (t.a === b && t.b === a))?.at ?? 1, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v[0]])), short: tongue === "ru" || book.raw ? book.short : catalog.find(b => b.id === book.id)?.title || book.short, lead: book.lead || 0, tail: book.tail || 0, events: book.events.filter(e => e.at <= pos).length, by: (G || L)?.by || new Map(), bounds: (G || L)?.bounds, tag: G?.tag, blood: L?.blood || [],
     html: G ? G.html : L ? drawTree(L, { face: () => "", words: id => words(id, pos).map(esc), name: id => esc(nameOf(person(id), pos)), tint: id => tint(person(id)), isNew: () => false, dead: id => person(id).dead <= pos }) : "" };
 }
 const metro = underground({ $, esc, plural, store, load, shelf: () => catalog, open: fetchBook, visit: (id, who) => { guest = { id, who }; location.hash = id; }, pic: (k, t) => svg(t.face(k.split("/")[1]), esc(t.who.get(k.split("/")[1]).name)),
@@ -518,7 +518,7 @@ function recall() {
 }
 
 /* ---------- Поиск места по словам ---------- */
-const plain = s => s.toLowerCase().replaceAll("ё", "е").replace(/[^a-zа-я0-9]+/g, " ").trim();
+const plain = s => s.toLowerCase().replaceAll("ё", "е").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 async function getText() {
   if (text) return text;
   if (book.search === "hash") { // текста книги на сайте нет, только обрезанные отпечатки троек слов
@@ -581,16 +581,18 @@ async function peek() {
 }
 
 /* ---------- Отрисовка ---------- */
+const alien = () => tongue === "ru" || book.raw || !ours0(book.id) ? "" : `<p class="dim alien" style="margin-top:12px">${$t("Перевода этой карты нет, она на русском.")}</p>`; // карту защищённой книги мы не переводим
+const ours0 = id => base.some(b => b.id === id);
 function draw(top) {
   const pos = place(), was = motion.spot($("tabs")); fillForm();
   for (const el of [$("book"), $("card")]) el.dataset.mood = pos >= 0 && own()?.mood?.(ctx(pos)) || "";
   $("tabs").hidden = pos < 0;
   $("tabs").innerHTML = (own()?.TABS || (book.tree ? FAMILY : TABS)).map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}<i></i></button>`).join("");
   if (pos < 0) {
-    bindMap(pos); $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">${$t("Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».")}</p>${here && !lib.mine.off && ours(book) ? `<p style="margin-top:14px"><button class="go" data-readhere>${$t("Читать прямо здесь")}</button></p><p class="dim" style="margin-top:8px">${$t("Тогда страницу вписывать не нужно.")}</p>` : ""}${here && !lib.mine.off && !ours(book) ? `<p style="margin-top:14px">${fileBtn(book.id, $t("Добавить файл книги"), "go")}</p><p class="dim" style="margin-top:8px">${$t("Есть книга файлом? Добавь её сюда и читай прямо здесь, страницу вписывать не придётся.")}</p>` : ""}<p style="margin-top:12px">${$t("Сайт покажет героев и события только до начала твоей страницы.")}</p></section>`;
+    bindMap(pos); $("view").innerHTML = `<div class="stage" style="min-height:46vh">${backdrop(book.cover)}</div><section><p class="lead">${$t("Впиши наверху две цифры: на какой ты странице и сколько всего страниц показывает твоя читалка. Обычно это видно внизу экрана, например «57 из 240».")}</p>${here && !lib.mine.off && ours(book) ? `<p style="margin-top:14px"><button class="go" data-readhere>${$t("Читать прямо здесь")}</button></p><p class="dim" style="margin-top:8px">${$t("Тогда страницу вписывать не нужно.")}</p>` : ""}${here && !lib.mine.off && !ours(book) ? `<p style="margin-top:14px">${fileBtn(book.id, $t("Добавить файл книги"), "go")}</p><p class="dim" style="margin-top:8px">${$t("Есть книга файлом? Добавь её сюда и читай прямо здесь, страницу вписывать не придётся.")}</p>` : ""}<p style="margin-top:12px">${$t("Сайт покажет героев и события только до начала твоей страницы.")}</p>${alien()}</section>`;
     return;
   }
-  leave(); $("view").innerHTML = (tab !== "now" && halfway() && pos >= halfway() ? halfNote(halfway()) : "") + (own()?.views?.[tab]?.(ctx(pos)) ?? views[tab](pos));
+  leave(); $("view").innerHTML = (tab !== "now" && halfway() && pos >= halfway() ? halfNote(halfway()) : "") + (own()?.views?.[tab]?.(ctx(pos)) ?? views[tab](pos)) + (tab === "now" ? alien() : "");
   if (top) window.scrollTo(0, 0);
   bindMap(pos);
   if (tab === "now") air();

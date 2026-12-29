@@ -2,7 +2,7 @@
 // Прочитанная книга открыта целиком, начатая до страницы читателя, не начатая закрыта. Всё о героях берётся из книги на странице читателя (city в app.js).
 // Книги одного писателя стоят на одной линии по годам, похожих героев из разных книг соединяют пары из sources/metro/source.py.
 import { mount } from "./map.js";
-import { t as $t, folds, bits, glue, tongue } from "./say.js";
+import { t as $t, folds, bits, glue, tongue, quoted, num } from "./say.js";
 
 const calm = matchMedia("(prefers-reduced-motion:reduce)"), n1 = v => +v.toFixed(1), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), key2 = (a, b) => [a, b].sort().join();
 const wrap = (t, n = 13) => folds(t, n);
@@ -134,7 +134,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
 
   /* ---------- Рисунок ---------- */
   const cityG = (c, inner, cls = "") => `<g data-book="${c.id}" class="${cls}"><g class="map" transform="translate(${n1(c.x + c.dx)} ${n1(c.y + c.dy)})">${inner}</g></g>`;
-  const BOOKS = ["книга", "книги", "книг"], PAGES = ["страница", "страницы", "страниц"], HEROES = ["герой", "героя", "героев"], TIES = ["связь", "связи", "связей"], EVENTS = ["событие", "события", "событий"], count = (n, w) => `${n.toLocaleString("ru")} ${plural(n, ...w)}`;
+  const BOOKS = ["книга", "книги", "книг"], PAGES = ["страница", "страницы", "страниц"], HEROES = ["герой", "героя", "героев"], TIES = ["связь", "связи", "связей"], EVENTS = ["событие", "события", "событий"], count = (n, w) => `${num(n)} ${plural(n, ...w)}`;
   const known = () => world.cities.filter(c => c.t), sum = f => known().reduce((n, c) => n + f(c), 0), leaves = c => Math.max(0, c.state === "done" ? c.page.total - c.t.lead - c.t.tail : c.page.page - c.t.lead); // страницы самой книги, без обложки и примечаний
   function paint() {
     const W = world;
@@ -149,7 +149,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
     for (const n of root.querySelectorAll(".stops .mn")) if (!n.querySelector(".hang")) n.dataset.name = n.querySelector(":scope>text").innerHTML;
   }
   const nodeOf = k => root.querySelector(`.stops [data-id="${CSS.escape(k)}"]`), cityBy = id => world.cities.find(c => c.id === id), hero = k => cityBy(k.split("/")[0])?.t?.who.get(k.split("/")[1]);
-  const nameOf = k => k[0] === "@" ? `«${cityBy(k.slice(1)).name.join(" ")}»` : hero(k).short, townOf = k => cityBy(k[0] === "@" ? k.slice(1) : k.split("/")[0]);
+  const nameOf = k => k[0] === "@" ? quoted(cityBy(k.slice(1)).name.join(" ")) : hero(k).short, townOf = k => cityBy(k[0] === "@" ? k.slice(1) : k.split("/")[0]);
 
   /* ---------- Вид: рисунок одинаковый на любом расстоянии, ничего не прячем и не утолщаем ---------- */
   function onView(v) {
@@ -187,7 +187,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
   const ICO = { swap: "M4 9H19M15 5L19 9L15 13M20 15H5M9 11L5 15L9 19", book: "M12 6.5C9.5 4.7 6.5 4.3 3 4.5V18.5C6.5 18.3 9.5 18.7 12 20.5C14.5 18.7 17.5 18.3 21 18.5V4.5C17.5 4.3 14.5 4.7 12 6.5ZM12 6.5V20.5" };
   const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`, act = (k, name, icon, main, extra = "") => `<button class="act${main ? " main" : ""}" data-m="${k}" ${extra}>${icon ? ico(icon) : ""}${name}</button>`, ava = k => `<span class="ava" style="background:${hero(k).tint}">${pic(k, cityBy(k.split("/")[0]).t)}</span>`, shutBtn = `<button class="x" data-m="close" aria-label="${$t("Закрыть")}">×</button>`;
   const panel = html => { root.querySelector("#mpanel").innerHTML = html; };
-  const figure = (n, w) => `<span class="tot"><b>${n.toLocaleString("ru")}</b>${plural(n, ...w)}</span>`;
+  const figure = (n, w) => `<span class="tot"><b>${num(n)}</b>${plural(n, ...w)}</span>`;
   function idle() {
     const done = known().filter(c => c.state === "done").length, on = known().length;
     panel(`${on ? `<button class="tots" data-m="sum" aria-haspopup="dialog">${figure(done || on, done ? BOOKS : ["книга начата", "книги начаты", "книг начато"])}${figure(sum(leaves), PAGES)}${figure(sum(c => c.t.by.size), HEROES)}${figure(sum(c => c.t.twos.length), TIES)}<span class="more">${$t("Подробнее")}</span></button>` : ""}<div class="purse" role="group" aria-label="${$t("Книги")}">${world.cities.map((c, i) => `<button data-city="${c.id}" class="${c.state}" style="--c:${data.lines[c.author]?.color || "#d3202c"}${world.cities[i + 1] && world.cities[i + 1].author !== c.author ? ";--n:none" : ""}"><i class="stop" style="--p:${c.state === "part" ? Math.round(c.t ? c.t.pos * 100 : 0) : 100}%"></i><span>${esc((c.t?.short || c.book.title).split(" ").slice(0, 3).join(" ").replace(/ .{1,2}$/, ""))}</span></button>`).join("")}</div>${on ? "" : `<p class="note">${$t("Открой книгу и впиши страницу: здесь начнёт расти её древо.")}</p>`}`);
@@ -212,7 +212,7 @@ export function setup({ $, esc, plural, store, shelf, load, open, city, pic, vis
   function heroCard(k) {
     const p = hero(k), c = cityBy(k.split("/")[0]), l = world.links.filter(l => l.a === k || l.b === k);
     panel(`<div class="mcard"><button data-m="card" aria-label="${$t("Карточка: {a}", { a: esc(p.name) })}">${ava(k)}</button><div><b>${esc(p.name)}</b><p>${esc(p.role)}</p><small>${esc(c.t.short)}, ${count(degree(k), TIES)}</small></div>${shutBtn}</div>
-      ${l.length ? `<div class="jumps">${l.map(x => { const o = x.a === k ? x.b : x.a; return `<button data-m="hop" data-v="${o}"><b>${ico("swap")}${esc(x.name)}</b><span>${esc(hero(o).short)}, «${esc(cityBy(o.split("/")[0]).t.short)}». ${esc(x.text)}</span></button>`; }).join("")}</div>` : ""}
+      ${l.length ? `<div class="jumps">${l.map(x => { const o = x.a === k ? x.b : x.a; return `<button data-m="hop" data-v="${o}"><b>${ico("swap")}${esc(x.name)}</b><span>${esc(hero(o).short)}, ${quoted(esc(cityBy(o.split("/")[0]).t.short))}. ${esc(x.text)}</span></button>`; }).join("")}</div>` : ""}
       <div class="acts2">${act("card", $t("Карточка героя"), "book", 1)}</div>`);
   }
   function pick(k) { sel = k; light(k); if (!k) return idle(); if (k[0] === "@") return cityCard(cityBy(k.slice(1))); heroCard(k); const [x, y] = world.spot(k); if (view.k < .5) map.look(x, y, .66, 520); else map.reveal(x, y, 110); }

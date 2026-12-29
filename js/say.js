@@ -2,7 +2,7 @@
 // t("Страница {n} из {m}", { n, m }); tn(5, "страница", "страницы", "страниц") → «5 страниц».
 // Словарь грузится до всего остального (await внизу), поэтому t() можно звать и при загрузке модулей. Сменить язык значит открыть страницу заново.
 export const LANGS = { ru: "Русский", en: "English", es: "Español", de: "Deutsch", fr: "Français", pt: "Português", tr: "Türkçe", zh: "简体中文" };
-export const READY = ["ru"]; // эти языки уже переведены целиком: только их предлагаем читателю
+export const READY = ["ru", "en"]; // эти языки уже переведены целиком: только их предлагаем читателю
 let words = null, rules = new Intl.PluralRules("ru"); export let tongue = "ru";
 const fill = (s, o) => o ? s.replace(/\{(\w+)\}/g, (m, k) => k in o ? String(o[k]) : m) : s;
 export const t = (s, o) => fill(words?.[s] ?? s, o);
@@ -10,6 +10,8 @@ const RU = { one: 0, few: 1, many: 2, other: 1 };
 export const form = (n, ...f) => { const own = words?.[f.join("|")], k = rules.select(n); return own ? own[k] ?? own.other : f[RU[k]] ?? f[1]; };
 export const tn = (n, ...f) => `${num(n)} ${form(n, ...f)}`;
 export const num = n => Number(n).toLocaleString(tongue);
+const MARKS = { ru: "«»", es: "«»", fr: "«»", de: "„“", zh: "《》" };
+export const quoted = s => { const [a, b] = MARKS[tongue] || "“”"; return a + s + b; }; // название книги или чужие слова в кавычках своего языка
 export async function speak(lang) { // переключить язык; словаря нет, остаёмся на русском
   if (lang === "ru") { words = null; tongue = "ru"; } else { const r = await fetch(`lang/${lang}.json`); if (!r.ok) throw new Error("lang " + lang); words = await r.json(); tongue = lang; }
   rules = new Intl.PluralRules(tongue); document.documentElement.lang = tongue === "zh" ? "zh-Hans" : tongue;
@@ -34,4 +36,4 @@ export function dress(map, dict) { // карта на языке читател�
   const walk = (v, who) => { if (typeof v === "string") return has.test(v) ? say(v, who) : v; if (Array.isArray(v)) return v.map(x => walk(x, who)); if (!v || typeof v !== "object") return v; const own = v.a && v.b && v.type ? v.a + "+" + v.b : v.names ? v.id : who, o = {}; for (const [k, x] of Object.entries(v)) o[k] = KEEP.has(k) ? x : walk(x, own); if (v.say) { o.ru = v.say; o.said = v.text; } return o; };
   const out = walk(map); out.raw = map; out.miss = miss; return out;
 }
-if (typeof document !== "undefined" && typeof localStorage !== "undefined") { const l = wanted(); if (l !== "ru") try { await speak(l); } catch { /* словарь не скачался: читаем по-русски */ } }
+if (typeof document !== "undefined" && typeof localStorage !== "undefined") { const l = wanted(); if (l !== "ru") try { await speak(l); localStorage.setItem("lang", l); /* запоминаем сразу: дальше полка уже не новая, и без этого она заговорила бы по-русски */ } catch { /* словарь не скачался: читаем по-русски */ } }

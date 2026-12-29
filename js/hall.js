@@ -1,7 +1,7 @@
 // Комната «Любимые герои»: стена с портретами из всех книг. Кто на стене, записано у каждой книги (fav), а порядок и заметки отдельно, в записи wall.
 // Имя, лицо и роль всегда берутся на странице читателя в той книге, откуда герой, поэтому лишнего стена не показывает.
 import { flying } from "./macondo.js";
-import { t as $t } from "./say.js";
+import { t as $t, quoted } from "./say.js";
 
 /* ---------- Рамы: у каждой книги своя, поле frame в books/index.json. Свет слева сверху, как у портретов ---------- */
 const P = (d, f, e = "") => `<path d="${d}" fill="${f}" ${e}/>`, S = (d, c, w, e = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${e}/>`;
@@ -74,7 +74,7 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
   const write = (key, l) => { const w = wall(), why = { ...w.why }; delete why[key]; store.set("wall", { ...w, why, notes: { ...w.notes, [key]: l } }); };
   const hung = key => { const l = listOf(key); return l.find(n => n.pin) || l.at(-1); }; // какая висит под портретом: выбранная, а если не выбирал, последняя
   const draft = { get() { try { return JSON.parse(localStorage.getItem("note-draft") || "{}"); } catch { return {}; } }, set(key, t) { try { t ? localStorage.setItem("note-draft", JSON.stringify({ key, t })) : localStorage.removeItem("note-draft"); } catch { /* останется в поле */ } } };
-  const stamp = n => [n.end ? $t("Книга прочитана") : n.p ? $t("Страница {a}", { a: n.p }) : n.q != null ? $t("Прочитано {a}%", { a: n.q }) : "", n.d ? new Date(n.d).toLocaleDateString("ru", { day: "numeric", month: "long", ...(new Date(n.d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) }) : ""].filter(Boolean).join(", ");
+  const stamp = n => [n.end ? $t("Книга прочитана") : n.p ? $t("Страница {a}", { a: n.p }) : n.q != null ? $t("Прочитано {a}%", { a: n.q }) : "", n.d ? new Date(n.d).toLocaleDateString(document.documentElement.lang, { day: "numeric", month: "long", ...(new Date(n.d).getFullYear() !== new Date().getFullYear() && { year: "numeric" }) }) : ""].filter(Boolean).join(", ");
   let edit = -1, gone = null;
   function notes(key) {
     const l = listOf(key), d = draft.get(), top = hung(key), act = (k, i, name, word = name) => `<button data-act="${k}" data-i="${i}" aria-label="${name}">${word}</button>`;
@@ -104,7 +104,7 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
 
   /* ---------- Сама комната ---------- */
   const slip = key => { const n = listOf(key).length; return n ? `<span class="slip${n > 1 ? " many" : ""}"><q>${esc(hung(key).t)}</q></span>${n > 1 ? `<span class="morenotes">${$t("и ещё {a} {b}", { a: n - 1, b: plural(n - 1, "заметка", "заметки", "заметок") })}</span>` : ""}` : ""; };
-  const card = (m, i, fresh) => `<button class="por${i ? "" : " main"}${swap === m.key ? " held" : ""}${fresh ? " fresh" : ""}" data-por="${esc(m.key)}" aria-label="${esc(m.name)}, «${esc(m.book)}»">${framed(m, !i)}<span class="plate"><b>${esc(m.short)}</b><span>${esc(m.book)}</span></span>${slip(m.key)}</button>`;
+  const card = (m, i, fresh) => `<button class="por${i ? "" : " main"}${swap === m.key ? " held" : ""}${fresh ? " fresh" : ""}" data-por="${esc(m.key)}" aria-label="${esc(m.name)}, ${quoted(esc(m.book))}">${framed(m, !i)}<span class="plate"><b>${esc(m.short)}</b><span>${esc(m.book)}</span></span>${slip(m.key)}</button>`;
   const seen = { get() { try { return JSON.parse(localStorage.getItem("wall-seen") || "[]"); } catch { return []; } }, set(l) { try { localStorage.setItem("wall-seen", JSON.stringify(l)); } catch { /* качнётся ещё раз */ } } };
   async function draw(glide) {
     const room = $("room"), rects = glide && !calm.matches ? new Map([...room.querySelectorAll("[data-por]")].map(e => [e.dataset.por, e.getBoundingClientRect()])) : new Map();
@@ -131,7 +131,7 @@ export function setup({ $, esc, plural, store, shelf, open, as, known, tint, fac
     commit(); edit = -1; gone = null; c.dataset.book = m.b;
     const n = listOf(key).length, acts = [["visit", $t("Открыть в книге")], i && ["top", $t("Сделать главным")], list.length > 1 && ["swap", $t("Поменять местами")], ["off", $t("Убрать из любимых")]].filter(Boolean), seg = (k, name) => `<button data-part="${k}" data-key="${esc(key)}" aria-pressed="${k === part}">${name}</button>`;
     c.innerHTML = `<div class="hero" style="--c:${m.tint}">${m.pic}<div><h2>${esc(m.name)}</h2><p>${esc(m.role)}</p></div><button class="x" aria-label="${$t("Закрыть")}">×</button></div><div class="in porcard">
-      <p class="dim">«${esc(m.book)}», ${esc(m.page)}</p>
+      <p class="dim">${quoted(esc(m.book))}, ${esc(m.page)}</p>
       <div class="acts">${acts.map(([k, name]) => `<button data-${k}="${esc(key)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${name}</button>`).join("")}</div>
       <div class="seg">${seg("bio", $t("О герое"))}${seg("notes", `${$t("Заметки")} <i data-n>${n || ""}</i>`)}</div>
       <div class="part">${part === "notes" ? notes(key) : m.bio}</div></div>`;

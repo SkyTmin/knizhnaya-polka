@@ -26,7 +26,7 @@ const flag = (label, k, on, note = "") => `<label class="rflag"><span>${label}${
 export function panel(l, o) { // o: { mine: у книги свой вид, kind: "text" | "pages", faces: в книге есть свои шрифты }
   const pct = x => Math.round(x * 100), text = o.kind === "text", now = theme(l);
   return `<h2>${t("Вид страницы")}</h2>
-  <div class="papers">${Object.entries(THEMES).map(([k, [bg, ink]]) => `<button data-set="theme:${k}" aria-pressed="${l.theme === k}" class="${now === k && l.theme !== k ? "rnow" : ""}" style="background:${bg};color:${ink}"><b>Аа</b>${themeName(k)}</button>`).join("")}</div>
+  <div class="papers">${Object.entries(THEMES).map(([k, [bg, ink]]) => `<button data-set="theme:${k}" aria-pressed="${l.theme === k}" class="${now === k && l.theme !== k ? "rnow" : ""}" style="background:${bg};color:${ink}"><b>${t("Аа")}</b>${themeName(k)}</button>`).join("")}</div>
   ${seg("theme", l.theme, [["auto", t("Как в телефоне")], ["clock", t("По часам")]])}
   <label class="slide"><span>${t("Затемнить")}</span><input type="range" min="0" max="85" value="${l.dim}" data-range="dim"></label>
   ${text ? `<div class="rsize"><button data-step="size:-1" aria-label="${t("Мельче")}"><span style="font-size:17px">А</span></button><b>${l.size}</b><button data-step="size:1" aria-label="${t("Крупнее")}"><span style="font-size:28px">А</span></button></div>

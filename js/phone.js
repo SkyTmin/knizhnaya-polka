@@ -1,4 +1,4 @@
-import { t as $t } from "./say.js";
+import { t as $t, tongue } from "./say.js";
 // Полка на экране телефона и без интернета
 const nav = navigator, web = !window.claude && location.protocol.startsWith("http"); // внутри Claude этого нельзя, там страница живёт в чужой рамке
 export const apple = /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
@@ -73,8 +73,8 @@ export async function boot(changed, leave) {
     reg = await sw.register("sw.js", { updateViaCache: "none" });
     const follow = () => { if (reg.installing) loaded(reg.installing).then(ok => ok && offer()); };
     reg.addEventListener("updatefound", follow); follow(); offer();
-    sw.ready.then(r => { ready = true; tell(); setTimeout(() => r.active?.postMessage("heavy"), 4000); }); // тяжёлое докачиваем, когда полка уже открылась
-    sw.addEventListener("message", e => { if (e.data?.heavy) { full = true; tell(); } }); addEventListener("online", () => full || sw.controller?.postMessage("heavy"));
+    sw.ready.then(r => { ready = true; tell(); setTimeout(() => r.active?.postMessage({ heavy: true, lang: tongue }), 4000); }); // тяжёлое докачиваем, когда полка уже открылась
+    sw.addEventListener("message", e => { if (e.data?.heavy) { full = true; tell(); } }); addEventListener("online", () => full || sw.controller?.postMessage({ heavy: true, lang: tongue }));
     // иконка на айфоне чаще всего не открывает полку заново, а достаёт её из фона, поэтому проверяем и тут
     document.addEventListener("visibilitychange", () => { if (document.hidden) return offer(); touched = false; offer(); check(); });
     for (const t of ["pageshow", "online"]) addEventListener(t, check);

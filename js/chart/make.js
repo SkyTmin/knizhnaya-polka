@@ -8,6 +8,7 @@ import { inner } from "./whole.js";
 import { draftBook, charts } from "./stock.js";
 import { choose, tint } from "./style.js";
 import { ask, Trouble } from "./brain.js";
+import { t } from "../say.js";
 const SIZE = { key: 42000, file: 70000 }, FULL = 90000 /* книга короче умещается в один подробный ответ */, PAIRS = 24, ROWS = { key: 80, file: 240 }, idOK = s => typeof s === "string" && /^[a-z_][\w-]{0,39}$/i.test(s) && !(s in Object.prototype);
 export const wid = b => "work:" + b.id;
 export const load = async b => { const w = await vault.get("maps", wid(b)); return w && !w.gone && w.v === 1 ? renew(w) : null; };
@@ -21,9 +22,13 @@ function renew(w) { // работа, начатая ещё по старым п�
 function cut(paras, heads, size) { // части кончаются вместе с главами, если глава не слишком длинная
   const out = []; let a = 0, n = 0; for (let i = 0; i < paras.length; i++) { if (n && (n + paras[i].text.length > size || (heads.has(i) && n > size * .5))) { out.push([a, i]); a = i; n = 0; } n += paras[i].text.length; } if (n) { if (out.length && n < size * .15) out.at(-1)[1] = paras.length; else out.push([a, paras.length]); } return out;
 }
+const SAMPLE = { en: /\b(?:the|and|was|that)\b/gi, es: /\b(?:que|los|una|pero)\b/gi, de: /\b(?:und|nicht|ich|der)\b/gi, fr: /\b(?:les|dans|était|vous)\b/gi, pt: /\b(?:não|uma|você|então)\b/gi, tr: /\b(?:bir|ve|için|gibi)\b/gi };
+export function tongueOf(paras) { // язык книги по самому тексту: простые файлы о нём молчат
+  let s = ""; for (let i = Math.floor(paras.length * .2); i < paras.length && s.length < 20000; i++) s += paras[i].text + "\n"; if (!s) s = paras.map(p => p.text).join("\n").slice(0, 20000); const n = r => (s.match(r) || []).length, all = n(/\p{L}/gu) || 1; if (n(/[а-яё]/gi) > all * .3) return n(/[іїєґ]/gi) > all * .01 ? "uk" : "ru"; if (n(/[\u3040-\u30ff]/g) > all * .1) return "ja"; if (n(/\p{Script=Han}/gu) > all * .3) return "zh"; const [k, v] = Object.entries(SAMPLE).map(([k, r]) => [k, n(r)]).sort((a, b) => b[1] - a[1])[0]; return v > 3 ? k : "";
+}
 export async function begin(b, mode, lang) {
   const { paras, size } = await draftBook(b), chapters = []; for (const c of inner(b).toc || []) { if (c.level > 1) continue; const i = paras.findIndex(p => p.at + p.text.length > c.at + 1); if (i >= 0 && chapters.at(-1)?.[0] !== i) chapters.push([i, c.t]); }
-  const w = { v: 1, id: wid(b), mode, lang: lang || (b.lang || "").slice(0, 2).toLowerCase() || "ru", size, count: paras.length, parts: cut(paras, new Set(chapters.map(c => c[0])), SIZE[mode]), n: 0, ...(mode === "file" ? { step: "whole", full: size <= FULL, from: 0, upto: 0, done: [] } : { step: "read" }), round: 0, map: { groups: [], chapters: chapters.slice(0, 1500).map(([i, name]) => ({ at: String(i), name: name.slice(0, 200) })), people: [], ties: [], scenes: [], events: [], questions: [], glossary: [], kinds: {} }, looks: {}, style: {}, apart: [], ok: [], lost: 0, used: { in: 0, out: 0 }, limit: 0, began: Date.now() }; await save(w); return w;
+  const w = { v: 1, id: wid(b), mode, lang: lang || (b.lang || "").slice(0, 2).toLowerCase() || tongueOf(paras) || "ru", size, count: paras.length, parts: cut(paras, new Set(chapters.map(c => c[0])), SIZE[mode]), n: 0, ...(mode === "file" ? { step: "whole", full: size <= FULL, from: 0, upto: 0, done: [] } : { step: "read" }), round: 0, map: { groups: [], chapters: chapters.slice(0, 1500).map(([i, name]) => ({ at: String(i), name: name.slice(0, 200) })), people: [], ties: [], scenes: [], events: [], questions: [], glossary: [], kinds: {} }, looks: {}, style: {}, apart: [], ok: [], lost: 0, used: { in: 0, out: 0 }, limit: 0, began: Date.now() }; await save(w); return w;
 }
 export function guess(w) { // сколько уйдёт примерно: русские буквы дороже латинских
   const per = w.lang === "ru" ? 2.5 : 3.6, text = w.size / per, know = Math.min(9000, 60 * 40); return { in: Math.round(text * 1.45 + w.parts.length * (5200 + know / 2) + 12000), out: Math.round(text * .3 + w.parts.length * 1500 + 6000) };
@@ -189,8 +194,8 @@ export async function run(w, B, mind, { signal, tick }) { // до конца, д
       spend(e.used); await save(w); if (e.code === "long" && w.step === "read" && w.parts[w.n][1] - w.parts[w.n][0] > 8) { const [a, b] = w.parts[w.n], c = (a + b) >> 1; w.parts.splice(w.n, 1, [a, c], [c, b]); await save(w); break; } if (e.code === "refused" && w.step !== "read") { if (w.step !== "spoil") { w.round++; w.seen = [...w.seen || [], ...w.now || []]; } else w.row += ROWS[w.mode]; await save(w); break; } if (e.code === "json" && n < 1) continue; throw e; }
   }
 }
-export const WORDS = "Сделай то, что написано в файле. Читай книгу подряд, ничего не пропуская. Не поместится вся, остановись и честно укажи, докуда дочитал. Ответ отдай файлом karta.json, а если не умеешь, одним блоком кода.";
-export async function sheet(w, B) { const q = await next(w, B); return q && { ...q, file: new File([`${q.system}\n\n# Материал\n\n${q.text}`], `${B.title.replace(/[\\/:*?"<>|]/g, "").slice(0, 60).trim()}. Задание для нейросети.txt`, { type: "text/plain" }) }; }
+export const WORDS = t("Сделай то, что написано в файле. Читай книгу подряд, ничего не пропуская. Не поместится вся, остановись и честно укажи, докуда дочитал. Ответ отдай файлом karta.json, а если не умеешь, одним блоком кода.");
+export async function sheet(w, B) { const q = await next(w, B); return q && { ...q, file: new File([`${q.system}\n\n# Материал\n\n${q.text}`], `${B.title.replace(/[\\/:*?"<>|]/g, "").slice(0, 60).trim()}. ${t("Задание для нейросети")}.txt`, { type: "text/plain" }) }; }
 /* ---------- Готово ---------- */
 export async function finish(w, B, by) { // черновик → карта, которую осталось показать проверке
   const { chart, bad } = await draft(w, B), { paras, size } = await draftBook(B), m = chart.map; if (!w.look) { w.id0 = chart.id; const others = [...charts.values()].filter(c => c.id !== chart.id).map(c => ({ tone: c.map.tone, type: c.map.type, frame: c.frame, cover: c.cover })); let text = ""; for (const p of paras) if ((text += p.text + "\n").length > Math.min(150000, size * .2)) break; w.look = choose(w.style, { id: chart.id, text, others, names: m.people.flatMap(p => p.names.flatMap(n => `${n.name} ${n.short || ""}`.match(/\p{Lu}\p{L}+/gu) || [])) }); await save(w); } // вид выбирается один раз и потом не меняется

@@ -4,7 +4,7 @@ import { compile, pack, parse, isDraft, FORMAT, MAP } from "./format.js";
 import { align, toChart, toFile, prints } from "./align.js";
 import { whole, inner, readable } from "./whole.js";
 import { dress } from "./skin.js";
-import { dress as words, tongue } from "../say.js";
+import { dress as words, tongue, t } from "../say.js";
 import { hold } from "./verify.js";
 import "./stages.js";
 export const charts = new Map(), links = new Map(), off = new Set() /* книги, у которых карту удалили: сама она к ним не вернётся */, hidden = new Map() /* наши карты, убранные с этой полки */; export let ready = Promise.resolve(); let shelf = () => [], fetchJSON = null, mark = 0;
@@ -61,7 +61,7 @@ function tonesOf(id, m) { // цвета своих видов связей у н
   const e = document.createElement("i"); e.dataset.book = id; e.hidden = true; document.body.append(e); const st = getComputedStyle(e), o = {}; for (const k of Object.keys(m.kinds || {})) { const c = st.getPropertyValue("--" + k).match(/#[0-9a-f]{3,6}\b/gi); if (c) o[k] = c.slice(0, 2); } e.remove(); return o;
 }
 export async function handOut(id, entry) { // карта файлом, без текста книги
-  const c = charts.get(id); let out; if (c) { const { added, ...r } = c; out = r; } else { const [dressed, looks] = await fetchJSON(id), m = dressed.raw || dressed, src = await source(id), rules = await fetch(`books/${id}/rules.json`).then(r => r.ok ? r.json() : {}, () => ({})); out = { format: FORMAT, version: 1, id, title: m.title, author: m.author, year: m.year, lang: "ru", spine: entry.spine, frame: entry.frame, cover: entry.cover, made: { by: "hand", name: "Книжная полка" }, map: { ...m, tones: tonesOf(id, m) }, looks, ...rules, prints: src.prints || prints(src.text) }; }
-  return new File([pack(out)], `${(out.map.short || out.title).replace(/[\\/:*?"<>|]/g, "")}. ${"Карта"}.json`, { type: "application/json" });
+  const c = charts.get(id); let out; if (c) { const { added, ...r } = c; out = r; } else { const [dressed, looks] = await fetchJSON(id), m = dressed.raw || dressed, src = await source(id), rules = await fetch(`books/${id}/rules.json`).then(r => r.ok ? r.json() : {}, () => ({})); out = { format: FORMAT, version: 1, id, title: m.title, author: m.author, year: m.year, lang: "ru", spine: entry.spine, frame: entry.frame, cover: entry.cover, made: { by: "hand", name: t("Книжная полка") }, map: { ...m, tones: tonesOf(id, m) }, looks, ...rules, prints: src.prints || prints(src.text) }; }
+  return new File([pack(out)], `${(out.map.short || out.title).replace(/[\\/:*?"<>|]/g, "")}. ${t("Карта")}.json`, { type: "application/json" });
 }
 export { hold, MAP };

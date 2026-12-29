@@ -16,7 +16,7 @@ export function stop() { beat(); clearInterval(beatId); beatId = 0; flush(); cur
 function beat() { const n = Date.now(), dt = Math.max(0, Math.min(2.5, (n - clock) / 1000)); clock = n; if (!cur || document.hidden) return; cur.all += dt; if (voice()) cur.bad = true; else if (!still()) cur.eye += dt; } // телефон уснул: часы стоят
 function bank() { if (!cur) return; const { b, textMode } = reader.now(); if (!b) return; const s = Math.max(0, Math.min(cur.all, tempo.limit(b, textMode, Math.max(1, cur.e - cur.a))) - cur.put); cur.put += s; sec += s; long += s; }
 const again = (a, e) => was.reduce((n, [x, y]) => n + Math.max(0, Math.min(e, y) - Math.max(a, x)), 0) > (e - a) * .1, passed = (a, e) => { const l = was.at(-1); if (l && Math.abs(l[1] - a) < 2) l[1] = e; else was.push([a, e]); };
-function read(a, e, eye, all, bad) { const { b, textMode } = reader.now(); if (again(a, e)) return; passed(a, e); if ((b.kind === "text" || textMode) && e - a < 8000 && all > 3) chars += e - a; if (!bad) tempo.add(b, textMode, e - a, eye); }
+function read(a, e, eye, all, bad) { const { b, textMode } = reader.now(); if (again(a, e)) return; passed(a, e); if ((b.kind === "text" || textMode) && e - a < 8000 && all > 3) chars += e - a; if (!bad) tempo.add(b, textMode, a, e, eye); }
 export function moved(p) {
   beat(); const a = p.start ?? p.at, e = p.end ?? a; if (!cur || cur.run !== flowing()) { bank(); cur = face(p, true); return; }
   if (cur.run) { // лента: меряем кусками по 600 знаков; прыжок дальше экрана начинает кусок заново
@@ -28,7 +28,7 @@ export async function flush() { clearTimeout(timer); bank(); if (sec < 1) return
 export async function days_(book, s) { const id = key(), r = await vault.change("days", id, d => { d ||= { id, s: 0, b: {} }; d.s += s; const x = d.b[book] ||= { s: 0, c: 0 }; x.s += s; d.saved = Date.now(); return d; }).catch(() => null); if (r) days?.set(id, r); } export { days_ as days }; // прослушанное тоже идёт в цель дня
 /* ---------- Скорость ---------- */
 export const span = m => m < 60 ? t("{n} мин", { n: m }) : `${t("{n} ч", { n: Math.floor(m / 60) })}${m % 60 ? " " + t("{n} мин", { n: m % 60 }) : ""}`;
-export const remains = b => b.done || b.kind === "audio" ? 0 : b.kind === "text" ? tempo.left(b, false, b.chars - (b.far || 0)) : b.view === "text" && b.text ? tempo.left(b, true, b.text.chars - (b.tat || 0)) : tempo.left(b, false, b.chars - (b.far || 0)); // минут до конца книги, 0 если ещё не знаем
+export const remains = b => b.done || b.kind === "audio" ? 0 : b.kind === "text" ? tempo.left(b, false, b.far || 0, b.chars) : b.view === "text" && b.text ? tempo.left(b, true, b.tat || 0, b.text.chars) : tempo.left(b, false, b.far || 0, b.chars); // минут до конца книги, 0 если ещё не знаем
 export function finishDate(b) { // по последним двум неделям
   if (!days || b.done || b.kind !== "text") return null; let c = 0, first = 0; for (let i = 0; i < 14; i++) { const d = new Date(); d.setDate(d.getDate() - i); const x = days.get(key(d))?.b?.[b.id]; if (x?.c) { c += x.c; first = i + 1; } } if (c < 4000) return null; const per = c / Math.max(2, first), left = b.chars - (b.far || 0), n = Math.ceil(left / per); if (n > 400) return null; const d = new Date(); d.setDate(d.getDate() + n); return d;
 }

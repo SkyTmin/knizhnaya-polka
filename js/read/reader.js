@@ -6,7 +6,7 @@ import { find, update, original } from "./library.js";
 import { sayError } from "./sorry.js";
 import { t, tn } from "../say.js";
 import * as motion from "../motion.js";
-import { span } from "./goals.js";
+import { span, journey } from "./goals.js";
 import * as grab from "./grab.js";
 import * as tempo from "./tempo.js";
 
@@ -74,7 +74,7 @@ export function jumpPage(no) { const at = eng.atPage(no) ?? 0; if (!eng.goPage) 
 function returns() { const r = $("#ret"), last = trail.at(-1); r.hidden = last == null || last === pos.at; if (!r.hidden) { const n = eng.pageOf?.(last); r.querySelector("span").textContent = n ? t("назад на {n}", { n }) : t("назад"); r.setAttribute("aria-label", t("Вернуться туда, где был")); } }
 export const chapter = at => { const l = eng?.d.toc || []; let c = null; for (const x of l) if (x.at <= at) c = x; else break; return c; };
 function finish() { b.done = true; const finished = Date.now(); update(b.id, () => ({ done: true, far: b.far, finished })); for (const f of plug.done || []) f(b); }
-function edge(d) { if (d > 0) say(t("Это последняя страница. Книга прочитана.")); }
+function edge(d) { if (!(d > 0)) return; const j = b.done && journey(b), f = j?.whole && j.f.find(x => x.ok), m = s => span(Math.max(1, Math.round(s / 60))); say(f ? t("Книга прочитана за {a}. Прогноз был {b}.", { a: m(j.s), b: m(f.s) }) : j?.whole ? t("Книга прочитана за {a}.", { a: m(j.s) }) : t("Это последняя страница. Книга прочитана.")); }
 let hush = 0; export function say(text, act, f) { let e = $("#rsay"); if (!e) { e = document.createElement("div"); e.id = "rsay"; e.setAttribute("role", "status"); root.append(e); } e.innerHTML = `<span>${esc(text)}</span>${act ? `<button>${esc(act)}</button>` : ""}`; if (act) e.querySelector("button").onclick = () => { e.hidden = true; f(); }; e.hidden = false; clearTimeout(hush); hush = setTimeout(() => e.hidden = true, act ? 7000 : 3200); }
 
 /* ---------- Нажатия ---------- */

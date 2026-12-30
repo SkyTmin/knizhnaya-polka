@@ -5,15 +5,17 @@ import { find } from "./library.js";
 const KEY = "pace", KEEP = 120, PAGE = 900, MIX = 6, FADE = 30, LOW = .4, HIGH = 2.5; // помним 120 последних замеров; среднее по другим книгам весит как 6 страниц и сходит на нет к тридцатой
 const NEAR = 5000, FAR = 30000, TURN = 20000; // замер теряет половину веса: для ближних страниц через 5 тысяч знаков, для дальних через 30 тысяч
 const TAU = 80000, WARM = .1, TOP = .4, STEP = .025, BLOCK = 2000, BLOCKS = 400; // разгон: в начале медленнее на WARM, разница тает за TAU знаков
+const MARKS = [0, .1, .25, .5, .75], WHOLE = .95; // где запоминаем прогноз на всю книгу; сравниваем, только если прочитано здесь не меньше 95%
 let raw = null, data = null, warm = null;
 const fresh = base => ({ v: 3, base, books: {} }), num = v => typeof v === "number" && isFinite(v) && v > 0 ? v : 0, zero = v => typeof v === "number" && isFinite(v) && v >= 0;
 function read() {
   let s = null; try { s = localStorage.getItem(KEY); } catch { /* памяти нет: считаем до закрытия */ } if (data && s === raw) return data; raw = s; warm = null; let j = null; try { j = JSON.parse(s); } catch { /* испорчено: начнём заново */ }
   if (typeof j === "number") return data = fresh(j >= 150 && j <= 4000 ? j / 60 : 0); /* так скорость хранилась раньше: одно число на все книги, знаков в минуту */ if (!j || typeof j !== "object" || !j.books || typeof j.books !== "object") return data = fresh(0);
   const list = (l, keep) => (Array.isArray(l) ? l : []).filter(keep); data = fresh(num(j.base));
-  for (const [k, x] of Object.entries(j.books)) if (/^[\w:-]{3,60}$/.test(k) && x && typeof x === "object") data.books[k] = { u: x.u === "p" ? "p" : "c", a: String(x.a || "").slice(0, 120), done: !!x.done, k: num(x.k), n: num(x.n), s: num(x.s), l: list(x.l, q => Array.isArray(q) && num(q[0]) && num(q[1]) && (q[2] == null || zero(q[2]))).slice(-KEEP), h: list(x.h, q => Array.isArray(q) && zero(q[0]) && num(q[1]) && num(q[2])).slice(-BLOCKS) };
+  for (const [k, x] of Object.entries(j.books)) if (/^[\w:-]{3,60}$/.test(k) && x && typeof x === "object") data.books[k] = { u: x.u === "p" ? "p" : "c", a: String(x.a || "").slice(0, 120), done: !!x.done, k: num(x.k), n: num(x.n), s: num(x.s), l: list(x.l, q => Array.isArray(q) && num(q[0]) && num(q[1]) && (q[2] == null || zero(q[2]))).slice(-KEEP), h: list(x.h, q => Array.isArray(q) && zero(q[0]) && num(q[1]) && num(q[2])).slice(-BLOCKS), ...(road(x.r) ? { r: road(x.r) } : {}) };
   return data;
 }
+function road(r) { return r && typeof r === "object" && zero(r.to) && zero(r.n) && zero(r.s) ? { to: r.to, n: r.n, s: r.s, end: r.end === 1 || r.end === 2 ? r.end : 0, f: (Array.isArray(r.f) ? r.f : []).filter(q => Array.isArray(q) && zero(q[0]) && num(q[1]) && zero(q[2])).slice(0, MARKS.length) } : null; }
 const write = () => { warm = null; try { raw = JSON.stringify(data); localStorage.setItem(KEY, raw); } catch { raw = localStorage.getItem(KEY); } };
 const unit = (b, text) => b.kind === "text" || text ? "c" : "p", key = (b, text) => b.kind !== "text" && text ? b.id + ":text" : b.id, rec = (b, text) => read().books[key(b, text)];
 const sum = l => l.reduce((n, q) => n + q[0], 0), median = l => { const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -65,9 +67,27 @@ export function add(b, text, from, to, sec) { // страница прочита
   if (good([...x.l, [n, sec]], p).some(q => q[0] === n && q[1] === sec)) { x.k++; x.n += n; x.s += sec; if (u === "c") x.h = stack(x.h, Math.round(from), Math.round(n), sec); }
   x.l.push([Math.round(n), Math.round(sec * 10) / 10, Math.round(from)]); x.l = x.l.slice(-KEEP); write(); return true;
 }
-export function finish(b) { let any = false; for (const text of [false, true]) { const x = rec(b, text); if (x && (b.kind !== "text" || !text)) { x.done = x.k > 0; x.l = []; x.h = pack(x.h, 60); any = true; } } if (any) write(); } // книга дочитана: дальше нужны только суммы и разгон
+export function finish(b) { let any = false; for (const text of [false, true]) { const x = rec(b, text); if (x && (b.kind !== "text" || !text)) { x.done = x.k > 0; x.l = []; x.h = pack(x.h, 60); any = true; if (x.r && !x.r.end) { const all = size(b, text), gap = all - x.r.to; x.r.end = 1; if (gap > 0 && gap < (x.u === "c" ? 5000 : 3)) x.r.n += gap - idle(b, text, x.r.to, all); } /* последняя страница открыта: дальше листать некуда */ } } if (any) write(); } // книга дочитана: дальше нужны только суммы и разгон
 export const limit = (b, text, amount) => Math.max(180, 3 * amount / (rate(b, text) || (unit(b, text) === "c" ? 15 : 1 / 60))); // дольше этого на странице не сидят
 export const overall = () => { const D = read(); const m = mean(Object.entries(D.books).filter(([, x]) => x.u === "c" && x.k >= 3 && x.s), "", true); return (m || D.base) * 60; }; // знаков в минуту по всем книгам
+/* ---------- За сколько прочитана и какой был прогноз ---------- */
+// r: to докуда дошёл, n сколько прочитано глазами, s сколько секунд на это ушло, f прогнозы на всю книгу [место, секунд, n тогда], end книга закончена: дальше не считаем.
+const size = (b, text) => b.kind !== "text" && text ? b.text.chars : b.chars, idle = (b, text, x, y) => extra(b, text).reduce((n, [u, v]) => n + Math.max(0, Math.min(v, y) - Math.max(u, x)), 0);
+export function depart(b, text, past = { s: 0, c: 0 }) { // открыл книгу. past: сколько читал её до того, как появился этот счёт
+  if (b.kind === "audio" || b.done) return; const D = read(), k = key(b, text), to = (b.kind !== "text" && text ? b.tat : b.far) || 0, x = D.books[k] ||= { u: unit(b, text), a: String(b.author || "").trim().toLowerCase(), done: false, k: 0, n: 0, s: 0, l: [], h: [] };
+  if (x.r && (to || !x.r.to)) return; x.r = to ? { to, n: Math.min(to, past.c), s: past.s, end: 0, f: [] } : { to: 0, n: 0, s: 0, end: 0, f: [] }; write(); // начал с нуля: и счёт с нуля
+}
+export function linger(b, text, a, sec) { const r = rec(b, text)?.r; if (!r || r.end === 2 || a < r.to - 2 || !(sec > 0)) return false; r.s = Math.round((r.s + sec) * 10) / 10; write(); return true; } // страница открыта, но ещё не перевёрнута
+export function seal(b, text) { const r = rec(b, text)?.r; if (r?.end === 1) { r.end = 2; write(); } }
+export function walk(b, text, a, e, eye, lent = 0) { // страница перевёрнута: считаем только новое, перечитанное не в счёт
+  const x = rec(b, text), r = x?.r; if (!r || r.end || e <= r.to) return; const from = Math.max(a, r.to), n = e - from - idle(b, text, from, e), s = Math.min(eye, limit(b, text, e - a)) * (e - from) / (e - a); r.to = e;
+  if (n > 0 && s > (x.u === "c" ? n / 67 : 2)) { r.n += n; r.s = Math.round((r.s + Math.max(0, s - lent)) * 10) / 10; } // быстрее не читают: пролистал или слушал голос
+  const all = size(b, text), at = MARKS.findLastIndex(m => e / all >= m), had = r.f.length ? MARKS.findLastIndex(m => r.f.at(-1)[0] / all >= m) : -1;
+  if (at > had && (x.l.length >= 6 || e / all >= .1)) { const m = left(b, text, e, all); if (m) r.f.push([Math.round(e), Math.round(r.s + m * 60), Math.round(r.n)]); } write();
+}
+export function trip(b, text) { // → { s, whole, f: [{ at, s, ok }] }: секунд чтения, вся ли книга прочитана здесь, прогнозы и можно ли их сравнить
+  const r = rec(b, text)?.r; if (!r || !(r.s >= 60)) return null; const all = size(b, text), real = all - idle(b, text, 0, all); return { s: r.s, whole: r.n >= real * WHOLE, f: r.f.map(([at, s, n]) => ({ at: at / all, s, ok: r.n - n >= (all - at - idle(b, text, at, all)) * WHOLE })) };
+}
 /* ---------- Сам себя проверяет ---------- */
 const kept = new Map();
 export function trust(b, text) { const k = key(b, text), n = rec(b, text)?.h.length || 0, q = kept.get(k); if (q?.n === n) return q.v; const v = replay(b, text); kept.set(k, { n, v }); return v; }

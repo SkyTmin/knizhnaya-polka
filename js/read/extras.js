@@ -8,11 +8,12 @@ import * as pace from "./pace.js";
 import * as goals from "./goals.js";
 import * as tempo from "./tempo.js";
 import * as pair from "./pair.js";
+import * as meaning from "./meaning.js";
 import { t } from "../say.js";
 const P = reader.plug, I = { say: '<path d="M4 10v4h4l5 4V6L8 10zM16 9c1.500 1.500 1.500 4.500 0 6M18.500 6.500c3 3 3 8 0 11"/>', glide: '<path d="M12 4v14M7 13l5 5 5-5M5 21h14"/>', word: '<path d="M3 12h4M17 12h4M9 8h6v8H9z"/>', rule: '<path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/>', two: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>', note: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>' };
 export const menu = []; // { icon, name, note?, run, show? }: другие части добавляют свои строки
 export function wire(info) {
-  P.open.push(() => { const { b, root } = reader.now(); marks.load(b.id); goals.load().then(() => reader.now().b && goals.start({ voice: () => aloud.playing() || pace.gliding() || !!document.querySelector(".flick[open]"), still: () => !!document.querySelector("dialog[open]") || reader.now().root.classList.contains("bars") || !!grab.now() })); const u = document.createElement("i"); u.id = "ribbonup"; u.hidden = true; root.append(u); });
+  P.open.push(() => { const { b, root } = reader.now(); marks.load(b.id); if (meaning.russian(b)) setTimeout(meaning.stock, 9000);  goals.load().then(() => reader.now().b && goals.start({ voice: () => aloud.playing() || pace.gliding() || !!document.querySelector(".flick[open]"), still: () => !!document.querySelector("dialog[open]") || reader.now().root.classList.contains("bars") || !!grab.now() })); const u = document.createElement("i"); u.id = "ribbonup"; u.hidden = true; root.append(u); });
   P.move.push(p => { if (!p.first) goals.moved(p); marks.ribbon(); requestAnimationFrame(() => { marks.draw(); grab.draw(); }); aloud.moved(); pace.lay(); pair.moved(); });
   P.done = P.done || []; P.done.push(tempo.finish); P.close.push(() => { goals.stop(); aloud.stop(); if (pace.gliding()) pace.unglide(); pace.setRule(0); pair.stop(); grab.clear(); picked.hide(); }); P.drawn.push(() => requestAnimationFrame(marks.draw)); P.refit.push(() => { pair.refit(); grab.clear(); });
   P.stage.push(el => grab.wire(el, picked.fingers));

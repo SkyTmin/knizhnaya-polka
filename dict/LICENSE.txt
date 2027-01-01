@@ -1,0 +1,9 @@
+Словарь читалки / Reader dictionary
+
+Толкования взяты из русского Викисловаря (https://ru.wiktionary.org), авторы: участники Викисловаря.
+Выгрузка в машинном виде: https://kaikki.org/ruwiktionary/ (wiktextract, Tatu Ylonen).
+Лицензия: Creative Commons Attribution-ShareAlike 4.0, https://creativecommons.org/licenses/by-sa/4.0/deed.ru
+Изменения: оставлены русские слова, сокращения раскрыты обычными словами, убраны примеры, переводы, происхождение и часть записей, добавлены формы слов (pymorphy3 и данные OpenCorpora).
+Эта папка распространяется на условиях той же лицензии CC BY-SA 4.0. Остальной сайт под неё не попадает.
+
+Definitions come from Russian Wiktionary (CC BY-SA 4.0), extracted by kaikki.org. Modified: see above. This folder is licensed under CC BY-SA 4.0.

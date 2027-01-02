@@ -22,6 +22,7 @@ import * as shelves from "./read/shelves.js";
 import * as goals from "./read/goals.js";
 import * as stats from "./read/stats.js";
 import * as lock from "./read/lock.js";
+import * as cheer from "./read/cheer.js";
 import { fetched, t, tn, form, dress, bits, folds, glue, tongue, LANGS, READY } from "./say.js";
 import * as stock from "./chart/stock.js";
 import { skinOf } from "./chart/skin.js";
@@ -145,7 +146,25 @@ async function attach(id, files) { // свой файл к карте, кото�
   const b = lib.find(all[0]); redraw(); c.innerHTML = `<div class="added" data-id="${esc(b.id)}"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Этот файл не подошёл")}</h2><p>${readable(b) ? t("Текст в нём не совпал с книгой «{name}». Скорее всего, это другая книга или другой перевод. Карта к нему показывала бы события не вовремя, поэтому я их не соединил.", { name: e.title }) : t("В этом файле нет текста, который можно сверить с книгой. Подойдёт EPUB, FB2, MOBI или обычный текст.")}</p><p>${t("Сам файл стоит на полке отдельно, читать его можно.")}</p>${readable(b) && !window.claude ? `<p>${t("Нейросеть может сделать к этому файлу его собственную карту: героев, связи и события.")}</p>` : ""}<div class="deeds">${readable(b) && !window.claude ? `<button class="go" data-makemap>${t("Создать карту книги")}</button>` : ""}<a${readable(b) ? "" : ' class="go"'} href="#chitat=${esc(b.id)}" data-read>${t("Читать без карты")}</a><button data-do="gone" class="risky">${t("Убрать с полки")}</button></div></div>`; if (!c.open) c.showModal();
 }
 function mapCard(id) { // меню книги, у которой пока только карта
-  const e = catalog.find(x => x.id === id), c = $("card"); if (!e) return; delete c.dataset.book; c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${esc(e.title)}</h2><p>${ours(e) ? t("Можно читать прямо здесь или добавить свой файл.") : t("Здесь пока только карта. Добавь файл книги, и читать можно будет прямо тут, а имена героев начнут нажиматься.")}</p><div class="deeds">${ours(e) ? `<button class="go" data-readmap="${esc(id)}">${t("Читать прямо здесь")}</button>` : ""}${fileBtn(id, t("Добавить файл книги"), ours(e) ? "" : "go")}<a href="#${esc(id)}" data-read>${t("Открыть карту")}</a>${here ? `<button data-wipe="${esc(id)}" class="risky">${t("Удалить карту")}</button>` : ""}</div></div>`; if (!c.open) c.showModal(); c.scrollTop = 0;
+  const e = catalog.find(x => x.id === id), c = $("card"); if (!e) return; const s = store.get(id), over = !!s?.done, near = !over && standing(id) >= .9, read = ours(e) ? `<button class="${near ? "" : "go"}" data-readmap="${esc(id)}">${t("Читать прямо здесь")}</button>` : "", end = `<button class="endit${near ? " go" : ""}" data-${over ? "unread" : "ended"}="${esc(id)}">${over ? "" : SEAL}${over ? t("Снять «Прочитана»") : t("Книга прочитана")}</button>`;
+  delete c.dataset.book; c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${esc(e.title)}</h2><p>${ours(e) ? t("Можно читать прямо здесь или добавить свой файл.") : t("Здесь пока только карта. Добавь файл книги, и читать можно будет прямо тут, а имена героев начнут нажиматься.")}</p><div class="deeds">${near ? end + read : read + end}${fileBtn(id, t("Добавить файл книги"), ours(e) || near ? "" : "go")}<a href="#${esc(id)}" data-read>${t("Открыть карту")}</a>${here ? `<button data-wipe="${esc(id)}" class="risky">${t("Удалить карту")}</button>` : ""}</div></div>`; if (!c.open) c.showModal(); c.scrollTop = 0;
+}
+/* ---------- Книга прочитана ---------- */
+const SEAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l5 5L19.500 7"/></svg>';
+function ending(id, b) { // отметка открывает карту целиком, поэтому посреди книги переспрашиваем
+  const pos = id ? standing(id) : 1; if (!id || pos >= .9) return finished_(id, b); const c = $("card"), pct = onShelf(true).find(x => x.id === id)?.pct || 0; delete c.dataset.book;
+  c.innerHTML = `<div class="added"><button class="x" aria-label="${t("Закрыть")}">×</button><h2>${t("Точно прочитана?")}</h2><p>${pct ? t("На полке ты пока на {n}%.", { n: pct }) + " " : ""}${t("После отметки карта покажет всё до самого конца, вместе с развязкой.")}</p><div class="deeds"><button class="go" data-sure>${t("Ещё читаю")}</button><button class="endit" data-sure="1">${SEAL}${t("Да, дочитал")}</button></div></div>`;
+  for (const x of c.querySelectorAll("[data-sure]")) x.onclick = () => x.dataset.sure ? finished_(id, b) : b ? bookCard(b) : mapCard(id); if (!c.open) c.showModal(); c.scrollTop = 0;
+}
+async function finished_(id, b) { // отметка одна на двоих: и у карты, и у файла
+  const files = id ? mates(id) : [b], s = id && store.get(id), was = files.map(x => [x.id, { done: !!x.done, finished: x.finished }]), now = Date.now();
+  if (id) { const [m] = await chartOf(id).catch(() => [{}]), from = standing(id); store.set(id, { page: 1, total: Math.max(20, Math.round((m.length || 2e4) / 1800)), marks: [], fav: [], got: [], ...(s || { skip: true }), from, done: true, end: now }); } // страницу не трогаем: снимешь отметку и вернёшься туда же
+  for (const x of files) await lib.update(x.id, () => ({ done: true, finished: now })); if ($("card").open) $("card").close(); redraw(); const l = onShelf(true), me = l.find(x => x.id === (id || b.id)), y = new Date().getFullYear(), n = l.filter(x => x.state === "done" && new Date(x.end || 0).getFullYear() === y).length, f = files.find(x => goals.journey(x)?.whole); if (!me) return;
+  cheer.book({ title: me.title, thumb: thumbOf(me), lines: [f && t("Прочитана за {m}", { m: goals.span(Math.max(1, Math.round(goals.journey(f).s / 60))) }), t("Книг за {y} год: {n} из {m}", { y, n, m: goals.goals().books })].filter(Boolean), undo: async () => { for (const [x, o] of was) await lib.update(x, () => o); if (id) { if (s) store.set(id, s); else store.drop(id); } redraw(); } });
+}
+async function unread(id, b) { // снять отметку
+  const files = id ? mates(id) : [b]; for (const x of files) await lib.update(x.id, () => ({ done: false })); const s = id && store.get(id); if (!s?.done) return; const { end, skip, ...r } = s, far = files.length ? Math.max(0, ...files.map(x => stock.farOf(x))) : -1; if (skip && far <= 0) return store.drop(id);
+  await chartOf(id).catch(() => 0); const byfile = files.length && (far > 0 || s.pos >= .9995), pos = Math.min(.999, byfile ? far : s.pos ?? 0); store.set(id, { ...r, done: false, ...(byfile ? { pos, page: Math.max(1, Math.min(r.total, Math.round(pos * r.total))) } : s.pos != null ? { pos } : {}) });
 }
 document.addEventListener("change", e => { const id = e.target.dataset?.attach; if (!id) return; const f = [...e.target.files]; e.target.value = ""; attach(id, f); });
 document.addEventListener("click", e => { const id = e.target.dataset?.attach; if (id) homeFirst(e, id); });
@@ -713,10 +732,11 @@ async function own_(e) { // действия на карточке своей к
   const c = $("card"), box = e.target.closest("[data-id]"), act = e.target.closest("[data-do]")?.dataset.do; if (e.target.closest("[data-read]")) { c.close(); return false; } if (e.target.closest("[data-toscreen]")) { c.close(); phone.install(c, store.all, reader()); return true; }
   if (e.target.closest("[data-makemap]") && box) { studio.start(lib.find(box.dataset.id)); return true; }
   const wp = e.target.closest("[data-wipe]"); if (wp) { ledger.farewell(wp.dataset.wipe, box && lib.find(box.dataset.id)); return true; }
+  const en = e.target.closest("[data-ended]"); if (en) { await chartOf(en.dataset.ended).catch(() => 0); ending(en.dataset.ended); return true; } const un = e.target.closest("[data-unread]"); if (un) { await unread(un.dataset.unread); redraw(); mapCard(un.dataset.unread); return true; }
   const rm = e.target.closest("[data-readmap]"); if (rm) { readHere(rm.dataset.readmap); return true; }
   const cp = e.target.closest("[data-copy]"); if (cp) { const s = $("copysay"); s.textContent = t("Собираю копию…"); try { const { make } = await import("./read/backup.js"), f = await make(cp.dataset.copy === "1", x => s.textContent = t("Собираю копию…") + " " + Math.round(x * 100) + "%"); s.innerHTML = `<button class="go">${t("Отдать файл")}</button>`; s.firstChild.onclick = async () => { if (await lib.hand(f)) { s.textContent = t("Готово."); care(); } }; } catch (x) { s.textContent = sayError(x); } return true; }
   if (!box || !(act || e.target.closest("[data-mapof]"))) return false; const b = lib.find(box.dataset.id); if (!b) return false; if (!act) { ledger.pick(b); return true; }
-  if (act === "edit") { c.innerHTML = lib.edit(b); c.querySelector("form").onsubmit = async x => { x.preventDefault(); await lib.saveEdit(x.target); c.close(); redraw(); }; } else if (act === "done" || act === "undone") { await lib.update(b.id, () => ({ done: act === "done", ...(act === "done" ? { finished: Date.now() } : {}) })); const l = stock.linkOf(b.id); if (l) { await chartOf(l.chart); const s = store.get(l.chart); if (act === "done") follow(b, l.chart, 1, standing(l.chart)); else if (s?.done) { const { end, ...r } = s, pos = Math.min(.999, Math.max(0, stock.farOf(b))); store.set(l.chart, { ...r, done: false, pos, page: Math.max(1, Math.min(r.total, Math.round(pos * r.total))) }); } } await bookCard(b); redraw(); } else if (act === "tags") { c.innerHTML = shelves.tagCard(b); wireTags(c, b); } else if (act === "hide" || act === "unhide") { await lib.update(b.id, () => ({ hidden: act === "hide" })); c.close(); redraw(); if (act === "hide") undo(t("«{name}» скрыта. Она в «Моих книгах», раздел «Скрытые»", { name: b.title }), async () => { await lib.update(b.id, () => ({ hidden: false })); redraw(); }); } else if (act === "save") { try { await lib.hand(await lib.original(b)); } catch (x) { console.error(x); } } else if (act === "gone") { await lib.away(b.id); c.close(); redraw(); undo(t("«{name}» убрана с полки", { name: b.title }), async () => { await lib.back(b.id); redraw(); }); } return true;
+  if (act === "edit") { c.innerHTML = lib.edit(b); c.querySelector("form").onsubmit = async x => { x.preventDefault(); await lib.saveEdit(x.target); c.close(); redraw(); }; } else if (act === "done" || act === "undone") { const id = stock.linkOf(b.id)?.chart; if (act === "done") { if (id) await chartOf(id).catch(() => 0); ending(id, b); return true; } await unread(id, b); await bookCard(b); redraw(); } else if (act === "tags") { c.innerHTML = shelves.tagCard(b); wireTags(c, b); } else if (act === "hide" || act === "unhide") { await lib.update(b.id, () => ({ hidden: act === "hide" })); c.close(); redraw(); if (act === "hide") undo(t("«{name}» скрыта. Она в «Моих книгах», раздел «Скрытые»", { name: b.title }), async () => { await lib.update(b.id, () => ({ hidden: false })); redraw(); }); } else if (act === "save") { try { await lib.hand(await lib.original(b)); } catch (x) { console.error(x); } } else if (act === "gone") { await lib.away(b.id); c.close(); redraw(); undo(t("«{name}» убрана с полки", { name: b.title }), async () => { await lib.back(b.id); redraw(); }); } return true;
 }
 async function inbox() { // файлы, которые прислали кнопкой «Поделиться» или открыли двойным щелчком
   try { const c = await caches.open("inbox"), files = [], keys = await c.keys(); for (const k of keys) { const r = await c.match(k); files.push(new File([await r.blob()], decodeURIComponent(r.headers.get("x-name") || "book"))); } if (files.length) { await bring(files); for (const k of keys) await c.delete(k); } } catch { /* нечего забирать */ }
@@ -796,7 +816,7 @@ $("view").addEventListener("click", e => {
   if (near("#jump")) return seek(true);
   if (w) openCard(w.dataset.who);
   else if (e.target.id === "seek") seek();
-  else if (e.target.id === "fin") { const s = cur(); store.set(book.id, { ...s, from: place(), done: true, end: Date.now() }); for (const b of mates(book.id)) if (!b.done) lib.update(b.id, () => ({ done: true, finished: Date.now() })); draw(true); }
+  else if (e.target.id === "fin") finished_(book.id);
 });
 $("view").addEventListener("keydown", e => {
   if (e.target.id === "phrase" && e.key === "Enter") seek();
@@ -810,7 +830,7 @@ $("view").addEventListener("input", e => {
   $("nobody").hidden = n > 0;
 });
 $("card").addEventListener("click", e => {
-  if (e.target.closest("[data-do],[data-goal],[data-copy],[data-read],[data-toscreen],[data-mapof],[data-makemap],[data-readmap],[data-wipe]")) return own_(e);
+  if (e.target.closest("[data-do],[data-goal],[data-copy],[data-read],[data-toscreen],[data-mapof],[data-makemap],[data-readmap],[data-wipe],[data-ended],[data-unread]")) return own_(e);
   const f = e.target.closest("[data-fav]");
   if (f) { const id = f.dataset.fav, on = hall.toggle(`${book.id}/${id}`); f.setAttribute("aria-pressed", on); f.innerHTML = `${heart(on)}<span>${on ? $t("В любимых") : $t("В любимые")}</span>`; f.nextElementSibling.hidden = $("card").querySelector(".mine").hidden = !on; if (tab === "people") { const y = scrollY; draw(); scrollTo(0, y); } return; }
   const h = e.target.closest("[data-hub]"); if (h) return showHub(h.dataset.hub);

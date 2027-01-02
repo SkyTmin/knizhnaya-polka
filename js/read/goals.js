@@ -2,6 +2,7 @@
 import * as vault from "./vault.js";
 import * as reader from "./reader.js";
 import * as tempo from "./tempo.js";
+import * as cheer from "./cheer.js";
 import { t } from "../say.js";
 export const key = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const get = () => { try { return { min: 20, books: 12, on: true, rest: 0, ...JSON.parse(localStorage.getItem("goals") || "{}") }; } catch { return { min: 20, books: 12, on: true, rest: 0 }; } }, put = g => { try { localStorage.setItem("goals", JSON.stringify(g)); } catch { /* до закрытия */ } }; export { get as goals };
@@ -12,13 +13,14 @@ export async function load() { days = new Map((await vault.all("days").catch(() 
 let cur = null, spent = new Map(), was = [], clock = 0, beatId = 0, voice = () => false, still = () => false;
 const flowing = () => { const { b, L, textMode } = reader.now(); return L?.flow === "scroll" && (b.kind === "text" || textMode); }, face = (p, first) => ({ a: p.start ?? p.at, e: p.end ?? p.at, to: p.start ?? p.at, eye: 0, all: 0, put: 0, lent: 0, bad: false, first, run: flowing() });
 export function start(o = {}) { voice = o.voice || voice; still = o.still || still; const { b, pos, textMode } = reader.now(); if (!b) return; sec = chars = long = 0; spent = new Map(); was = b.done || textMode || !b.far ? [] : [[0, b.far]]; tempo.depart(b, textMode, sumOf(b.id)); cur = face(pos, b.far > 0 && pos.at > 0); /* открыл на середине страницы: её целиком не мерить */ clock = Date.now(); clearInterval(beatId); beatId = setInterval(beat, 1000); }
-export function stop() { beat(); clearInterval(beatId); beatId = 0; flush(); const { b, textMode } = reader.now(); if (b) tempo.seal(b, textMode); cur = null; }
+export function stop() { beat(); clearInterval(beatId); beatId = 0; const kept = flush(), { b, textMode } = reader.now(); if (b) tempo.seal(b, textMode); cur = null; kept.then(crown); }
 function linger() { const { b, textMode } = reader.now(); if (!cur || !b || b.away) return; const s = Math.min(cur.eye, tempo.limit(b, textMode, Math.max(1, cur.e - cur.a))); if (s > cur.lent && tempo.linger(b, textMode, cur.a, s - cur.lent)) cur.lent = s; } // страницу ещё не перевернул, а время на ней уже прошло
 function beat() { const n = Date.now(), dt = Math.max(0, Math.min(2.5, (n - clock) / 1000)); clock = n; if (!cur || document.hidden) return; cur.all += dt; if (voice()) cur.bad = true; else if (!still()) cur.eye += dt; } // телефон уснул: часы стоят
 function bank() { if (!cur) return; const { b, textMode } = reader.now(); if (!b) return; const s = Math.max(0, Math.min(cur.all, tempo.limit(b, textMode, Math.max(1, cur.e - cur.a))) - cur.put); cur.put += s; sec += s; long += s; }
 const again = (a, e) => was.reduce((n, [x, y]) => n + Math.max(0, Math.min(e, y) - Math.max(a, x)), 0) > (e - a) * .1, passed = (a, e) => { const l = was.at(-1); if (l && Math.abs(l[1] - a) < 2) l[1] = e; else was.push([a, e]); };
 function read(a, e, eye, all, bad, lent) { const { b, textMode } = reader.now(); if (!b.away) tempo.walk(b, textMode, a, e, eye, lent); if (again(a, e)) return; passed(a, e); if ((b.kind === "text" || textMode) && e - a < 8000 && all > 3) chars += e - a; if (!bad) tempo.add(b, textMode, a, e, eye); }
-export function moved(p) {
+export function moved(p) { turned(p); crown(); }
+function turned(p) {
   beat(); const a = p.start ?? p.at, e = p.end ?? a; if (!cur || cur.run !== flowing()) { bank(); cur = face(p, true); return; }
   if (cur.run) { // лента: меряем кусками по 600 знаков; прыжок дальше экрана начинает кусок заново
     const screen = Math.max(200, e - a) * 1.2; if (Math.abs(a - cur.to) > screen || a < cur.a - screen) { bank(); cur = face(p); } else { cur.to = a; cur.e = e; if (a - cur.a >= 600) { bank(); read(cur.a, a, cur.eye, cur.all, cur.bad || cur.first, cur.lent); cur = face(p); } }
@@ -26,7 +28,13 @@ export function moved(p) {
   clearTimeout(timer); timer = setTimeout(flush, sec > 60 ? 0 : 4000); const g = get(); if (g.rest && long > g.rest * 60) { long = 0; reader.say(t("Ты читаешь уже {n} минут. Посмотри вдаль, дай глазам отдохнуть.", { n: g.rest }), t("Хорошо"), () => {}); }
 }
 export async function flush() { clearTimeout(timer); bank(); linger(); if (sec < 1) return; const s = Math.round(sec), c = chars, id = key(), book = reader.now().b?.id; sec = 0; chars = 0; const r = await vault.change("days", id, d => { d ||= { id, s: 0, b: {} }; d.s += s; if (book) { const x = d.b[book] ||= { s: 0, c: 0 }; x.s += s; x.c += c; } d.saved = Date.now(); return d; }).catch(() => null); if (r) days?.set(id, r); }
-export async function days_(book, s) { const id = key(), r = await vault.change("days", id, d => { d ||= { id, s: 0, b: {} }; d.s += s; const x = d.b[book] ||= { s: 0, c: 0 }; x.s += s; d.saved = Date.now(); return d; }).catch(() => null); if (r) days?.set(id, r); } export { days_ as days }; // прослушанное тоже идёт в цель дня
+export async function days_(book, s) { const id = key(), r = await vault.change("days", id, d => { d ||= { id, s: 0, b: {} }; d.s += s; const x = d.b[book] ||= { s: 0, c: 0 }; x.s += s; d.saved = Date.now(); return d; }).catch(() => null); if (r) days?.set(id, r); crown(); } export { days_ as days }; // прослушанное тоже идёт в цель дня
+/* ---------- Цель дня взята ---------- */
+let crowned = {}; async function crown() { // поздравляем один раз в день и только на перевёрнутой странице: посреди строки не отвлекаем
+  const g = get(), k = key(), need = g.min * 60; if (!g.on || !days || (days.get(k)?.s || 0) + sec < need) return; let c = crowned; try { c = JSON.parse(localStorage.getItem("cheered")) || c; } catch { /* помним до закрытия */ } if (c.d === k && c.min >= g.min) return; // цель подняли и взяли снова: это новая радость
+  crowned = { d: k, min: g.min }; try { localStorage.setItem("cheered", JSON.stringify(crowned)); } catch { /* до закрытия */ } await flush(); const now = new Date(), shift = (now.getDay() + 6) % 7;
+  cheer.goal({ min: Math.max(g.min, Math.floor((days.get(k)?.s || 0) / 60)), streak: streak(), best: record(), fresh: () => key() === k, week: Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - shift + i); return { name: d.toLocaleDateString(document.documentElement.lang, { weekday: "short" }), now: i === shift, next: i > shift, read: i < shift && (counted(day(d)) || kept(d)) }; }) });
+}
 /* ---------- Скорость ---------- */
 export const span = m => m < 60 ? t("{n} мин", { n: m }) : `${t("{n} ч", { n: Math.floor(m / 60) })}${m % 60 ? " " + t("{n} мин", { n: m % 60 }) : ""}`;
 export const remains = b => b.done || b.kind === "audio" ? 0 : b.kind === "text" ? tempo.left(b, false, b.far || 0, b.chars) : b.view === "text" && b.text ? tempo.left(b, true, b.tat || 0, b.text.chars) : tempo.left(b, false, b.far || 0, b.chars); // минут до конца книги, 0 если ещё не знаем
